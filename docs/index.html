@@ -378,7 +378,7 @@ td.n{text-align:right;font-family:var(--font-num)}
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script>
 // versão do EcoCAD (muda a cada atualização publicada)
-const APP_VER='2026.11.30-39';
+const APP_VER='2026.11.30-40';
 // ================= dados =================
 // Cada peça pertence a uma vista: top (planta), front (frontal, plano XZ) ou side (lateral, plano YZ).
 // Coordenadas da peça (x1,y1,x2,y2) são as do desenho 2D da sua vista (y da tela para baixo).
@@ -3097,6 +3097,20 @@ async function pdfVectors(L,page,opt){
 function ifcGuid(){const c='0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_$';let s=c[Math.floor(Math.random()*4)];for(let i=0;i<21;i++)s+=c[Math.floor(Math.random()*64)];return s;}
 function ifcStr(s){let o='';for(const ch of String(s??'')){const cp=ch.codePointAt(0);if(ch==="'")o+="''";else if(ch==='\\')o+='\\\\';else if(cp>=32&&cp<127)o+=ch;else if(cp<0x10000)o+='\\X2\\'+cp.toString(16).toUpperCase().padStart(4,'0')+'\\X0\\';}return"'"+o+"'";}
 const FR=n=>{const v=Math.round(n*1000)/1000;return Number.isInteger(v)?v+'.':String(v);};
+// triângulos do sólido 3D de verdade (telha com ondas, cumeeira, calha, rufo): mundo IFC [X, Y da planta para cima, altura], em cm
+function meshTris(p){let o;try{o=mesh(p);}catch(_){return null;}if(!o)return null;const out=[];if(o.updateMatrixWorld)o.updateMatrixWorld(true);
+  const visit=c=>{const isM=c.isMesh||(c.constructor&&c.constructor.name==='Mesh');const g=c.geometry,pa=g&&g.attributes&&g.attributes.position;
+    if(isM&&pa){const a=pa.array,ix=g.index?g.index.array:null,e=c.matrixWorld&&c.matrixWorld.elements&&c.matrixWorld.elements.length===16?c.matrixWorld.elements:null;
+      const V=i=>{let x=a[3*i],y=a[3*i+1],z=a[3*i+2];if(e){const X=e[0]*x+e[4]*y+e[8]*z+e[12],Y=e[1]*x+e[5]*y+e[9]*z+e[13],Z=e[2]*x+e[6]*y+e[10]*z+e[14];x=X;y=Y;z=Z;}return[x,-z,y];};
+      const n=ix?ix.length:a.length/3;for(let i=0;i+2<n;i+=3){const t=[0,1,2].map(j=>V(ix?ix[i+j]:i+j)),u=[t[1][0]-t[0][0],t[1][1]-t[0][1],t[1][2]-t[0][2]],w=[t[2][0]-t[0][0],t[2][1]-t[0][1],t[2][2]-t[0][2]];
+        if(Math.hypot(u[1]*w[2]-u[2]*w[1],u[2]*w[0]-u[0]*w[2],u[0]*w[1]-u[1]*w[0])>1e-6)out.push(t);}}
+    (c.children||[]).forEach(visit);};visit(o);try{disposeObj(o);}catch(_){}if(!out.length)return null;
+  // pares de triângulos de um mesmo quadrilátero plano viram uma face só (arquivo menor)
+  const eq=(a,b)=>Math.abs(a[0]-b[0])<1e-6&&Math.abs(a[1]-b[1])<1e-6&&Math.abs(a[2]-b[2])<1e-6,F=[];
+  for(let i=0;i<out.length;i++){const t=out[i],u=out[i+1];if(u&&eq(t[0],u[0])&&eq(t[2],u[1])){const q=[t[0],t[1],t[2],u[2]],n=(a,b,c)=>{const x=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],y=[c[0]-a[0],c[1]-a[1],c[2]-a[2]];return[x[1]*y[2]-x[2]*y[1],x[2]*y[0]-x[0]*y[2],x[0]*y[1]-x[1]*y[0]];},
+      n1=n(q[0],q[1],q[2]),d=[q[3][0]-q[0][0],q[3][1]-q[0][1],q[3][2]-q[0][2]],L=Math.hypot(...n1)||1;if(Math.abs((n1[0]*d[0]+n1[1]*d[1]+n1[2]*d[2])/L)<1e-3){F.push(q);i++;continue;}}F.push(t);}
+  return F;}
+const IFC_MESH=k=>k==='tile'||k==='ridge'||k==='gutter'||k==='flash';
 function exportIFC(){
   let n=0;const L=[],add=s=>{n++;L.push('#'+n+'='+s+';');return'#'+n;},G=()=>"'"+ifcGuid()+"'";
   const person=add("IFCPERSON($,$,'',$,$,$,$,$)"),org=add("IFCORGANIZATION($,'EcoCAD 3D',$,$,$)"),po=add(`IFCPERSONANDORGANIZATION(${person},${org},$)`),app=add(`IFCAPPLICATION(${org},'1.0','EcoCAD 3D','EcoCAD3D')`),oh=add(`IFCOWNERHISTORY(${po},${app},$,.ADDED.,$,$,$,${Math.floor(Date.now()/1000)})`);
@@ -3111,21 +3125,23 @@ function exportIFC(){
   const els=[],byMat={},styles={};
   S.pieces.forEach(p=>{
     const m=mat(p.mat),idx=new Map(),P=v=>{const k=v.map(x=>Math.round(x*1000)).join(',');if(!idx.has(k))idx.set(k,add(`IFCCARTESIANPOINT((${FR(v[0]*10)},${FR(v[1]*10)},${FR(v[2]*10)}))`));return idx.get(k);};
-    const faces=solid(p).map(f=>{const lp=add(`IFCPOLYLOOP((${f.map(P).join(',')}))`),b=add(`IFCFACEOUTERBOUND(${lp},.T.)`);return add(`IFCFACE((${b}))`);});
-    const br=add(`IFCFACETEDBREP(${add(`IFCCLOSEDSHELL((${faces.join(',')}))`)})`);
+    // telhas, cumeeiras, calhas, rufos e pingadeiras: a forma real (ondas, dobras) como superfície de triângulos; madeira: sólido fechado
+    const kd0=m.kind,tris=IFC_MESH(kd0)?meshTris(p):null,face=f=>{const lp=add(`IFCPOLYLOOP((${f.map(P).join(',')}))`),b=add(`IFCFACEOUTERBOUND(${lp},.T.)`);return add(`IFCFACE((${b}))`);};
+    const br=tris?add(`IFCFACEBASEDSURFACEMODEL((${add(`IFCCONNECTEDFACESET((${tris.map(face).join(',')}))`)}))`):add(`IFCFACETEDBREP(${add(`IFCCLOSEDSHELL((${solid(p).map(face).join(',')}))`)})`);
     if(!styles[m.id]){const[r,g,b]=rgb(m.color).map(x=>x/255);const col=add(`IFCCOLOURRGB($,${FR(r)},${FR(g)},${FR(b)})`),shd=add(`IFCSURFACESTYLESHADING(${col})`),ss=add(`IFCSURFACESTYLE(${ifcStr(m.name)},.BOTH.,(${shd}))`);styles[m.id]=add(`IFCPRESENTATIONSTYLEASSIGNMENT((${ss}))`);}
     add(`IFCSTYLEDITEM(${br},(${styles[m.id]}),$)`);
-    const rep=add(`IFCSHAPEREPRESENTATION(${ctx3},'Body','Brep',(${br}))`),pds=add(`IFCPRODUCTDEFINITIONSHAPE($,$,(${rep}))`),lp=add(`IFCLOCALPLACEMENT(${lpF},${ax})`);
+    const rep=add(`IFCSHAPEREPRESENTATION(${ctx3},'Body',${tris?"'SurfaceModel'":"'Brep'"},(${br}))`),pds=add(`IFCPRODUCTDEFINITIONSHAPE($,$,(${rep}))`),lp=add(`IFCLOCALPLACEMENT(${lpF},${ax})`);
     const a=axis3(p),horiz=!p.post&&Math.abs(a[1][2]-a[0][2])<1;
-    const kd=mat(p.mat).kind,T=kd==='wall'?'IFCWALL':kd==='slab'?'IFCSLAB':isPlate(p)?'IFCPLATE':p.post?'IFCCOLUMN':horiz?'IFCBEAM':'IFCMEMBER';
-    const el=add(`${T}(${G()},${oh},${ifcStr(m.name+' '+fmtS(m))},${ifcStr('Comprimento '+Math.round(len3(p)*10)+' mm')},${ifcStr('Madeira '+fmtS(m)+' mm')},${lp},${pds},'P${p.id}'${kd==='slab'?',.FLOOR.':''})`);
+    const kd=mat(p.mat).kind,T=kd==='wall'?'IFCWALL':kd==='slab'?'IFCSLAB':isPlate(p)?'IFCPLATE':p.post?'IFCCOLUMN':kd==='tile'||kd==='ridge'||kd==='flash'?'IFCCOVERING':kd==='gutter'?'IFCBUILDINGELEMENTPROXY':horiz?'IFCBEAM':'IFCMEMBER';
+    const ot=kd==='tile'?'Telha':kd==='ridge'?'Cumeeira':kd==='gutter'?'Calha':kd==='flash'?(p.sh&&p.sh.tipo==='ping'?'Pingadeira':'Rufo'):'Madeira '+fmtS(m)+' mm';
+    const el=add(`${T}(${G()},${oh},${ifcStr(m.name+(kd?'':' '+fmtS(m)))},${ifcStr('Comprimento '+Math.round(len3(p)*10)+' mm')},${ifcStr(ot)},${lp},${pds},'P${p.id}'${kd==='slab'?',.FLOOR.':T==='IFCCOVERING'?',.ROOFING.':T==='IFCBUILDINGELEMENTPROXY'?',$':''})`);
     els.push(el);(byMat[m.id]=byMat[m.id]||[]).push(el);
     const data=encodeURIComponent(JSON.stringify({p,m})).replace(/'/g,'%27');
     const pr=[add(`IFCPROPERTYSINGLEVALUE('Secao',$,IFCLABEL(${ifcStr(fmtS(m)+' mm')}),$)`),add(`IFCPROPERTYSINGLEVALUE('Comprimento',$,IFCLENGTHMEASURE(${FR(len3(p)*10)}),$)`),add(`IFCPROPERTYSINGLEVALUE('Material',$,IFCLABEL(${ifcStr(m.name)}),$)`),add(`IFCPROPERTYSINGLEVALUE('EcoCAD',$,IFCTEXT('${data}'),$)`)];
     add(`IFCRELDEFINESBYPROPERTIES(${G()},${oh},$,$,(${el}),${add(`IFCPROPERTYSET(${G()},${oh},'Pset_EcoCAD',$,(${pr.join(',')}))`)})`);
   });
   if(els.length)add(`IFCRELCONTAINEDINSPATIALSTRUCTURE(${G()},${oh},$,$,(${els.join(',')}),${sto})`);
-  Object.entries(byMat).forEach(([id,list])=>{const m=mat(id),mm=add(`IFCMATERIAL(${ifcStr('Madeira - '+m.name+' '+fmtS(m))})`);add(`IFCRELASSOCIATESMATERIAL(${G()},${oh},$,$,(${list.join(',')}),${mm})`);});
+  Object.entries(byMat).forEach(([id,list])=>{const m=mat(id),mm=add(`IFCMATERIAL(${ifcStr(m.kind?m.name:'Madeira - '+m.name+' '+fmtS(m))})`);add(`IFCRELASSOCIATESMATERIAL(${G()},${oh},$,$,(${list.join(',')}),${mm})`);});
   return`ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION(('ViewDefinition [CoordinationView]'),'2;1');\nFILE_NAME(${ifcStr(fileBase()+'.ifc')},'${new Date().toISOString().slice(0,19)}',(''),(''),'EcoCAD 3D','EcoCAD 3D','');\nFILE_SCHEMA(('IFC2X3'));\nENDSEC;\nDATA;\n${L.join('\n')}\nENDSEC;\nEND-ISO-10303-21;\n`;
 }
 const decodeStep=s=>s.replace(/\\X2\\((?:[0-9A-F]{4})+)\\X0\\/gi,(_,h)=>h.match(/.{4}/g).map(x=>String.fromCharCode(parseInt(x,16))).join('')).replace(/\\X\\([0-9A-F]{2})/gi,(_,h)=>String.fromCharCode(parseInt(h,16))).replace(/\\S\\(.)/g,(_,c)=>String.fromCharCode(c.charCodeAt(0)+128)).replace(/\\\\/g,'\\');
