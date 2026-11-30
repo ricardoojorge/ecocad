@@ -354,7 +354,7 @@ td.n{text-align:right;font-family:var(--font-num)}
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script>
 // versão do EcoCAD (muda a cada atualização publicada)
-const APP_VER='2026.11.30-21';
+const APP_VER='2026.11.30-22';
 // ================= dados =================
 // Cada peça pertence a uma vista: top (planta), front (frontal, plano XZ) ou side (lateral, plano YZ).
 // Coordenadas da peça (x1,y1,x2,y2) são as do desenho 2D da sua vista (y da tela para baixo).
@@ -1421,7 +1421,10 @@ function tileTopAt(x,y){let best=null;S.pieces.forEach(q=>{if(q.view!=='front'||
 function wallFrame(w){const L=Math.hypot(w.x2-w.x1,w.y2-w.y1)||1,d=[(w.x2-w.x1)/L,(w.y2-w.y1)/L],n=[-d[1],d[0]],fp=footprint(w);
   const off=fp.map(q=>(q[0]-w.x1)*n[0]+(q[1]-w.y1)*n[1]),lo=Math.min(...off),hi=Math.max(...off);
   let cx=0,cy=0,k=0;S.pieces.forEach(q=>{if(q.view==='front'&&!mat(q.mat).kind&&!isPlate(q)){cx+=(q.x1+q.x2)/2;cy+=q.z;k++;}else if(q.view==='front'&&mat(q.mat).kind==='tile'){cx+=(q.x1+q.x2)/2;cy+=q.z;k++;}});
-  const mx=(w.x1+w.x2)/2,my=(w.y1+w.y2)/2,side=k&&((cx/k-mx)*n[0]+(cy/k-my)*n[1])<(lo+hi)/2?-1:1;
+  const mx=(w.x1+w.x2)/2,my=(w.y1+w.y2)/2;let side=k&&((cx/k-mx)*n[0]+(cy/k-my)*n[1])<(lo+hi)/2?-1:1;
+  // o lado de dentro é o que tem telha encostada (olhando 60 cm além de cada face); o centro do telhado só desempata
+  let cP=0,cN=0;for(let i=1;i<=9;i++){const t=i/10,bx=w.x1+(w.x2-w.x1)*t,by=w.y1+(w.y2-w.y1)*t;[[hi+60,1],[lo-60,-1]].forEach(([o_,sg])=>{if(tileTopAt(bx+n[0]*o_,by+n[1]*o_)!==null){if(sg>0)cP++;else cN++;}});}
+  if(cP!==cN)side=cP>cN?1:-1;
   return{L,d,n:side>0?n:[-n[0],-n[1]],face:side>0?hi:-lo,mid:(lo+hi)/2*side,th:hi-lo,top:w.z+bwOf(w)};}
 async function askSheet(tipo,walls){const c=Object.assign({},SHEET_DEF[tipo],(S.sheetCfg||{})[tipo]||{}),nm=tipo==='rufo'?'Rufo':'Pingadeira';
   const th=walls.length?wallFrame(walls[0]).th:14;
