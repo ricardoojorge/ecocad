@@ -282,6 +282,7 @@ td.n{text-align:right;font-family:var(--font-num)}
       <code>PLA / FR / LA</code><span>Vista Planta / Frontal / Lateral</span>
       <code>IMP / EXP</code><span>Importar / Exportar</span>
       <code>Ctrl+S / Ctrl+Shift+S / Ctrl+O</code><span>Salvar / Salvar como / Abrir projeto</span>
+      <code>NOVO</code><span>Desenho novo em branco (pergunta se quer salvar o atual)</span>
       <code>RM / RC</code><span>Mover / Calibrar referência</span>
     </div>
     <p class="hint">Digite o atalho e tecle Enter ou Espaço. Enter vazio repete o último comando; botão direito vale como Enter; Esc cancela. Janela da esquerda para a direita pega o que está dentro; da direita para a esquerda, o que cruza. Shift + clique tira da seleção.</p>
@@ -329,7 +330,7 @@ td.n{text-align:right;font-family:var(--font-num)}
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script>
 // versão do EcoCAD (muda a cada atualização publicada)
-const APP_VER='2026.11.30-02';
+const APP_VER='2026.11.30-03';
 // ================= dados =================
 // Cada peça pertence a uma vista: top (planta), front (frontal, plano XZ) ou side (lateral, plano YZ).
 // Coordenadas da peça (x1,y1,x2,y2) são as do desenho 2D da sua vista (y da tela para baixo).
@@ -352,7 +353,13 @@ function seed(){
   P('viga',-30,0,430,0,270);P('viga',-30,300,430,300,270);
   for(let x=0;x<=400;x+=50)P('caibro',x,-40,x,340,286);
 }
-try{const s=JSON.parse(localStorage.getItem('ecocad3d')||'null');if(s&&s.pieces)S=s;else seed();}catch(e){seed();}
+// o programa abre sempre em branco: o desenho só existe no arquivo do projeto. Do navegador/programa ficam só a biblioteca
+// (madeiras, conectores, telhas, padrões dos diálogos) e uma cópia de recuperação enquanto há alterações não salvas.
+const LIB_KEYS=['roofCfg','ridgeCfg','wallH','engCfg','splMode','splMin','splMax','splClr','sheet'];
+let LIB=null,RECOVER=null;try{LIB=JSON.parse(localStorage.getItem('ecocad-lib')||'null');}catch(e){}
+try{const o=JSON.parse(localStorage.getItem('ecocad3d')||'null');if(o&&Array.isArray(o.pieces)){if(o.pieces.length)RECOVER=o;if(!LIB)LIB={mats:o.mats,...Object.fromEntries(LIB_KEYS.map(k=>[k,o[k]]))};}}catch(e){}
+if(LIB&&Array.isArray(LIB.mats)&&LIB.mats.length)S.mats=LIB.mats;if(LIB)LIB_KEYS.forEach(k=>{if(LIB[k]!=null)S[k]=LIB[k];});
+if(!S.mats.some(m=>m.id===S.mat))S.mat=(S.mats.find(m=>!m.plate&&!m.post&&!m.kind)||S.mats[0]).id;
 S.groups=S.groups||{};S.pn=S.pn||0;
 let lastPlateAng=0;
 S.pieces.forEach(p=>{if(!p.view)p.view='top';});
@@ -361,10 +368,18 @@ const hist=[];
 function push(r){const R=r&&S.refs&&S.refs[VIEW];
   hist.push({p:JSON.stringify(S.pieces),g:JSON.stringify(S.groups||{}),r:R?{v:VIEW,lines:R.lines.map(l=>l.slice()),texts:R.texts.map(t=>t.slice()),grids:R.grids.map(g=>g.slice())}:null});
   if(hist.length>100)hist.shift();let n=0;for(let i=hist.length-1;i>=0;i--)if(hist[i].r&&++n>12)hist[i].r=null;}
-let quotaWarned=false;
-function save(){try{localStorage.setItem('ecocad3d',JSON.stringify(S));}catch(e){
-  try{const lite={...S,refs:Object.fromEntries(Object.entries(S.refs||{}).map(([k,r])=>[k,{...r,img:null}]))};localStorage.setItem('ecocad3d',JSON.stringify(lite));}catch(_){}
-  if(!quotaWarned){quotaWarned=true;setTimeout(()=>msg('A imagem de referência é grande demais para o salvamento automático do navegador. Use Salvar para guardar o projeto completo.',9000),0);}}}
+let quotaWarned=false,dirty=false,recT=null;
+// cada alteração só marca "não salvo"; a cópia de recuperação é gravada alguns segundos depois, quando o programa está parado
+function save(){dirty=true;clearTimeout(recT);recT=setTimeout(()=>{const go=()=>writeRecovery();window.requestIdleCallback?requestIdleCallback(go,{timeout:5000}):go();},3000);}
+function saveLib(){try{let lib=null;try{lib=JSON.parse(localStorage.getItem('ecocad-lib')||'null');}catch(e){}
+  const mats=((lib&&lib.mats)||[]).filter(m=>!S.mats.some(q=>q.id===m.id)).concat(S.mats);
+  localStorage.setItem('ecocad-lib',JSON.stringify({mats,...Object.fromEntries(LIB_KEYS.map(k=>[k,S[k]]))}));}catch(e){}}
+function writeRecovery(){saveLib();if(!dirty)return;const txt=projectJSON();
+  if(DESK&&DESK.tempSave){DESK.tempSave(txt).catch(()=>{});return;}
+  try{localStorage.setItem('ecocad3d',txt);}catch(e){
+    try{const o=JSON.parse(txt);o.refs=Object.fromEntries(Object.entries(o.refs||{}).map(([k,r])=>[k,{...r,img:null}]));localStorage.setItem('ecocad3d',JSON.stringify(o));}catch(_){}
+    if(!quotaWarned){quotaWarned=true;msg('A imagem de referência é grande demais para a cópia de recuperação do navegador. Salve o projeto (Ctrl+S) para não perder nada.',9000);}}}
+function clearRecovery(){clearTimeout(recT);dirty=false;saveLib();if(DESK&&DESK.tempClear)DESK.tempClear().catch(()=>{});try{localStorage.removeItem('ecocad3d');}catch(e){}}
 const mat=id=>S.mats.find(m=>m.id===id)||S.mats[0];
 const isPlate=p=>!!(p&&mat(p.mat).plate);
 const catOf=m=>m.plate?'plate':m.kind||'wood';
@@ -556,10 +571,10 @@ const ALIAS={cum:'ridge',cumeeira:'ridge',cumeeiras:'ridge',tlm:'tilem',telha1:'
   ar:'array',array:'array',o:'offset',offset:'offset',tr:'trim',trim:'trim',ex:'extend',extend:'extend',
   f:'fillet',fillet:'fillet',ma:'matchprop',matchprop:'matchprop',di:'dist',dist:'dist',
   en:'fit',encaixe:'fit',e:'erase',erase:'erase',u:'undo',undo:'undo',z:'zoom',zoom:'zoom',
-  imp:'import',import:'import',exp:'export',export:'export',save:'save',qsave:'save',open:'open',
+  novo:'newp',new:'newp',imp:'import',import:'import',exp:'export',export:'export',save:'save',qsave:'save',open:'open',
   iso:'isolate',isolar:'isolate',oc:'hide',ocultar:'hide',hide:'hide',mt:'showall',mostrar:'showall',unhide:'showall',unisolate:'showall',pp:'prodsheet',prancha:'prodsheet',em:'splice',emenda:'splice',br:'splice',ea:'autosplice',emendas:'autosplice',j:'weld',join:'weld',sd:'weld',soldar:'weld',rec:'rect',rectang:'rect',rect:'rect',cn:'plate',conector:'plate',g:'group',group:'group',xl:'grid',xline:'grid',grade:'grid',sc:'scale',scale:'scale',rm:'refmove',refmove:'refmove',rc:'refcal',refcal:'refcal',
   pla:'v-top',planta:'v-top',fr:'v-front',frontal:'v-front',la:'v-side',lateral:'v-side'};
-const NAME={ridge:'CUMEEIRA',tilem:'TELHA A TELHA',roof:'TELHA',tiles:'TELHAS',engaste:'ENGASTE',linhal:'LINHAL',contrav:'CONTRAV',section:'CORTE',line:'LINE',pline:'PLINE',slab:'LAJE',post:'PILAR',move:'MOVE',copy:'COPY',rotate:'ROTATE',mirror:'MIRROR',array:'ARRAY',
+const NAME={newp:'NOVO',ridge:'CUMEEIRA',tilem:'TELHA A TELHA',roof:'TELHA',tiles:'TELHAS',engaste:'ENGASTE',linhal:'LINHAL',contrav:'CONTRAV',section:'CORTE',line:'LINE',pline:'PLINE',slab:'LAJE',post:'PILAR',move:'MOVE',copy:'COPY',rotate:'ROTATE',mirror:'MIRROR',array:'ARRAY',
   offset:'OFFSET',trim:'TRIM',extend:'EXTEND',fillet:'FILLET',matchprop:'MATCHPROP',dist:'DIST',erase:'ERASE',fit:'ENCAIXE',scale:'SCALE',grid:'XLINE',group:'TESOURA MATRIZ',isolate:'ISOLAR',hide:'OCULTAR',plate:'CONECTOR',rect:'RECTANG',weld:'SOLDAR',splice:'EMENDA',autosplice:'EMENDAS AUTOMÁTICAS',refmove:'REFMOVE',refcal:'REFCAL'};
 const NEEDSEL=['move','copy','rotate','mirror','array','erase','scale','group','isolate','hide','autosplice'];
 const NUMSTEP=['tmL','lhL','cvL','p2','dest','angle','dist','count','calv','factor','rnew','cn2','rc2','em1'];
@@ -613,7 +628,8 @@ function run(name){
   if(name==='prodsheet'){finish(false);doExport('prod');return;}
   if(name==='export'){toggleExp(true);return;}
   if(name==='save'){saveProject();return;}
-  if(name==='open'){if(DESK){DESK.openProject().then(f=>{if(f)return openProjectText(f.name,f.text);}).catch(e=>msg('Erro ao abrir: '+((e&&e.message)||e),8000));}else openPicker('.json,.ecocad');return;}
+  if(name==='newp'){cmd=null;newProject();return;}
+  if(name==='open'){cmd=null;(async()=>{if(!DESK){openPicker('.json,.ecocad');return;}if(!(await guardDirty('abrir outro projeto')))return;const f=await DESK.openProject();if(f)await openProjectText(f.name,f.text,true);})().catch(e=>msg('Erro ao abrir: '+((e&&e.message)||e),8000));return;}
   if(name==='showall'){finish(false);const had=hiddenIds.size||isoIds;hiddenIds.clear();isoIds=null;planeSig='';refresh();msg(had?'Tudo visível de novo.':'Nada estava oculto.');return;}
   finish(false);
   if(name==='undo'){undo();return;}
@@ -2362,11 +2378,11 @@ function ask(title,body,ok='OK'){return new Promise(res=>{const d=$('dlg'),f=$('
 let dlNs;
 async function getDl(){if(dlNs===undefined){try{dlNs=(window.claude&&window.claude.use)?await window.claude.use('downloads'):null;}catch(e){dlNs=null;}}return dlNs;}
 // programa instalado no Windows (EcoCAD 3D.exe): grava direto no disco
-const DESK=window.ecocadDesktop||null;
+const DESK=window.ecocadDesktop||null;let openedFile=false;
 async function offer(filename,data,opts){
   if(DESK){try{const d=data instanceof Blob?new Uint8Array(await data.arrayBuffer()):data;const r=await DESK.save(filename,d,opts||{});
       if(!r||!r.ok){msg(r&&r.canceled?'Cancelado.':'Não foi possível salvar'+(r&&r.err?': '+r.err:'.'),8000);return false;}
-      if(opts&&opts.project&&r.name){S.name=r.name.replace(/\.ecocad(\.json)?$/i,'');save();}msg(`${r.name} salvo${r.path?' em '+r.path:''}.`,6000);return true;}
+      if(opts&&opts.project&&r.name){S.name=r.name.replace(/\.ecocad(\.json)?$/i,'');$('pname').value=S.name;}if(opts&&opts.project)clearRecovery();msg(`${r.name} salvo${r.path?' em '+r.path:''}.`,6000);return true;}
     catch(e){msg('Não foi possível salvar: '+((e&&e.message)||e),8000);return false;}}
   const dl=await getDl();
   if(!dl){ // navegador comum: download normal
@@ -2398,13 +2414,22 @@ function makeZip(files){
 }
 
 // ---- projeto ----
-function projectJSON(){return JSON.stringify({app:'EcoCAD 3D',formato:1,salvoEm:new Date().toISOString(),name:S.name||'',mats:S.mats,mat:S.mat,nid:S.nid,pieces:S.pieces,refs:S.refs,groups:S.groups||{},cuts:S.cuts||[]});}
-function saveProject(saveAs){return offer(fileBase()+(DESK?'.ecocad':'.ecocad.json'),projectJSON(),{project:true,saveAs:!!saveAs});}
-async function openProjectText(name,text){const o=JSON.parse(text);if(S.pieces.length&&!(await ask('Abrir projeto',`<p>Abrir <b>${esc(name)}</b> substitui o desenho atual. Se precisar do desenho atual, salve antes.</p>`,'Abrir')))return false;loadProject(o);msg(`Projeto ${name} aberto.`,5000);return true;}
+function projectJSON(){return JSON.stringify({app:'EcoCAD 3D',formato:1,salvoEm:new Date().toISOString(),...S,name:S.name||'',groups:S.groups||{},cuts:S.cuts||[]});}
+async function saveProject(saveAs){const ok=await offer(fileBase()+(DESK?'.ecocad':'.ecocad.json'),projectJSON(),{project:true,saveAs:!!saveAs});if(ok&&!DESK)clearRecovery();return ok;}
+// Salvar / Não salvar / Cancelar
+function askSave(title,body){return new Promise(res=>{const act=document.querySelector('#dlg .dlg-act'),b=document.createElement('button');b.type='button';b.className='pbtn';b.textContent='Não salvar';act.insertBefore(b,$('dlg-ok'));
+  const p=ask(title,body,'Salvar');b.onclick=()=>{b.remove();$('dlg').hidden=true;$('dlg-form').onsubmit=null;$('dlg-no').onclick=null;res('nao');};p.then(v=>{b.remove();if(v)res('salvar');else res('cancelar');});});}
+// antes de trocar de desenho (abrir, novo, fechar): se tem alteração não salva, pergunta
+async function guardDirty(acao){if(!dirty||!S.pieces.length)return true;const r=await askSave('Salvar alterações?',`<p>O desenho <b>${esc(S.name||'sem nome')}</b> tem alterações que não foram salvas. Salvar antes de ${acao}?</p>`);
+  if(r==='cancelar')return false;if(r==='salvar')return !!(await saveProject());return true;}
+async function newProject(){if(!(await guardDirty('começar um desenho novo')))return;const mats=S.mats,keep=Object.fromEntries(LIB_KEYS.map(k=>[k,S[k]]));
+  loadProject({mats,pieces:[],mat:S.mat,nid:1,name:'',...keep});clearRecovery();if(DESK&&DESK.newProject)DESK.newProject().catch(()=>{});msg('Desenho novo.');}
+async function openProjectText(name,text,ok){const o=JSON.parse(text);if(!ok&&!(await guardDirty('abrir '+name)))return false;openedFile=true;loadProject(o);clearRecovery();msg(`Projeto ${name} aberto.`,5000);return true;}
 if(DESK&&DESK.onOpenFile)DESK.onOpenFile(f=>{openProjectText(f.name,f.text).catch(e=>msg('Erro ao abrir: '+e.message,8000));});
 function loadProject(o){
   if(!o||!Array.isArray(o.pieces))throw new Error('o arquivo não é um projeto do EcoCAD 3D.');
-  S={mats:Array.isArray(o.mats)&&o.mats.length?o.mats:DEF_MATS.slice(),pieces:o.pieces,mat:o.mat||'viga',nid:o.nid||(Math.max(0,...o.pieces.map(p=>p.id||0))+1),name:o.name||'',refs:o.refs,groups:o.groups&&typeof o.groups==='object'?o.groups:{},cuts:Array.isArray(o.cuts)?o.cuts:[]};
+  const ex={...o};['app','formato','salvoEm'].forEach(k=>delete ex[k]);
+  S={...ex,mats:Array.isArray(o.mats)&&o.mats.length?o.mats:DEF_MATS.slice(),pieces:o.pieces,mat:o.mat||'viga',nid:o.nid||(Math.max(0,...o.pieces.map(p=>p.id||0))+1),name:o.name||'',refs:o.refs,groups:o.groups&&typeof o.groups==='object'?o.groups:{},cuts:Array.isArray(o.cuts)?o.cuts:[]};
   ensureRefs();S.pieces.forEach(p=>{if(!p.view)p.view='top';});hist.length=0;sel.clear();selR.clear();cmd=null;typed='';refSig='';
   $('pname').value=S.name;activeCut=null;['front','side'].forEach(v=>VIEWS[v].mx=1);renderCutTabs();renderMats();VIEWS3.forEach(v=>VIEWS[v].init=false);VIEWS[VIEW].init=true;changed();fit2d();fit3d();
 }
@@ -3108,5 +3133,18 @@ document.querySelectorAll('[data-ic]').forEach(b=>{b.setAttribute('aria-label',b
 bindPlaneBar();syncTrackBtns();renderCutTabs();bindLayout();
 $('pname').value=S.name||'';
 addEventListener('resize',resize);
-renderMats();resize();VIEWS.top.init=true;fit2d();changed();fit3d();
+renderMats();resize();VIEWS.top.init=true;fit2d();changed();fit3d();clearTimeout(recT);dirty=false;
+// recuperação: se o programa foi fechado com alterações não salvas, oferece o desenho de volta; senão abre em branco
+async function checkRecovery(){if(openedFile||S.pieces.length)return;let o=null,when='';
+  if(DESK&&DESK.tempLoad){try{const r=await DESK.tempLoad();if(r&&r.text){o=JSON.parse(r.text);when=r.mtime;}}catch(e){}}
+  if(!o&&RECOVER){o=RECOVER;when=o.salvoEm||'';}
+  if(!o||!Array.isArray(o.pieces)||!o.pieces.length||openedFile)return;
+  const r=await ask('Recuperar desenho?',`<p>O EcoCAD foi fechado com alterações não salvas${o.name?` em <b>${esc(o.name)}</b>`:''}${when?` (${new Date(when).toLocaleString('pt-BR')})`:''}: ${o.pieces.length} peças.</p><p class="hint">Se não recuperar, a cópia é descartada e o programa fica em branco para você abrir o projeto.</p>`,'Recuperar');
+  if(openedFile)return;if(r){loadProject(o);msg('Desenho recuperado. Salve o projeto (Ctrl+S) para guardar no computador.',8000);}else clearRecovery();}
+setTimeout(()=>checkRecovery().catch(()=>{}),700);
+// fechar: grava a recuperação na hora; no navegador o próprio navegador pergunta se quer sair
+addEventListener('beforeunload',e=>{if(!dirty||!S.pieces.length)return;if(!(DESK&&DESK.tempSave))writeRecovery();if(!DESK){e.preventDefault();e.returnValue='';}});
+// programa do computador: o X da janela pergunta se quer salvar
+if(DESK&&DESK.onCloseRequest){let closing=false;DESK.onCloseRequest(async()=>{if(closing)return;closing=true;
+  try{if(await guardDirty('fechar')){clearTimeout(recT);dirty=false;try{await DESK.tempClear();}catch(e){}DESK.closeNow();}}finally{closing=false;}});}
 </script>

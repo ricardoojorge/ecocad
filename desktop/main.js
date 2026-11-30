@@ -28,6 +28,10 @@ let projectPath = null; // arquivo do projeto aberto (Ctrl+S grava nele)
 let lastDir = null;
 let pendingFile = null;
 let shellUpdate = null, shellNext = null; // atualização do próprio programa (instalador)
+let closeGuard = false, allowClose = false; // a página pergunta "salvar alterações?" antes de fechar
+
+// cópia de recuperação do desenho (só enquanto há alteração não salva) — arquivo na pasta temporária do Windows
+const recFile = () => path.join(app.getPath('temp'), 'EcoCAD', 'recuperacao.ecocad');
 
 const cacheFile = () => path.join(app.getPath('userData'), 'app', 'index.html');
 
@@ -95,6 +99,17 @@ function setupIpc() {
   ipcMain.handle('install-shell', () => {
     try { const { autoUpdater } = require('electron-updater'); setImmediate(() => autoUpdater.quitAndInstall(true, true)); return true; } catch (e) { return false; }
   });
+
+  ipcMain.handle('temp-save', async (_e, text) => {
+    try { const f = recFile(); await fs.promises.mkdir(path.dirname(f), { recursive: true }); await fs.promises.writeFile(f + '.tmp', text); await fs.promises.rename(f + '.tmp', f); return true; } catch (e) { return false; }
+  });
+  ipcMain.handle('temp-load', async () => {
+    try { const f = recFile(); if (!fs.existsSync(f)) return null; const st = await fs.promises.stat(f); return { text: await fs.promises.readFile(f, 'utf8'), mtime: st.mtime.toISOString() }; } catch (e) { return null; }
+  });
+  ipcMain.handle('temp-clear', async () => { try { await fs.promises.unlink(recFile()); } catch (e) {} return true; });
+  ipcMain.handle('close-guard', () => { closeGuard = true; return true; });
+  ipcMain.handle('close-now', () => { allowClose = true; setImmediate(() => win && win.close()); return true; });
+  ipcMain.handle('new-project', () => { projectPath = null; return true; });
 
   ipcMain.handle('save', async (_e, { name, data, opts }) => {
     try {
@@ -174,6 +189,10 @@ async function createWindow() {
     if (i.key === 'F5') win.webContents.reload();
   });
   win.webContents.on('did-finish-load', () => { if (pendingFile) { sendFile(pendingFile); pendingFile = null; } });
+  // X da janela: se a página sabe perguntar "salvar alterações?", ela decide; senão fecha direto
+  win.webContents.on('did-start-loading', () => { closeGuard = false; });
+  win.webContents.on('render-process-gone', () => { closeGuard = false; });
+  win.on('close', e => { if (closeGuard && !allowClose) { e.preventDefault(); win.webContents.send('close-request'); } });
 
   const st = await refreshApp();
   console.log('EcoCAD: atualização do app →', st);

@@ -1,7 +1,7 @@
 {
   "name": "ecocad3d",
   "productName": "EcoCAD 3D",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "EcoCAD 3D — desenho de estruturas de madeira em 3D (Ecoteto & Madeiras)",
   "author": "Ecoteto & Madeiras",
   "main": "main.js",
