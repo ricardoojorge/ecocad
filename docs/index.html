@@ -353,7 +353,7 @@ td.n{text-align:right;font-family:var(--font-num)}
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script>
 // versão do EcoCAD (muda a cada atualização publicada)
-const APP_VER='2026.11.30-14';
+const APP_VER='2026.11.30-15';
 // ================= dados =================
 // Cada peça pertence a uma vista: top (planta), front (frontal, plano XZ) ou side (lateral, plano YZ).
 // Coordenadas da peça (x1,y1,x2,y2) são as do desenho 2D da sua vista (y da tela para baixo).
@@ -1237,6 +1237,13 @@ function lineYs(poly,x){return lineXs(poly.map(q=>[q[1],q[0]]),x);}
 // peças da corrida: comprimento de corte máx. lp; a 1ª e a última ganham a tampa se encostam na platibanda; sobra menor que o mínimo divide com a anterior
 // divisão das peças de TODAS as corridas de calha juntas: procura um comprimento único (≤ máximo) que divida cada corrida em peças iguais,
 // aceitando até 300 mm a mais de recobrimento; só a corrida que não fecha com ele leva uma peça de sobra. tot = corrida + tampas.
+// padrão: peças no comprimento máximo; a peça menor (se precisar) fica na ponta que encosta na platibanda (a da tampa).
+// Se a sobra for menor que o mínimo, a peça fica com o mínimo e o excesso vira recobrimento na emenda dela.
+function gutPlanMax(R,c){const rec=c.rec,tot=R.yb-R.ya+(R.cA?R.tampa:0)+(R.cB?R.tampa:0),lp=c.lp;
+  if(tot<=lp+.05)return{cuts:[Math.round(tot*10)/10],ovs:[]};
+  const n=Math.ceil((tot-rec)/(lp-rec)-1e-9);let r=tot-(n-1)*(lp-rec);if(r>lp-.05)return{cuts:Array(n).fill(lp),ovs:Array(n-1).fill(rec)};
+  r=Math.max(r,Math.min(c.lmin||0,lp));r=Math.round(r*10)/10;const atA=R.wA||!R.wB,cuts=Array(n-1).fill(lp),ovs=Array(n-1).fill(rec);
+  const extra=(n-1)*lp+r-tot-(n-1)*rec;if(atA){cuts.unshift(r);ovs[0]+=extra;}else{cuts.push(r);ovs[n-2]+=extra;}return{cuts,ovs};}
 function gutPlan(tots,c){const rec=c.rec,lmin=Math.max(c.lmin||0,rec+10),EX=30;let best=null;
   const evalL=Lc=>{let odd=0,waste=0,joints=0;const plans=tots.map(tot=>{
       if(tot<=Lc+.05){if(Math.abs(tot-Lc)<=.05)return{cuts:[Lc],ov:rec};odd++;return{cuts:[Math.round(tot*10)/10],ov:rec};}
@@ -1245,8 +1252,6 @@ function gutPlan(tots,c){const rec=c.rec,lmin=Math.max(c.lmin||0,rec+10),EX=30;l
       const cuts=Array(n-1).fill(Lc);let r=tot-(n-1)*Lc+(n-1)*rec;odd++;
       if(r<lmin&&n>1){const sm=Lc+r;cuts[n-2]=Math.round(sm/2*10)/10;r=sm-cuts[n-2];odd++;}cuts.push(Math.round(r*10)/10);return{cuts,ov:rec};});
     return{Lc,plans,score:odd*1e5+waste+joints*30-Lc*.01,odd};};
-  if(c.dist==='max'){const P=evalL(c.lp);P.plans.forEach((pl,i)=>{if(pl.cuts.length>1&&pl.ov>rec+.01){const tot=tots[i],n=pl.cuts.length,cuts=Array(n-1).fill(c.lp);let r=tot-(n-1)*c.lp+(n-1)*rec;
-      if(r<lmin&&n>1){const sm=c.lp+r;cuts[n-2]=sm/2;r=sm/2;}cuts.push(Math.round(r*10)/10);P.plans[i]={cuts,ov:rec};}});return P;}
   for(let Lc=Math.floor(c.lp);Lc>=lmin;Lc-=1){const P=evalL(Lc);if(!best||P.score<best.score)best=P;}
   return best||evalL(c.lp);}
 async function askGutter(h){const RL=roofLine(h),c=Object.assign({},GUT_DEF,S.gutCfg||{});
@@ -1258,7 +1263,7 @@ async function askGutter(h){const RL=roofLine(h),c=Object.assign({},GUT_DEF,S.gu
     <label class="drow"><span>Nome</span><input name="nome" value="${esc(c.nome)}"></label>
     <label class="drow"><span>Chapa / espessura (mm)</span><span><input name="chapa" value="${esc(c.chapa)}" style="width:170px"> <input name="esp" type="number" step="any" value="${fmmT(c.esp).replace(',','.')}" style="width:60px"></span></label>
     <label class="drow"><span>Comprimento da peça / mínimo (mm)</span><span><input name="lp" type="number" step="100" value="${fmm(c.lp)}" style="width:80px"> / <input name="lmin" type="number" step="50" value="${fmm(c.lmin)}" style="width:80px"></span></label>
-    <label class="drow"><span>Divisão das peças</span><select name="dist"><option value="iguais" ${c.dist!=='max'?'selected':''}>Todas do mesmo tamanho</option><option value="max" ${c.dist==='max'?'selected':''}>Comprimento máximo + sobra (sobra menor que o mínimo divide com a anterior)</option></select></label>
+    <label class="drow"><span>Divisão das peças</span><select name="div"><option value="max" ${c.div!=='iguais'?'selected':''}>Comprimento máximo; a menor fica na ponta da platibanda</option><option value="iguais" ${c.div==='iguais'?'selected':''}>Todas do mesmo tamanho (comprimento único no telhado)</option></select></label>
     <label class="drow"><span>Recobrimento entre peças (mm)</span><input name="rec" type="number" step="10" value="${fmm(c.rec)}"></label>
     <label class="drow"><span>Tampa: a mais no comprimento em cada ponta da calha (mm)</span><input name="tampa" type="number" step="10" value="${fmm(c.tampa)}"></label>
     <label class="drow"><span>Ponta que não termina em parede: passa da quina da platibanda (mm)</span><input name="passa" type="number" step="10" value="${fmm(c.passa??20)}"></label>
@@ -1266,7 +1271,7 @@ async function askGutter(h){const RL=roofLine(h),c=Object.assign({},GUT_DEF,S.gu
     <label class="drow"><span>Folga entre a ponta da telha e o topo da calha (mm, só na 2ª opção)</span><input name="folga" type="number" step="5" value="${fmm(c.folga)}"></label>`,'Lançar calha');
   gutEditor(c.prof);const f=await pr;
   if(!f)return;const num=k=>toMod(parseFloat(String(f[k]).replace(',','.'))||0);
-  const cfg={prof:String(f.prof).trim(),nome:String(f.nome||'Calha').trim(),chapa:String(f.chapa||'Chapa').trim(),esp:(parseFloat(String(f.esp).replace(',','.'))||.5)/10,lp:num('lp')||300,lmin:num('lmin'),rec:num('rec'),tampa:num('tampa'),passa:num('passa'),folga:num('folga'),apoio:f.apoio==='telha'?'telha':'banzo',dist:f.dist==='max'?'max':'iguais'};
+  const cfg={prof:String(f.prof).trim(),nome:String(f.nome||'Calha').trim(),chapa:String(f.chapa||'Chapa').trim(),esp:(parseFloat(String(f.esp).replace(',','.'))||.5)/10,lp:num('lp')||300,lmin:num('lmin'),rec:num('rec'),tampa:num('tampa'),passa:num('passa'),folga:num('folga'),apoio:f.apoio==='telha'?'telha':'banzo',div:f.div==='iguais'?'iguais':'max'};
   if(parseProf(cfg.prof).length<3){msg('Desenho da seção inválido: use dobras como 250@270; 300@0; 200@90.',8000);return;}
   if(cfg.lmin>cfg.lp)cfg.lmin=cfg.lp;S.gutCfg=cfg;makeGutter(h,RL,cfg);}
 // editor da seção no diálogo: tabela de dobras (comprimento + lado) e desenho com cotas clicáveis
@@ -1336,15 +1341,16 @@ function makeGutter(h,RL,c){const{T,regs}=roofRegions(RL),dir=Math.sign(RL.e[0])
       iv.sort((a,b)=>a[0]-b[0]);const mg=[];iv.forEach(q=>{const l=mg[mg.length-1];if(l&&q[0]<=l[1]+1)l[1]=Math.max(l[1],q[1]);else mg.push(q.slice());});
       const ym=(R.ya+R.yb)/2,I=mg.find(q=>q[0]<=ym&&q[1]>=ym);
       if(I){if(!cA&&I[0]>R.ya-150&&I[0]<R.ya+150)ya=I[0]-c.passa;if(!cB&&I[1]<R.yb+150&&I[1]>R.yb-150)yb=I[1]+c.passa;}}
-    cA=cB=true;   // toda ponta de calha leva tampa (encostada na parede ou passando da quina)
+    const wA=cA,wB=cB;cA=cB=true;   // toda ponta de calha leva tampa (encostada na parede ou passando da quina)
     if(yb-ya<5)return;
-    out.push({id:key+'|'+Math.round(ya),key,ya,yb,cA,cB,pts,xm,bw,tipH,mat:rm.id,dev,prof:c.prof,tampa:c.tampa});});
+    out.push({id:key+'|'+Math.round(ya),key,ya,yb,cA,cB,wA,wB,pts,xm,bw,tipH,mat:rm.id,dev,prof:c.prof,tampa:c.tampa});});
   if(!out.length){msg('Não consegui lançar a calha nessa água.',6000);return;}
   // corridas das outras águas já lançadas entram na mesma divisão (peças do mesmo tamanho no telhado todo)
   const others=new Map();S.pieces.forEach(p=>{if(p.gut&&p.gut.R&&p.roof!==key&&!others.has(p.gut.R.id))others.set(p.gut.R.id,p.gut.R);});
-  const runsAll=[...out,...others.values()],plan=gutPlan(runsAll.map(R=>R.yb-R.ya+(R.cA?R.tampa:0)+(R.cB?R.tampa:0)),c),np=[];
-  runsAll.forEach((R,ri)=>{const{cuts,ov}=plan.plans[ri];let y=R.ya;
-    cuts.forEach((L,i)=>{const eA=i===0&&R.cA?R.tampa:0,eB=i===cuts.length-1&&R.cB?R.tampa:0,last=i===cuts.length-1,y2=last?R.yb:Math.min(R.yb,y+L-eA-eB);
+  const runsAll=[...out,...others.values()],np=[];
+  const plan=c.div==='iguais'?gutPlan(runsAll.map(R=>R.yb-R.ya+(R.cA?R.tampa:0)+(R.cB?R.tampa:0)),c):{Lc:c.lp,plans:runsAll.map(R=>gutPlanMax(R,c))};
+  runsAll.forEach((R,ri)=>{const pl=plan.plans[ri],cuts=pl.cuts,ovs=pl.ovs||cuts.slice(1).map(()=>pl.ov);let y=R.ya;
+    cuts.forEach((L,i)=>{const ov=ovs[i]||c.rec;const eA=i===0&&R.cA?R.tampa:0,eB=i===cuts.length-1&&R.cB?R.tampa:0,last=i===cuts.length-1,y2=last?R.yb:Math.min(R.yb,y+L-eA-eB);
       np.push({view:'side',mat:R.mat,rot:false,x1:y,y1:-R.tipH,x2:y2,y2:-R.tipH,z:R.xm,z2:R.xm,bw:R.bw,roof:R.key,gut:{pts:R.pts,capA:!!eA,capB:!!eB,cut:L,dev:R.dev,prof:R.prof,R}});y=y2-ov;});
     if(R.key===key)rep.push(`${fmm(R.yb-R.ya)} mm em ${cuts.length} peça${cuts.length>1?'s':''} (${cuts.map(v=>fmm(v)).join(' + ')})${R.cA||R.cB?` · tampa ${R.cA&&R.cB?'nas duas pontas':'em 1 ponta'}`:''}`);});
   const nEq=np.filter(q=>Math.abs(q.gut.cut-plan.Lc)<.05).length;
