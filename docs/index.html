@@ -344,7 +344,7 @@ td.n{text-align:right;font-family:var(--font-num)}
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script>
 // versão do EcoCAD (muda a cada atualização publicada)
-const APP_VER='2026.11.30-05';
+const APP_VER='2026.11.30-06';
 // ================= dados =================
 // Cada peça pertence a uma vista: top (planta), front (frontal, plano XZ) ou side (lateral, plano YZ).
 // Coordenadas da peça (x1,y1,x2,y2) são as do desenho 2D da sua vista (y da tela para baixo).
@@ -956,7 +956,7 @@ async function askRoof(h,inter){const RL=roofLine(h),deg=RL.ang*180/Math.PI,c=Ob
   const woods=S.mats.filter(m=>!m.kind&&!m.plate&&!m.post),tm=woods.find(m=>m.id===c.mat)||woods.find(m=>/ter[cç]a/i.test(m.name))||woods[0];
   const f=await ask(inter?'Telha a telha — parâmetros':'Telhas e terças',`<p>Água com <b>${(Math.round(deg*10)/10).toLocaleString('pt-BR')}°</b> de inclinação, banzo de ${fmm(RL.L)} mm. ${rAuto?'':'<b>Inclinação abaixo de 5°: abaixo do mínimo da telha ondulada.</b>'}</p>
     <label class="drow"><span>Telha</span><select name="esp"><option value="6" ${c.esp==6?'selected':''}>Ondulada 6 mm (vão máx. 1.690)</option><option value="8" ${c.esp==8?'selected':''}>Ondulada 8 mm (vão máx. 1.990)</option></select></label>
-    <label class="drow"><span><b>Largura da calha</b> (mm): a 1ª terça começa depois dela — medida na horizontal a partir da ponta baixa do banzo superior</span><input name="cal" type="number" step="10" value="${fmm(c.cal)}"></label>
+    <label class="drow"><span><b>Largura da calha</b> (mm): a 1ª terça começa depois dela — medida na horizontal a partir da face de dentro da platibanda (tesoura engastada) ou da ponta baixa do banzo superior</span><input name="cal" type="number" step="10" value="${fmm(c.cal)}"></label>
     <label class="drow"><span>Largura útil / total (mm)</span><span><input name="util" type="number" step="5" value="${fmm(c.util)}" style="width:70px"> / <input name="total" type="number" step="5" value="${fmm(c.total)}" style="width:70px"></span></label>
     ${inter?'':`<label class="drow"><span>Fiadas (mm, da calha para cima) — vazio = automático</span><input name="fia" placeholder="ex.: 2440, 2440, 1830" value="${esc(c.fia||'')}"></label>
     <label class="drow"><span>Comprimentos de telha (automático, mm)</span><input name="lens" value="${esc(c.lens)}"></label>`}
@@ -981,12 +981,17 @@ function chordRanges(RL){const byY=new Map(),rx=RL.e[0],ry=-RL.e[1];
 // ---- TELHA A TELHA: coloca as telhas uma por uma na fiada do pano clicado; depois replica as fiadas onde quiser ----
 function roofRegions(RL){const T=chordRanges(RL);const gaps=T.slice(1).map((t,i)=>t.y-T[i].y).sort((a,b)=>a-b),sp=gaps.length?gaps[Math.floor(gaps.length/2)]:120,adj=(a,b)=>b.y-a.y<=sp*1.6;
   const regs=[];T.forEach((t,i)=>{const R=regs[regs.length-1];if(R&&adj(T[i-1],t)&&Math.abs(R.lo-t.lo)<1&&Math.abs(R.hi-t.hi)<1)R.ts.push(t);else regs.push({lo:t.lo,hi:t.hi,ts:[t]});});
-  regs.forEach(G=>G.id=Math.round(G.ts[0].y)+'|'+Math.round(G.lo)+'|'+Math.round(G.hi));return{T,regs};}
+  regs.forEach(G=>{G.id=Math.round(G.ts[0].y)+'|'+Math.round(G.lo)+'|'+Math.round(G.hi);G.cal0=Math.max(G.lo,...G.ts.map(t=>wallFaceS(RL,t)));});return{T,regs};}
+// tesoura engastada na platibanda: a calha conta da face de dentro da parede, não da ponta do banzo (que está dentro da parede)
+function wallFaceS(RL,t){const X0=RL.lo[0]+RL.e[0]*t.lo,H0=RL.lo[1]+RL.e[1]*t.lo;let best=t.lo;
+  S.pieces.forEach(w=>{if(w.view!=='top'||w.poly||w.post||mat(w.mat).kind!=='wall')return;const z0=w.z,z1=w.z+bwOf(w);if(z1<H0-1||z0>H0+1)return;
+    lineXs(footprint(w),t.y).forEach(([a,b])=>{if(X0<a-1||X0>b+1)return;const face=RL.e[0]>0?b:a,sv=(face-RL.lo[0])/RL.e[0];if(sv>best)best=sv;});});
+  return best;}
 function startTileM(h,RL,c){const{regs}=roofRegions(RL),G=regs.find(G=>G.ts.some(t=>Math.abs(t.y-h.z)<.6));if(!G){msg('Não achei o pano dessa tesoura.');return;}
   cmd={name:'tilem',step:'tmL',h,RL,c,G,seq:[],tm:true,lastL:null};typed='';
   msg('Digite o comprimento de cada telha (mm) e Enter, de baixo para cima. A prévia aparece na tesoura clicada.',8000);refresh();}
 function tmState(){const{RL,c,G,seq}=cmd,tp=S.mats.find(m=>m.id===c.mat)||{b:6,h:12},pt=Math.min(tp.b,tp.h),ex=Math.abs(RL.e[0])||1e-6,r=c.rec||14;
-  const sP0=G.lo+c.cal/ex+pt/2,s0=sP0-pt/2-c.over,top=G.hi-Math.min(5,Math.max(0,c.top||0))/ex,cov=seq.length?seq.reduce((a,v)=>a+v,0)-(seq.length-1)*r:0;
+  const sP0=(G.cal0??G.lo)+c.cal/ex+pt/2,s0=sP0-pt/2-c.over,top=G.hi-Math.min(5,Math.max(0,c.top||0))/ex,cov=seq.length?seq.reduce((a,v)=>a+v,0)-(seq.length-1)*r:0;
   return{s0,need:top-s0,cov,rem:top-s0-cov,r,pw:Math.max(tp.b,tp.h)};}
 function tmPieces(seq){const{RL,c,h}=cmd,t=tmState(),tm=tileMat(c.esp),off=t.pw+tm.h/2,P=(sv,o)=>[RL.lo[0]+RL.e[0]*sv+RL.n[0]*o,RL.lo[1]+RL.e[1]*sv+RL.n[1]*o],out=[];let a=t.s0;
   seq.forEach(L=>{const A=P(a,off),B=P(a+L,off);out.push({view:'front',mat:tm.id,rot:false,x1:A[0],y1:-A[1],x2:B[0],y2:-B[1],z:h.z,z2:h.z,bw:c.total});a+=L-t.r;});return out;}
@@ -1005,7 +1010,7 @@ function makeRoof(h,RL,c){
   const{T,regs}=roofRegions(RL);if(!T.length){msg('Não achei tesouras com o banzo nesse plano.',6000);return;}
   const gaps=T.slice(1).map((t,i)=>t.y-T[i].y).sort((a,b)=>a-b),sp=gaps.length?gaps[Math.floor(gaps.length/2)]:120,adj=(a,b)=>b.y-a.y<=sp*1.6;
   const mine=regs.find(G=>G.ts.some(t=>Math.abs(t.y-h.z)<.6)),work=c.only?regs.filter(G=>c.only.has(G.id)):manual.length?(mine?[mine]:[]):regs;if(!work.length){msg('A tesoura clicada não está nesse plano.',6000);return;}
-  const fitOf=G=>{const sP0=G.lo+c.cal/ex+pt/2,s0=sP0-pt/2-c.over,sEnd=G.hi-gapT/ex;return{G,sP0,s0,sEnd,R:sEnd-s0};};
+  const fitOf=G=>{const sP0=(G.cal0??G.lo)+c.cal/ex+pt/2,s0=sP0-pt/2-c.over,sEnd=G.hi-gapT/ex;return{G,sP0,s0,sEnd,R:sEnd-s0};};
   // dispõe telhas de 'start' para cima, fechando em 'end'; a sobra vai para os recobrimentos (nk = recobrimentos que podem crescer, incluindo a junção)
   // jtop: a sobra também pode ir para o recobrimento de cima (junção com as fiadas aproveitadas acima)
   const layUp=(start,end,seq,joint,jtop)=>{const cov=seq.reduce((a,v)=>a+v,0)-(seq.length-1)*r,exs=Math.max(0,cov-(end-start)),nk=seq.length-1+(joint?1:0)+(jtop?1:0);const rr=nk?r+exs/nk:r;
