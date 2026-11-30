@@ -178,6 +178,7 @@ td.n{text-align:right;font-family:var(--font-num)}
         <button data-exp="ifc"><b>IFC · BIM</b><small>Revit, ArchiCAD, Tekla, BIMcollab (.zip com .ifc)</small></button>
         <button data-exp="pdf"><b>PDF · prancha A3</b><small>Vistas em escala, perspectiva e lista de corte</small></button>
         <hr>
+        <button data-exp="dist"><b>Prancha 01 · Distribuição de estruturas (A3)</b><small>Planta com tesouras, calhas e contraventamento, corte A, quantitativos e carimbo</small></button>
         <button data-exp="prod"><b>Pranchas de produção · A4</b><small>Uma folha por tesoura matriz, com cotas, conectores e lista de peças</small></button>
         <hr>
         <button data-exp="all"><b>Tudo em um .zip</b><small>Projeto, DXF 3D, DXF 2D, IFC e PDF</small></button>
@@ -276,6 +277,7 @@ td.n{text-align:right;font-family:var(--font-num)}
       <code>EM</code><span>Emenda manual (C = conector)</span>
       <code>EA</code><span>Emendas automáticas</span>
       <code>PP</code><span>Pranchas de produção (A4)</span>
+      <code>PD</code><span>Prancha 01 · distribuição de estruturas (A3): planta, corte A, quantitativos e carimbo</span>
       <code>MA</code><span>MATCHPROP</span>
       <code>TELHA</code><span>Paginação das telhas de fibrocimento na água clicada; gera as terças nos apoios (calha, recobrimentos, vão máximo)</span>
       <code>TLM</code><span>Telha a telha: digita o comprimento de cada telha da fiada (U desfaz) e depois replica as fiadas nos panos escolhidos</span>
@@ -354,7 +356,7 @@ td.n{text-align:right;font-family:var(--font-num)}
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script>
 // versão do EcoCAD (muda a cada atualização publicada)
-const APP_VER='2026.11.30-25';
+const APP_VER='2026.11.30-26';
 // ================= dados =================
 // Cada peça pertence a uma vista: top (planta), front (frontal, plano XZ) ou side (lateral, plano YZ).
 // Coordenadas da peça (x1,y1,x2,y2) são as do desenho 2D da sua vista (y da tela para baixo).
@@ -604,10 +606,10 @@ const ALIAS={lay:'layers',layer:'layers',layers:'layers',camadas:'layers',cal:'g
   ar:'array',array:'array',o:'offset',offset:'offset',tr:'trim',trim:'trim',ex:'extend',extend:'extend',
   f:'fillet',fillet:'fillet',ma:'matchprop',matchprop:'matchprop',di:'dist',dist:'dist',
   en:'fit',encaixe:'fit',e:'erase',erase:'erase',u:'undo',undo:'undo',z:'zoom',zoom:'zoom',
-  novo:'newp',new:'newp',imp:'import',import:'import',exp:'export',export:'export',save:'save',qsave:'save',open:'open',
+  pd:'distsheet',distribuicao:'distsheet',prancha1:'distsheet',novo:'newp',new:'newp',imp:'import',import:'import',exp:'export',export:'export',save:'save',qsave:'save',open:'open',
   iso:'isolate',isolar:'isolate',oc:'hide',ocultar:'hide',hide:'hide',mt:'showall',mostrar:'showall',unhide:'showall',unisolate:'showall',pp:'prodsheet',prancha:'prodsheet',em:'splice',emenda:'splice',br:'splice',ea:'autosplice',emendas:'autosplice',j:'weld',join:'weld',sd:'weld',soldar:'weld',rec:'rect',rectang:'rect',rect:'rect',cn:'plate',conector:'plate',g:'group',group:'group',xl:'grid',xline:'grid',grade:'grid',sc:'scale',scale:'scale',rm:'refmove',refmove:'refmove',rc:'refcal',refcal:'refcal',
   pla:'v-top',planta:'v-top',fr:'v-front',frontal:'v-front',la:'v-side',lateral:'v-side'};
-const NAME={rufo:'RUFO',ping:'PINGADEIRA',gutter:'CALHA',layers:'LAYER',newp:'NOVO',ridge:'CUMEEIRA',tilem:'TELHA A TELHA',roof:'TELHA',tiles:'TELHAS',engaste:'ENGASTE',linhal:'LINHAL',contrav:'CONTRAV',section:'CORTE',line:'LINE',pline:'PLINE',slab:'LAJE',post:'PILAR',move:'MOVE',copy:'COPY',rotate:'ROTATE',mirror:'MIRROR',array:'ARRAY',
+const NAME={distsheet:'PRANCHA DISTRIBUIÇÃO',rufo:'RUFO',ping:'PINGADEIRA',gutter:'CALHA',layers:'LAYER',newp:'NOVO',ridge:'CUMEEIRA',tilem:'TELHA A TELHA',roof:'TELHA',tiles:'TELHAS',engaste:'ENGASTE',linhal:'LINHAL',contrav:'CONTRAV',section:'CORTE',line:'LINE',pline:'PLINE',slab:'LAJE',post:'PILAR',move:'MOVE',copy:'COPY',rotate:'ROTATE',mirror:'MIRROR',array:'ARRAY',
   offset:'OFFSET',trim:'TRIM',extend:'EXTEND',fillet:'FILLET',matchprop:'MATCHPROP',dist:'DIST',erase:'ERASE',fit:'ENCAIXE',scale:'SCALE',grid:'XLINE',group:'TESOURA MATRIZ',isolate:'ISOLAR',hide:'OCULTAR',plate:'CONECTOR',rect:'RECTANG',weld:'SOLDAR',splice:'EMENDA',autosplice:'EMENDAS AUTOMÁTICAS',refmove:'REFMOVE',refcal:'REFCAL'};
 const NEEDSEL=['move','copy','rotate','mirror','array','erase','scale','group','isolate','hide','autosplice'];
 const NUMSTEP=['tmL','lhL','cvL','p2','dest','angle','dist','count','calv','factor','rnew','cn2','rc2','em1'];
@@ -660,6 +662,7 @@ function run(name){
   if(name.startsWith('v-')){setView(name.slice(2));return;}
   if(name==='import'){openPicker(IMPORT_ACCEPT);return;}
   if(name==='prodsheet'){finish(false);doExport('prod');return;}
+  if(name==='distsheet'){finish(false);doExport('dist');return;}
   if(name==='export'){toggleExp(true);return;}
   if(name==='save'){saveProject();return;}
   if(name==='newp'){cmd=null;newProject();return;}
@@ -3070,9 +3073,9 @@ async function importIFC(txt,name){
 // ---- PDF: prancha A3 ----
 // ================= PRANCHAS DE PRODUÇÃO (A4, sem escala, uma por tesoura matriz) =================
 const SHEET_NOTES_DEF='MADEIRA: PINUS / EUCALIPTO - TRATADO\nCLASSE DE RESISTÊNCIA: C25 OU SUPERIOR\nCLASSE DE UMIDADE: CLASSE 2 - ATÉ 18%';
-async function askSheetInfo(){
+async function askSheetInfo(kind){
   const sh=S.sheet||{},today=new Date().toLocaleDateString('pt-BR');
-  const f=await ask('Pranchas de produção',`<p>Uma folha A4 por tesoura matriz (${Object.keys(S.groups||{}).length}). Estes dados vão no carimbo e ficam salvos no projeto.</p>
+  const f=await ask(kind==='dist'?'Prancha 01 · Distribuição de estruturas':'Pranchas de produção',`<p>${kind==='dist'?'Folha A3 em pé com a planta de distribuição, o corte da 1ª linha de corte (CORTE) e os quantitativos.':`Uma folha A4 por tesoura matriz (${Object.keys(S.groups||{}).length}).`} Estes dados vão no carimbo e ficam salvos no projeto.</p>${kind==='dist'?`<label class="drow"><span>Folha</span><input name="folha" value="${esc(sh.folha||'01')}"></label>`:''}
     <label class="drow"><span>Empresa</span><input name="emp" value="${esc(sh.emp??'ECO-TETO MADEIRAS E ESTRUTURAS')}"></label>
     <label class="drow"><span>Cliente</span><input name="cli" value="${esc(sh.cli||'')}"></label>
     <label class="drow"><span>Obra</span><input name="obra" value="${esc(sh.obra||S.name||'')}"></label>
@@ -3084,7 +3087,7 @@ async function askSheetInfo(){
     <label class="drow"><span>Logo (PNG/JPG, opcional)${sh.logo?' · já tem':''}</span><input name="logo" type="file" accept="image/png,image/jpeg"></label>
     ${sh.logo?'<label class="dopt"><input type="checkbox" name="nologo" value="1"><span>Remover o logo</span></label>':''}`,'Gerar PDF');
   if(!f)return null;
-  const nsh={emp:f.emp,cli:f.cli,obra:f.obra,proj:f.proj,data:f.data,rev:f.rev,revo:f.revo,notes:f.notes,logo:f.nologo?null:sh.logo||null};
+  const nsh={emp:f.emp,cli:f.cli,obra:f.obra,proj:f.proj,data:f.data,rev:f.rev,revo:f.revo,notes:f.notes,logo:f.nologo?null:sh.logo||null,folha:f.folha||sh.folha};
   if(f.logo&&f.logo.size){nsh.logo=await new Promise(res=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>res(null);r.readAsDataURL(f.logo);});}
   S.sheet=nsh;save();return nsh;
 }
@@ -3289,6 +3292,111 @@ async function buildProductionPDF(){
   msg(`${G.length} prancha(s) A4 geradas.`,5000);
   return doc.output('blob');
 }
+
+// ================= PRANCHA 01 · DISTRIBUIÇÃO DE ESTRUTURAS (A3 em pé) =================
+// planta com paredes, tesouras (nome), calhas e contraventamento + cotas; corte da linha de corte A; quantitativos; carimbo
+async function buildDistPDF(){
+  const walls=S.pieces.filter(p=>wallInPlan(p)&&!p.poly),fr=S.pieces.filter(p=>p.view==='front'&&!p.post&&!isPlate(p)&&!mat(p.mat).kind);
+  if(!fr.length&&!walls.length){msg('Não há tesouras nem paredes para a prancha.',6000);return null;}
+  const sh=await askSheetInfo('dist');if(!sh)return null;msg('Gerando prancha…',15000);
+  const jsPDF=await getJsPDF(),doc=new jsPDF({orientation:'portrait',unit:'mm',format:'a3'}),PW=297,PH=420,ML=22,M=8;
+  doc.setLineJoin&&doc.setLineJoin('round');
+  const rgbH=h=>{const n=parseInt(String(h||'#999').slice(1),16);return[(n>>16)&255,(n>>8)&255,n&255];},soft=(c,k)=>c.map(v=>Math.round(v+(255-v)*k));
+  const poly=(pts,st)=>{if(pts.length<2)return;const d=[];for(let i=1;i<pts.length;i++)d.push([pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]]);doc.lines(d,pts[0][0],pts[0][1],[1,1],st,true);};
+  const title=(t,x,y,sub)=>{doc.setFont('helvetica','bold');doc.setFontSize(12);doc.setTextColor(20);doc.text(t,x,y);const w=doc.getTextWidth?doc.getTextWidth(t):t.length*2.4;doc.setDrawColor(20);doc.setLineWidth(.5);doc.line(x,y+1.2,x+w,y+1.2);
+    if(sub){doc.setFont('helvetica','normal');doc.setFontSize(6);doc.text(sub,x,y+4);}};
+  // moldura
+  doc.setDrawColor(30);doc.setLineWidth(.6);doc.rect(ML,M,PW-ML-M,PH-2*M);
+  // ---------- planta ----------
+  const trs=new Map();fr.forEach(p=>{const k=Math.round(p.z*10);let t=trs.get(k);if(!t){t={y:p.z,ps:[],th:0};trs.set(k,t);}t.ps.push(p);t.th=Math.max(t.th,dims(p).t);});
+  const T=[...trs.values()].map(t=>{let a=1e9,b=-1e9;t.ps.forEach(p=>footprint(p).forEach(q=>{a=Math.min(a,q[0]);b=Math.max(b,q[0]);}));const g=t.ps.find(p=>p.gid&&S.groups[p.gid]);return{...t,x0:a,x1:b,name:g?S.groups[g.gid].name:''};}).sort((a,b)=>a.y-b.y);
+  const gut=S.pieces.filter(p=>p.gut),ctv=S.pieces.filter(p=>p.ctv);
+  let bx0=1e9,by0=1e9,bx1=-1e9,by1=-1e9;const grow=(x,y)=>{bx0=Math.min(bx0,x);by0=Math.min(by0,y);bx1=Math.max(bx1,x);by1=Math.max(by1,y);};
+  walls.forEach(w=>footprint(w).forEach(q=>grow(q[0],q[1])));T.forEach(t=>{grow(t.x0,t.y-t.th/2);grow(t.x1,t.y+t.th/2);});
+  const A={x:ML+32,y:M+24,w:PW-ML-M-48,h:180};
+  const SC=[25,50,75,100,125,150,200,250,300,400,500],wR=bx1-bx0,hR=by1-by0;let N=SC.find(n=>wR*10/n<=A.w&&hR*10/n<=A.h)||500;const k=10/N;
+  const ox=A.x+(A.w-wR*k)/2-bx0*k,oy=A.y+(A.h-hR*k)/2-by0*k,P=(x,y)=>[ox+x*k,oy+y*k];
+  // paredes: contorno grosso e depois o preenchimento por cima (as emendas entre paredes somem)
+  doc.setDrawColor(25);doc.setLineWidth(.7);walls.forEach(w=>poly(footprint(w).map(q=>P(...q)),'D'));
+  doc.setFillColor(238,236,230);walls.forEach(w=>poly(footprint(w).map(q=>P(...q)),'F'));
+  // calhas
+  gut.forEach(g=>{const fp=shapeIn(g,'top').map(q=>P(...q));doc.setFillColor(232,243,250);doc.setDrawColor(90);doc.setLineWidth(.2);poly(fp,'FD');});
+  const gl=new Map();gut.forEach(g=>{const R=g.gut.R;if(!R)return;const key=R.id;if(gl.has(key))return;gl.set(key,R);});
+  gl.forEach(R=>{const a=P(R.xm,R.ya),b=P(R.xm,R.yb),cy=(a[1]+b[1])/2;doc.setFont('helvetica','bold');doc.setFontSize(7);doc.setTextColor(30);doc.text('CALHA',a[0]+1.2,cy+6,{angle:90});});
+  // contraventamento (projeção na planta)
+  doc.setDrawColor(220,30,60);doc.setLineWidth(.2);ctv.forEach(p=>{const fp=shapeIn(p,'top');let a=null,b=null,dm=-1;fp.forEach(q=>fp.forEach(r=>{const d=Math.hypot(q[0]-r[0],q[1]-r[1]);if(d>dm){dm=d;a=q;b=r;}}));if(a){const A_=P(...a),B_=P(...b);doc.line(A_[0],A_[1],B_[0],B_[1]);}});
+  // tesouras
+  T.forEach(t=>{const a=P(t.x0,t.y-t.th/2),b=P(t.x1,t.y+t.th/2);doc.setFillColor(222,160,95);doc.setDrawColor(70,45,20);doc.setLineWidth(.2);poly([a,[b[0],a[1]],b,[a[0],b[1]]],'FD');
+    if(t.name){doc.setFont('helvetica','bold');doc.setFontSize(6.5);doc.setTextColor(20);doc.text(t.name.toUpperCase(),b[0]-.5,b[1]+2.8,{align:'right'});}});
+  // linha de corte
+  const cut=(S.cuts||[])[0];
+  if(cut){const hz=cut.axis==='front',a=hz?P(cut.lo-60,cut.pos):P(cut.pos,cut.lo-60),b=hz?P(cut.hi+60,cut.pos):P(cut.pos,cut.hi+60);doc.setDrawColor(20);doc.setLineWidth(.3);doc.setLineDashPattern([5,1.2,.8,1.2],0);doc.line(a[0],a[1],b[0],b[1]);doc.setLineDashPattern([],0);
+    [a,b].forEach(q=>{doc.setLineWidth(.8);const dx=hz?0:(cut.dir>0?1:-1)*5,dy=hz?(cut.dir>0?1:-1)*5:0;doc.line(q[0]-(hz?3:0),q[1]-(hz?0:3),q[0]+(hz?3:0),q[1]+(hz?0:3));doc.setLineWidth(.3);doc.line(q[0],q[1],q[0]+dx,q[1]+dy);
+      doc.setFont('helvetica','bold');doc.setFontSize(10);doc.text(cut.name,q[0]+dx*1.3+(hz?0:1),q[1]+dy*1.3+(hz?-1:1),{align:'center'});});}
+  // cotas: faces das paredes em x (em cima) e em y (à esquerda, junto com as tesouras)
+  const uniq=(arr,tol)=>{const v=arr.slice().sort((a,b)=>a-b),o=[];v.forEach(x=>{if(!o.length||x-o[o.length-1]>tol)o.push(x);});return o;};
+  const ex=[],ey=[];walls.forEach(w=>{const f=footprint(w);for(let i=0;i<f.length;i++){const a=f[i],b=f[(i+1)%f.length];if(Math.abs(a[0]-b[0])<.3)ex.push(a[0]);if(Math.abs(a[1]-b[1])<.3)ey.push(a[1]);}});
+  const chainH=(xs,yy,off)=>{for(let i=0;i+1<xs.length;i++)pdim(doc,P(xs[i+1],yy),P(xs[i],yy),off,mmTxt(xs[i+1]-xs[i]));};
+  const chainV=(ys,xx,off)=>{for(let i=0;i+1<ys.length;i++)pdim(doc,P(xx,ys[i]),P(xx,ys[i+1]),off,mmTxt(ys[i+1]-ys[i]));};
+  const xs=uniq(ex.length?ex:[bx0,bx1],.5),ys=uniq(ey.length?ey:[by0,by1],.5),ty=uniq([by0,by1,...T.map(t=>t.y)],.5);
+  chainH(xs,by0,-8);pdim(doc,P(bx1,by0),P(bx0,by0),-16,mmTxt(bx1-bx0));chainH(xs,by1,8);pdim(doc,P(bx1,by1),P(bx0,by1),16,mmTxt(bx1-bx0));
+  chainV(ty,bx0,-8);chainV(ys,bx0,-16);pdim(doc,P(bx0,by0),P(bx0,by1),-24,mmTxt(by1-by0));chainV(ty,bx1,8);
+  const ty2=A.y+A.h+8;title('DISTRIBUIÇÃO DE ESTRUTURAS',ML+6,ty2,'ESCALA 1:'+N);
+  // ---------- corte ----------
+  let yc=ty2+10;
+  if(cut){const hz=cut.axis==='front',mx=cutMirror(cut),kk=hz?1:0,hh=hz?0:1,on=[],far=[];
+    S.pieces.forEach(p=>{if(isPlate(p)||layHidden(p))return;let lo=1e9,hi=-1e9,l2=1e9,h2=-1e9;corners3(p).forEach(W=>{lo=Math.min(lo,W[kk]);hi=Math.max(hi,W[kk]);l2=Math.min(l2,W[hh]);h2=Math.max(h2,W[hh]);});
+      if(h2<cut.lo-.1||l2>cut.hi+.1)return;if(hi>=cut.pos-DEPTH_TOL&&lo<=cut.pos+DEPTH_TOL)on.push(p);else if(cut.dir>0?lo>cut.pos:hi<cut.pos)far.push(p);});
+    const sec=p=>shapeIn(p,cut.axis).map(([u,v])=>[u*mx,v]);let u0=1e9,u1=-1e9,v0=1e9,v1=-1e9;on.forEach(p=>sec(p).forEach(([u,v])=>{u0=Math.min(u0,u);u1=Math.max(u1,u);v0=Math.min(v0,v);v1=Math.max(v1,v);}));
+    if(on.length){const B={x:ML+20,y:yc,w:PW-ML-M-36,h:62},n2=SC.find(n=>(u1-u0)*10/n<=B.w&&(v1-v0)*10/n<=B.h)||500,k2=10/n2,cx=B.x+(B.w-(u1-u0)*k2)/2-u0*k2,cy=B.y+(B.h-(v1-v0)*k2)/2-v0*k2,Q=(u,v)=>[cx+u*k2,cy+v*k2];
+      far.forEach(p=>{const m=mat(p.mat);if(m.kind==='wall')return;doc.setDrawColor(185);doc.setLineWidth(.1);poly(sec(p).map(q=>Q(...q)),'D');});
+      on.forEach(p=>{const m=mat(p.mat),c=soft(rgbH(m.color),m.kind==='wall'?.5:.35);doc.setFillColor(...c);doc.setDrawColor(45);doc.setLineWidth(.15);
+        if(p.gut&&cut.axis==='front'){const pts=p.gut.pts.map(q=>Q(q[0]*mx,-q[1]));doc.setLineWidth(.45);doc.setDrawColor(60,110,140);for(let i=1;i<pts.length;i++)doc.line(pts[i-1][0],pts[i-1][1],pts[i][0],pts[i][1]);return;}
+        poly(sec(p).map(q=>Q(...q)),'FD');});
+      // cota total e alturas principais
+      pdim(doc,Q(u1,v1),Q(u0,v1),-8,mmTxt(u1-u0));pdim(doc,Q(u0,v1),Q(u0,v0),-8,mmTxt(v1-v0));
+      title('CORTE '+cut.name+'.'+cut.name,ML+6,B.y+B.h+10,'ESCALA 1:'+n2);yc=B.y+B.h+20;}}
+  // ---------- quantitativos ----------
+  const tb=(x,y,w,head,rows,cw)=>{doc.setDrawColor(40);doc.setLineWidth(.2);doc.setFillColor(236,234,226);doc.rect(x,y,w,5.4,'FD');doc.setFont('helvetica','bold');doc.setFontSize(7.5);doc.setTextColor(20);doc.text(head,x+w/2,y+3.9,{align:'center'});
+    let yy=y+5.4;rows.forEach(r=>{doc.rect(x,yy,w,5,'D');let xx=x;r.forEach((c,i)=>{const ww=w*(cw?cw[i]:1/r.length);if(i)doc.line(xx,yy,xx,yy+5);
+      if(c&&typeof c==='object'&&c.sw){doc.setFillColor(...c.sw);doc.rect(xx+1,yy+1,ww-2,3,'F');}else{doc.setFont('helvetica',i===r.length-1?'bold':'bold');doc.setFontSize(7);doc.text(String(c),i===r.length-1&&r.length>1?xx+ww-1.5:xx+1.5,yy+3.6,{align:i===r.length-1&&r.length>1?'right':'left'});}xx+=ww;});yy+=5;});return yy;};
+  doc.setFont('helvetica','bold');doc.setFontSize(12);doc.setTextColor(20);doc.text('INFORMAÇÕES / QUANTITATIVO',ML+6,yc);let y1=yc+4,y2=yc+4;const cA=ML+6,wA=(PW-ML-M-20)/2,cB=cA+wA+8,wB=PW-M-6-cB;
+  // cada tabela vai para a coluna com mais espaço (a da direita termina no carimbo)
+  const put=(head,rows,cwL,cwR)=>{const h=5.4+5*rows.length+5,fitsR=y2+h<=PH-M-43;if(fitsR&&(y2<y1||y1+h>PH-M-3))y2=tb(cB,y2,wB,head,rows,cwR||cwL)+5;else y1=tb(cA,y1,wA,head,rows,cwL)+5;};
+  // área: projeção (telhas, calhas, paredes) num grid de 2 cm; inclinada pela inclinação de cada telha
+  const tiles=S.pieces.filter(p=>p.view==='front'&&mat(p.mat).kind==='tile'),cover=[...tiles,...gut,...walls,...S.pieces.filter(p=>p.sh&&p.sh.tipo==='ping')];
+  let ap=0,ai=0;if(cover.length){const G=4,cells=new Map();cover.forEach(p=>{const f=shapeIn(p,'top'),xs_=f.map(q=>q[0]),ys_=f.map(q=>q[1]),sl=p.view==='front'&&mat(p.mat).kind==='tile'?1/Math.abs(Math.cos(Math.atan2(p.y2-p.y1,p.x2-p.x1))):1;
+      for(let x=Math.floor(Math.min(...xs_)/G)*G+G/2;x<Math.max(...xs_);x+=G)for(let y=Math.floor(Math.min(...ys_)/G)*G+G/2;y<Math.max(...ys_);y+=G){if(!inPoly(f,x,y))continue;const kk_=x+'|'+y,o=cells.get(kk_);if(o===undefined||sl>o)cells.set(kk_,sl);}});
+    cells.forEach(v=>{ap+=G*G;ai+=G*G*v;});}
+  const angs=tiles.map(p=>{const a=Math.abs(Math.atan2(p.y2-p.y1,p.x2-p.x1));return a>Math.PI/2?Math.PI-a:a;}),ang=angs.length?angs.sort((a,b)=>a-b)[Math.floor(angs.length/2)]:0;
+  const m2=v=>(v/1e4).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+' M²',un=n=>String(n).padStart(2,'0')+(n===1?' UNIDADE':' UNIDADES');
+  put('INFORMAÇÕES',[['ÁREA',m2(ap)],['INCLINAÇÃO',Math.round(Math.abs(Math.tan(ang))*100)+'%'],['ÁREA INCLINADA',m2(ai)]],[.7,.3]);
+  const tq=new Map();Object.entries(S.groups||{}).forEach(([gid,g])=>{const n=Object.keys(g.insts).filter(gi=>members(gid,gi).length).length;if(n)tq.set(g.name,n);});
+  if(tq.size)put('QUANTITATIVO DE TESOURAS',[...tq].sort((a,b)=>a[0].localeCompare(b[0],'pt-BR',{numeric:true})).map(([n,q])=>[n.toUpperCase(),un(q)]),[.3,.7]);
+  // madeira complementar: terças, suportes, contraventamento, linhal (por seção e comprimento)
+  const sec_=m=>`${fmm(Math.min(m.b,m.h))}X${fmm(Math.max(m.b,m.h))}`,grp=(list,lbl)=>{const g=new Map();list.forEach(p=>{const m=mat(p.mat),L=Math.round(len3(p)*10/10)*10,key=lbl+' - '+sec_(m)+'X'+L+'MM';g.set(key,(g.get(key)||0)+1);});return[...g].sort((a,b)=>b[0].localeCompare(a[0],'pt-BR',{numeric:true}));};
+  const mc=[...grp(S.pieces.filter(p=>p.terca),'TERÇA'),...grp(S.pieces.filter(p=>p.ctv),'CONTRAV.'),...grp(S.pieces.filter(p=>p.lnh),'LINHAL')];
+  const nsup=S.pieces.filter(p=>p.suporte&&!p.ponta).length,nsp=S.pieces.filter(p=>p.ponta).length;
+  if(mc.length||nsup){const rows=mc.map(([k_,q])=>[k_,un(q)]);if(nsup)rows.push(['SUPORTE 45° (CHAPUZ) DA TERÇA',un(nsup)]);if(nsp)rows.push(['SUPORTE DE MADEIRA NA PAREDE',un(nsp)]);put('MADEIRA COMPLEMENTAR',rows,[.75,.25]);}
+  // telhas por comprimento (legenda com cor) e com recorte
+  if(tiles.length){const g=new Map();tiles.forEach(p=>{const L=Math.round(Math.hypot(p.x2-p.x1,p.y2-p.y1)*10/10)*10,key=L+(p.ntc?'|r':'');g.set(key,(g.get(key)||0)+1);});
+    const pal=[[245,170,170],[180,180,240],[170,225,180],[230,170,230],[240,210,150],[160,210,220]];let i=0;
+    const rows=[...g].sort((a,b)=>parseInt(b[0])-parseInt(a[0])).map(([key,q])=>{const L=parseInt(key);return[{sw:pal[(i++)%pal.length]},String(i).padStart(2,'0'),`TELHA ${L}MM${key.endsWith('|r')?' COM RECORTE':''}`,un(q)];});
+    put('QUANTITATIVO DE TELHAS',rows,[.12,.1,.5,.28]);}
+  const flash=new Map();S.pieces.forEach(p=>{const it=p.gut?['CALHA',p.gut.cut,p.gut.dev]:p.sh&&!p.sh.part?[p.sh.tipo==='rufo'?'RUFO':'PINGADEIRA',p.sh.cut,p.sh.dev]:null;if(!it)return;const key=`${it[0]} DES. ${Math.round(it[2]*10)}MM X ${Math.round(it[1]*10)}MM`;flash.set(key,(flash.get(key)||0)+1);});
+  if(flash.size)put('CALHAS, RUFOS E PINGADEIRAS',[...flash].sort().map(([k_,q])=>[k_,un(q)]),[.72,.28]);
+  if(y1>PH-M-2)msg('Atenção: os quantitativos não couberam inteiros na folha.',8000);
+  // ---------- carimbo ----------
+  const cw=wB+6,ch=40,cx0=cB-1,cy0=PH-M-ch;doc.setDrawColor(30);doc.setLineWidth(.4);doc.setFillColor(255,255,255);doc.rect(cx0,cy0,cw,ch,'FD');
+  const lw=38;doc.line(cx0+lw,cy0,cx0+lw,cy0+ch);
+  if(sh.logo){try{const fmt=sh.logo.startsWith('data:image/png')?'PNG':'JPEG',pr=doc.getImageProperties(sh.logo),h=16,w=Math.min(lw-8,h*pr.width/pr.height);doc.addImage(sh.logo,fmt,cx0+(lw-w)/2,cy0+6,w,h);}catch(_){}}
+  const fld=(lbl,val,x,y,w)=>{doc.setFont('helvetica','bold');doc.setFontSize(5);doc.setTextColor(90);doc.text(lbl,x,y);doc.setFont('helvetica','normal');doc.setFontSize(8);doc.setTextColor(20);doc.text(String(val||'—'),x+2,y+3.6);};
+  const bx=cx0+lw+2,bw=cw-lw-4;doc.setFont('helvetica','bold');doc.setFontSize(9.5);doc.setTextColor(20);doc.text(sh.emp||'',bx+2,cy0+6);
+  doc.setLineWidth(.2);[9,16,23,30].forEach(d=>doc.line(cx0+lw,cy0+d,cx0+cw,cy0+d));
+  fld('CLIENTE:',sh.cli,bx,cy0+11.2,bw);fld('OBRA:',sh.obra,bx,cy0+18.2,bw);fld('TÍTULO:','DISTRIBUIÇÃO DE ESTRUTURAS',bx,cy0+25.2,bw*.7);fld('PROJETO:',sh.proj,bx+bw*.75,cy0+25.2,bw*.25);doc.line(bx+bw*.73,cy0+23,bx+bw*.73,cy0+30);
+  const q5=bw/5;[['ESCALA:','INDICADA'],['MEDIDAS:','mm'],['DATA:',sh.data],['REVISÃO:',sh.rev],['FOLHA:',sh.folha||'01']].forEach(([l,v],i)=>{fld(l,v,bx+i*q5-.5,cy0+32.2,q5);if(i)doc.line(bx+i*q5-1,cy0+30,bx+i*q5-1,cy0+ch);});
+  doc.setFont('helvetica','normal');doc.setFontSize(6);doc.setTextColor(90);doc.text((sh.revo||'').toUpperCase(),cx0+lw/2,cy0+ch-3,{align:'center'});
+  msg('Prancha de distribuição gerada (A3).',5000);return doc.output('blob');}
 async function buildPDF(){
   const jsPDF=await getJsPDF();
   const doc=new jsPDF({orientation:'landscape',unit:'mm',format:'a3'}),PW=420,PH=297,M=10,RX=292;
@@ -3467,6 +3575,7 @@ async function doExport(kind){
     if(kind==='dxf2d')return await(DESK?offer(b+'-vistas.dxf',exportDXF2D()):offer(b+'-dxf-vistas.zip',makeZip([{name:b+'-vistas.dxf',data:exportDXF2D()}])));
     if(kind==='ifc')return await(DESK?offer(b+'.ifc',exportIFC()):offer(b+'-ifc.zip',makeZip([{name:b+'.ifc',data:exportIFC()}])));
     if(kind==='pdf'){msg('Gerando PDF…',15000);return await offer(b+'.pdf',await buildPDF());}
+    if(kind==='dist'){const blob=await buildDistPDF();if(blob)return await offer(b+'-01-distribuicao.pdf',blob);return;}
     if(kind==='prod'){const blob=await buildProductionPDF();if(blob)return await offer(b+'-producao.pdf',blob);return;}
     if(kind==='all'){msg('Gerando arquivos…',15000);const files=[{name:b+'.ecocad.json',data:projectJSON()},{name:b+'-3d.dxf',data:exportDXF3D()},{name:b+'-vistas.dxf',data:exportDXF2D()},{name:b+'.ifc',data:exportIFC()}];
       try{files.push({name:b+'.pdf',data:new Uint8Array(await (await buildPDF()).arrayBuffer())});}catch(e){msg('PDF ficou de fora: '+e.message,8000);}
