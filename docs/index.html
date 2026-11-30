@@ -277,6 +277,7 @@ td.n{text-align:right;font-family:var(--font-num)}
       <code>EM</code><span>Emenda manual (C = conector)</span>
       <code>EA</code><span>Emendas automáticas</span>
       <code>PP</code><span>Pranchas de produção (A4)</span>
+      <code>RELIGAR</code><span>Cópias soltas de tesoura iguais, peça por peça, a uma tesoura matriz voltam a ser cópias dela (nome, produção e quantitativo)</span>
       <code>PD</code><span>Prancha 01 · distribuição de estruturas (A3): planta, corte A, quantitativos e carimbo</span>
       <code>MA</code><span>MATCHPROP</span>
       <code>TELHA</code><span>Paginação das telhas de fibrocimento na água clicada; gera as terças nos apoios (calha, recobrimentos, vão máximo)</span>
@@ -356,7 +357,7 @@ td.n{text-align:right;font-family:var(--font-num)}
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script>
 // versão do EcoCAD (muda a cada atualização publicada)
-const APP_VER='2026.11.30-28';
+const APP_VER='2026.11.30-29';
 // ================= dados =================
 // Cada peça pertence a uma vista: top (planta), front (frontal, plano XZ) ou side (lateral, plano YZ).
 // Coordenadas da peça (x1,y1,x2,y2) são as do desenho 2D da sua vista (y da tela para baixo).
@@ -606,10 +607,10 @@ const ALIAS={lay:'layers',layer:'layers',layers:'layers',camadas:'layers',cal:'g
   ar:'array',array:'array',o:'offset',offset:'offset',tr:'trim',trim:'trim',ex:'extend',extend:'extend',
   f:'fillet',fillet:'fillet',ma:'matchprop',matchprop:'matchprop',di:'dist',dist:'dist',
   en:'fit',encaixe:'fit',e:'erase',erase:'erase',u:'undo',undo:'undo',z:'zoom',zoom:'zoom',
-  pd:'distsheet',distribuicao:'distsheet',prancha1:'distsheet',novo:'newp',new:'newp',imp:'import',import:'import',exp:'export',export:'export',save:'save',qsave:'save',open:'open',
+  religar:'relink',vincular:'relink',rel:'relink',pd:'distsheet',distribuicao:'distsheet',prancha1:'distsheet',novo:'newp',new:'newp',imp:'import',import:'import',exp:'export',export:'export',save:'save',qsave:'save',open:'open',
   iso:'isolate',isolar:'isolate',oc:'hide',ocultar:'hide',hide:'hide',mt:'showall',mostrar:'showall',unhide:'showall',unisolate:'showall',pp:'prodsheet',prancha:'prodsheet',em:'splice',emenda:'splice',br:'splice',ea:'autosplice',emendas:'autosplice',j:'weld',join:'weld',sd:'weld',soldar:'weld',rec:'rect',rectang:'rect',rect:'rect',cn:'plate',conector:'plate',g:'group',group:'group',xl:'grid',xline:'grid',grade:'grid',sc:'scale',scale:'scale',rm:'refmove',refmove:'refmove',rc:'refcal',refcal:'refcal',
   pla:'v-top',planta:'v-top',fr:'v-front',frontal:'v-front',la:'v-side',lateral:'v-side'};
-const NAME={distsheet:'PRANCHA DISTRIBUIÇÃO',rufo:'RUFO',ping:'PINGADEIRA',gutter:'CALHA',layers:'LAYER',newp:'NOVO',ridge:'CUMEEIRA',tilem:'TELHA A TELHA',roof:'TELHA',tiles:'TELHAS',engaste:'ENGASTE',linhal:'LINHAL',contrav:'CONTRAV',section:'CORTE',line:'LINE',pline:'PLINE',slab:'LAJE',post:'PILAR',move:'MOVE',copy:'COPY',rotate:'ROTATE',mirror:'MIRROR',array:'ARRAY',
+const NAME={relink:'RELIGAR',distsheet:'PRANCHA DISTRIBUIÇÃO',rufo:'RUFO',ping:'PINGADEIRA',gutter:'CALHA',layers:'LAYER',newp:'NOVO',ridge:'CUMEEIRA',tilem:'TELHA A TELHA',roof:'TELHA',tiles:'TELHAS',engaste:'ENGASTE',linhal:'LINHAL',contrav:'CONTRAV',section:'CORTE',line:'LINE',pline:'PLINE',slab:'LAJE',post:'PILAR',move:'MOVE',copy:'COPY',rotate:'ROTATE',mirror:'MIRROR',array:'ARRAY',
   offset:'OFFSET',trim:'TRIM',extend:'EXTEND',fillet:'FILLET',matchprop:'MATCHPROP',dist:'DIST',erase:'ERASE',fit:'ENCAIXE',scale:'SCALE',grid:'XLINE',group:'TESOURA MATRIZ',isolate:'ISOLAR',hide:'OCULTAR',plate:'CONECTOR',rect:'RECTANG',weld:'SOLDAR',splice:'EMENDA',autosplice:'EMENDAS AUTOMÁTICAS',refmove:'REFMOVE',refcal:'REFCAL'};
 const NEEDSEL=['move','copy','rotate','mirror','array','erase','scale','group','isolate','hide','autosplice'];
 const NUMSTEP=['tmL','lhL','cvL','p2','dest','angle','dist','count','calv','factor','rnew','cn2','rc2','em1'];
@@ -663,6 +664,7 @@ function run(name){
   if(name==='import'){openPicker(IMPORT_ACCEPT);return;}
   if(name==='prodsheet'){finish(false);doExport('prod');return;}
   if(name==='distsheet'){finish(false);doExport('dist');return;}
+  if(name==='relink'){finish(false);relinkTrusses();return;}
   if(name==='export'){toggleExp(true);return;}
   if(name==='save'){saveProject();return;}
   if(name==='newp'){cmd=null;newProject();return;}
@@ -1507,6 +1509,28 @@ function makeSheets(tipo,walls,c){const rm=sheetMat(c,tipo),runs=[],rep=[],warn=
     rep.push(`${fmm(Lt)} mm${ch.length>1?` (${ch.length} paredes, dobra no canto)`:''} em ${cuts.length} peça${cuts.length>1?'s':''} (${cuts.map(v=>fmm(v)).join(' + ')})${ch.some(r=>Math.abs(r.hb-r.ha)>1)?' inclinado':''}`);});
   const ws=new Set(runs.map(r=>r.w.id));push();S.pieces=S.pieces.filter(p=>!(p.sh&&p.sh.tipo===tipo&&ws.has(p.sh.wall)));np.forEach(q=>S.pieces.push({...q,id:S.nid++}));changed();
   msg(`${c.nome}: ${rep.join(' · ')}. Chapa de ${fmm(dev)} mm de desenvolvimento.${warn.length?' Atenção: '+[...new Set(warn)].join('; ')+'.':''}`,12000);}
+
+// ---- RELIGAR: cópias soltas de tesoura (sem vínculo) que são iguais, peça por peça, a uma tesoura matriz voltam a ser instâncias dela ----
+function trussClusters(list){const pl=new Map();list.forEach(p=>{const k=Math.round(p.z*10);(pl.get(k)||pl.set(k,[]).get(k)).push(p);});const out=[];
+  pl.forEach(ps=>{const iv=ps.map(p=>{const xs=footprint(p).map(q=>q[0]);return{p,a:Math.min(...xs),b:Math.max(...xs)};}).sort((u,v)=>u.a-v.a);let cur=null;
+    iv.forEach(o=>{if(cur&&o.a<=cur.b+2){cur.ps.push(o.p);cur.b=Math.max(cur.b,o.b);}else{cur={z:o.p.z,ps:[o.p],a:o.a,b:o.b};out.push(cur);}});});return out;}
+const trussWood=p=>p.view==='front'&&!p.post&&!isPlate(p)&&!mat(p.mat).kind&&!p.suporte&&!p.roof;
+function trussSig(ps){const x0=Math.min(...ps.map(p=>Math.min(p.x1,p.x2))),y0=Math.min(...ps.map(p=>Math.min(p.y1,p.y2)));
+  return{x0,y0,z:ps[0].z,s:ps.map(p=>{let a=[p.x1-x0,p.y1-y0],b=[p.x2-x0,p.y2-y0];if(a[0]>b[0]||(a[0]===b[0]&&a[1]>b[1]))[a,b]=[b,a];return p.mat+':'+[...a,...b].map(v=>Math.round(v)).join(',');}).sort().join(';')};}
+function relinkTrusses(){const G=Object.entries(S.groups||{});if(!G.length){msg('Não há tesouras matriz. Selecione uma tesoura e use G para criar a matriz primeiro.',8000);return;}
+  const refs=G.map(([gid,g])=>{const w=(g.def||[]).filter(trussWood);return w.length?{gid,g,sg:trussSig(w)}:null;}).filter(Boolean);
+  const loose=trussClusters(S.pieces.filter(p=>trussWood(p)&&!(p.gid&&S.groups[p.gid])));let n=0,miss=0,difP=0;const per=new Map();
+  if(!loose.length){msg('Todas as tesouras já estão ligadas a uma tesoura matriz.',6000);return;}
+  push();
+  loose.forEach(c=>{const sg=trussSig(c.ps),r=refs.find(r=>r.sg.s===sg.s);if(!r){miss++;return;}
+    const g=r.g,ni='i'+(g.n=(g.n||Object.keys(g.insts).length)+1),o=[sg.x0-r.sg.x0,sg.z-r.sg.z,-(sg.y0-r.sg.y0)];g.insts[ni]=o;
+    // conectores da mesma tesoura (mesmo plano, dentro do trecho dela) vão junto
+    const plates=S.pieces.filter(p=>isPlate(p)&&p.view==='front'&&!(p.gid&&S.groups[p.gid])&&Math.abs(p.z-c.z)<=12&&Math.min(p.x1,p.x2)>=c.a-2&&Math.max(p.x1,p.x2)<=c.b+2);
+    // a cópia passa a ser exatamente a matriz (mesmas peças e conectores), no lugar dela — assim a sincronização da matriz não estranha nada
+    const rm=new Set([...c.ps,...plates]);S.pieces=S.pieces.filter(p=>!rm.has(p));g.def.forEach(d=>S.pieces.push({...shiftW(d,o),id:S.nid++,gid:r.gid,gi:ni}));
+    if(plates.length!==g.def.filter(isPlate).length)difP++;n++;per.set(g.name,(per.get(g.name)||0)+1);});
+  if(!n){hist.pop();msg(`Nenhuma das ${loose.length} tesoura${loose.length>1?'s':''} solta${loose.length>1?'s':''} é igual, peça por peça, a uma tesoura matriz. Nada foi mudado.`,9000);return;}
+  changed();msg(`${n} tesoura${n>1?'s':''} religada${n>1?'s':''} à matriz: ${[...per].map(([k,v])=>`${k} (${v})`).join(', ')}.${miss?` ${miss} continua${miss>1?'m':''} solta${miss>1?'s':''} (diferente${miss>1?'s':''} de todas as matrizes).`:''}${difP?` Em ${difP} os conectores eram diferentes dos da matriz e foram trocados pelos da matriz.`:''} U desfaz.`,12000);}
 // ---- ENGASTE: ponta da tesoura embutida na parede — a parede é cortada e o bolsão preenchido com concreto ----
 const engVol=p=>Math.max(0,Math.abs(polyArea(p.poly))*(p.th||0)-(p.vwood||0))/1e6; // m³ (cm³ → m³)
 function engMat(){let m=S.mats.find(x=>x.kind==='fill');if(!m){m={id:'conc_eng',name:'Concreto (engaste)',b:100,h:10,len:0,color:'#a7aaa6',kind:'fill'};S.mats.push(m);renderMats();}return m;}
