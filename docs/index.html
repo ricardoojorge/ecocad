@@ -353,7 +353,7 @@ td.n{text-align:right;font-family:var(--font-num)}
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script>
 // versão do EcoCAD (muda a cada atualização publicada)
-const APP_VER='2026.11.30-17';
+const APP_VER='2026.11.30-18';
 // ================= dados =================
 // Cada peça pertence a uma vista: top (planta), front (frontal, plano XZ) ou side (lateral, plano YZ).
 // Coordenadas da peça (x1,y1,x2,y2) são as do desenho 2D da sua vista (y da tela para baixo).
@@ -1105,8 +1105,8 @@ function makeRoof(h,RL,c){
     S.pieces=S.pieces.filter(p=>!(p.roof===key&&(p.terca||p.suporte)));const pr2=rebuildPurlins(RL,key,c2,regs,T,adj,tp);changed();
     msg(`Terças refeitas: ${pr2.lines} linhas (${pr2.n} peças, ${pr2.s} suportes a 45°).${pontaTxt(pr2)}`,10000);},50);
 }
-const pontaTxt=pr=>(pr.eng?` ${pr.eng} ponta${pr.eng>1?'s':''} de terça engastada${pr.eng>1?'s':''} na parede.`:'')+(pr.nsp?` ${pr.nsp} suporte${pr.nsp>1?'s':''} de madeira na parede para ponta de terça.`:'')+(pr.bal?` ${pr.bal} ponta${pr.bal>1?'s':''} de terça em balanço até o fim da telha (sem parede).`:'');
-async function askPonta(n){const f=await ask('Terça passando da última tesoura',`<p>Em <b>${n}</b> ponta${n>1?'s':''} a telha continua depois da última tesoura até a parede, então a terça precisa ir junto até a parede. Como fica a ponta da terça?</p>
+const pontaTxt=pr=>(pr.eng?` ${pr.eng} ponta${pr.eng>1?'s':''} de terça engastada${pr.eng>1?'s':''} na parede.`:'')+(pr.nsp?` ${pr.nsp} suporte${pr.nsp>1?'s':''} de madeira na parede para ponta de terça.`:'')+(pr.bal?` ${pr.bal} ponta${pr.bal>1?'s':''} de terça em balanço (até 500 mm).`:'')+(pr.balX?` ATENÇÃO: ${pr.balX} ponta${pr.balX>1?'s':''} de terça em balanço maior que 500 mm sem parede para engastar ou apoiar — precisa de apoio.`:'');
+async function askPonta(n){const f=await ask('Terça passando da última tesoura',`<p>Em <b>${n}</b> ponta${n>1?'s':''} a telha continua depois da última tesoura até a parede, a mais de 500 mm (balanço máximo da terça sem apoio). A terça vai até a parede: como fica a ponta?</p>
     <label class="dopt"><input type="radio" name="ponta" value="engaste" checked><span><b>Engastada na parede</b> — a terça entra na parede</span></label>
     <label class="drow"><span>Quanto entra na parede (mm)</span><input name="emb" type="number" step="10" value="100"></label>
     <label class="dopt"><input type="radio" name="ponta" value="suporte"><span><b>Suporte de madeira</b> — peça presa na face da parede embaixo da ponta da terça (300 mm)</span></label>`,'Aplicar');
@@ -1120,7 +1120,7 @@ function rebuildPurlins(RL,key,c,regs,T,adj,tp){const rot=tp.b>tp.h,pw=Math.max(
   const calhaL=[...supBy.values()].map(L=>Math.min(...L));
   const lines=[];[...supBy.values()].flat().sort((a,b)=>a-b).forEach(v=>{if(!lines.length||v-lines[lines.length-1]>=pt/2)lines.push(v);});
   const gp=T.slice(1).map((t,i)=>t.y-T[i].y).sort((a,b)=>a-b),sp_=gp.length?gp[Math.floor(gp.length/2)]:120;
-  let n=0,ns=0,bal=0,pend=0,eng=0,nsp=0;const add=q=>{S.pieces.push({...q,id:S.nid++,roof:key});};
+  let n=0,ns=0,bal=0,balX=0,pend=0,eng=0,nsp=0;const BAL=50;const add=q=>{S.pieces.push({...q,id:S.nid++,roof:key});};
   lines.forEach(sv=>{const C=P(sv,pw/2),pc=(y0,y1,c1,c2)=>{add({view:'side',mat:tp.id,rot,x1:y0,y1:-C[1],x2:y1,y2:-C[1],z:C[0],z2:C[0],tilt,terca:1,...(c1?{cut1:c1}:{}),...(c2?{cut2:c2}:{})});n++;};
     // suporte (sobra do corte a 45°): na terça da calha fica sempre do lado de dentro (para o cume), para não atrapalhar a calha
     const inn=calhaL.some(v=>Math.abs(v-sv)<pt/2);
@@ -1138,7 +1138,9 @@ function rebuildPurlins(RL,key,c,regs,T,adj,tp){const rot=tp.b>tp.h,pw=Math.max(
       const pb=C[1]-pw/2,wl=S.pieces.filter(w=>w.view==='top'&&!w.poly&&!w.post&&mat(w.mat).kind==='wall'&&w.z+bwOf(w)>=pb&&w.z<=C[1]+pw/2);
       const wIv=[];wl.forEach(w=>lineYs(footprint(w),C[0]).forEach(q=>wIv.push(q)));
       const ext=(side,tEdge,yEnd)=>{let face=null;wIv.forEach(([wa,wb])=>{if(side<0&&wb<=yEnd+1&&wb>=tEdge-5&&(face===null||wb>face))face=wb;if(side>0&&wa>=yEnd-1&&wa<=tEdge+5&&(face===null||wa<face))face=wa;});
-        if(face===null){bal++;return tEdge-side*1;}
+        // balanço de até 500 mm depois da última tesoura: a terça só continua, sem engaste nem suporte
+        if(face===null){const e=tEdge-side*1;if(Math.abs(e-yEnd)>BAL+.01)balX++;else bal++;return e;}
+        if(Math.abs(face-yEnd)<=BAL+.01){bal++;return face-side*.2;}
         if(!c.ponta){pend++;return face;}
         if(c.ponta==='engaste'){eng++;return face+side*(c.emb??10);}
         nsp++;const yS=face-side*(pt/2+.2),bot=C[1]-pw/2;add({view:'side',mat:tp.id,rot,x1:yS,y1:-bot,x2:yS,y2:-(bot-30),z:C[0],z2:C[0],tilt,suporte:1,ponta:1});return face-side*.2;};
@@ -1150,7 +1152,7 @@ function rebuildPurlins(RL,key,c,regs,T,adj,tp){const rot=tp.b>tp.h,pw=Math.max(
     T.forEach((t,i)=>{if(use[i]&&run.length&&!adj(run[run.length-1],t))flush();if(use[i])run.push(t);else flush();});flush();
     // suporte (chapuz) em todas as tesouras em que a terça apoia, não só nas emendas
     if(c.chap!=='emendas')T.forEach((t,i)=>{if(use[i])sup1(t);});});
-  return{lines:lines.length,n,s:ns,bal,pend,eng,nsp};}
+  return{lines:lines.length,n,s:ns,bal,balX,pend,eng,nsp};}
 
 // ---- CUMEEIRA: peça de fibrocimento sobre o encontro de duas águas; abas onduladas encaixadas nas ondas das telhas ----
 const RIDGE_ANG={n300:[5,10,15,20,25,30],n400:[10,15,20],uni:[],art:[]},RIDGE_NM={n300:'normal aba 300',n400:'normal aba 400',uni:'universal',art:'articulada'};
