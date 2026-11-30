@@ -354,7 +354,7 @@ td.n{text-align:right;font-family:var(--font-num)}
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script>
 // versão do EcoCAD (muda a cada atualização publicada)
-const APP_VER='2026.11.30-20';
+const APP_VER='2026.11.30-21';
 // ================= dados =================
 // Cada peça pertence a uma vista: top (planta), front (frontal, plano XZ) ou side (lateral, plano YZ).
 // Coordenadas da peça (x1,y1,x2,y2) são as do desenho 2D da sua vista (y da tela para baixo).
@@ -1405,7 +1405,7 @@ function parsePing(t){const P=parseProf(t);let best=null;for(let i=1;i<P.length;
 function sheetMat(c,tipo){const id='fl_'+tipo+'_'+c.chapa.replace(/\W+/g,'_').toLowerCase()+'_'+Math.round(c.esp*1000);let m=S.mats.find(x=>x.id===id);
   const nm=`${c.nome||(tipo==='rufo'?'Rufo':'Pingadeira')} · ${c.chapa}`;if(!m){m={id,name:nm,b:1,h:c.esp,len:0,color:tipo==='rufo'?'#b9c2c7':'#c6cdd1',kind:'flash'};S.mats.push(m);renderMats();}else m.name=nm;return m;}
 // geometria: caminho em planta (x1,y1)→(x2,y2), altura z→z2; perfil (u para dentro do telhado, v para cima) em p.sh.pts
-function shW(p,t,u,v){const dx=p.x2-p.x1,dy=p.y2-p.y1,n=p.sh.n;return[p.x1+dx*t+n[0]*u,p.y1+dy*t+n[1]*u,p.z+(zEnd(p)-p.z)*t+v];}
+function shW(p,t,u,v){const dx=p.x2-p.x1,dy=p.y2-p.y1,A=p.sh.mA||p.sh.n,B=p.sh.mB||p.sh.n,n=[A[0]*(1-t)+B[0]*t,A[1]*(1-t)+B[1]*t];return[p.x1+dx*t+n[0]*u,p.y1+dy*t+n[1]*u,p.z+(zEnd(p)-p.z)*t+v];}
 function shCorners(p){const P=p.sh.pts,us=P.map(q=>q[0]),vs=P.map(q=>q[1]),out=[];[0,1].forEach(t=>[Math.min(...us),Math.max(...us)].forEach(u=>[Math.min(...vs),Math.max(...vs)].forEach(v=>out.push(shW(p,t,u,v)))));return out;}
 function shFp(p){const P=p.sh.pts,us=P.map(q=>q[0]),a=Math.min(...us),b=Math.max(...us);return[[0,a],[1,a],[1,b],[0,b]].map(([t,u])=>{const W=shW(p,t,u,0);return[W[0],W[1]];});}
 function shMesh(p,mt){const P=p.sh.pts,pos=[],tri=(a,b,c)=>pos.push(...a,...b,...c),lp=[],V=(t,q)=>{const W=shW(p,t,q[0],q[1]);return[W[0],W[2],W[1]];};
@@ -1468,13 +1468,30 @@ function makeSheets(tipo,walls,c){const rm=sheetMat(c,tipo),runs=[],rep=[],warn=
       H.forEach(g=>{if((g.b.t-g.a.t)*L<1)return;runs.push({w,A:fx(g.a.t),B:fx(g.b.t),ha:g.a.h,hb:g.b.h,n:F.n,pts});});});});
   if(!runs.length){msg(`Nenhum ${tipo==='rufo'?'rufo':'pingadeira'} lançado.${warn.length?' '+warn[0]+'.':''}`,8000);return;}
   const np=[];
-  runs.forEach(Rn=>{const L=Math.hypot(Rn.B[0]-Rn.A[0],Rn.B[1]-Rn.A[1]),R={ya:0,yb:L,cA:c.tampa>0,cB:c.tampa>0,wA:true,wB:false,tampa:c.tampa};
-    const pl=c.div==='iguais'?gutPlan([L+(R.cA?c.tampa:0)+(R.cB?c.tampa:0)],c).plans[0]:gutPlanMax(R,c),cuts=pl.cuts,ovs=pl.ovs||cuts.slice(1).map(()=>pl.ov);let y=0;
-    const P=t=>[Rn.A[0]+(Rn.B[0]-Rn.A[0])*t/L,Rn.A[1]+(Rn.B[1]-Rn.A[1])*t/L,Rn.ha+(Rn.hb-Rn.ha)*t/L];
-    cuts.forEach((Lc,i)=>{const eA=i===0&&R.cA?c.tampa:0,eB=i===cuts.length-1&&R.cB?c.tampa:0,last=i===cuts.length-1,y2=last?L:Math.min(L,y+Lc-eA-eB),a=P(y),b=P(y2);
-      const us=Rn.pts.map(q=>q[0]);np.push({view:'top',mat:rm.id,rot:false,x1:a[0],y1:a[1],x2:b[0],y2:b[1],z:a[2],z2:b[2],bw:Math.max(...us)-Math.min(...us),
-        sh:{tipo,wall:Rn.w.id,n:Rn.n,pts:Rn.pts,capA:!!eA,capB:!!eB,cut:Lc,dev,prof:c.prof}});y=y2-(ovs[i]||c.rec);});
-    rep.push(`${fmm(L)} mm em ${cuts.length} peça${cuts.length>1?'s':''} (${cuts.map(v=>fmm(v)).join(' + ')})${Math.abs(Rn.hb-Rn.ha)>1?' inclinado':''}`);});
+  // paredes que se encontram (90° ou outro ângulo): a chapa dobra no canto — os trechos viram uma corrida só e a peça pode passar pelo canto
+  const len2=r=>Math.hypot(r.B[0]-r.A[0],r.B[1]-r.A[1]),hAtP=(r,X)=>{const L=len2(r)||1,t=((X[0]-r.A[0])*(r.B[0]-r.A[0])+(X[1]-r.A[1])*(r.B[1]-r.A[1]))/(L*L);return r.ha+(r.hb-r.ha)*t;};
+  const rev=r=>{[r.A,r.B]=[r.B,r.A];[r.ha,r.hb]=[r.hb,r.ha];};
+  const meet=(r1,r2)=>{const d1=[r1.B[0]-r1.A[0],r1.B[1]-r1.A[1]],d2=[r2.B[0]-r2.A[0],r2.B[1]-r2.A[1]],den=d1[0]*d2[1]-d1[1]*d2[0];if(Math.abs(den)<1e-6*len2(r1)*len2(r2))return null;
+    const t=((r2.A[0]-r1.A[0])*d2[1]-(r2.A[1]-r1.A[1])*d2[0])/den;return[r1.A[0]+d1[0]*t,r1.A[1]+d1[1]*t];};
+  const next=new Map(),prev=new Map();
+  runs.forEach(r1=>runs.forEach(r2=>{if(r1===r2||next.has(r1)||prev.has(r2)||r1.w===r2.w)return;const X=meet(r1,r2);if(!X)return;
+    const dB=Math.hypot(X[0]-r1.B[0],X[1]-r1.B[1]);let dA2=Math.hypot(X[0]-r2.A[0],X[1]-r2.A[1]),dB2=Math.hypot(X[0]-r2.B[0],X[1]-r2.B[1]);
+    if(dB>60)return;if(Math.min(dA2,dB2)>60)return;if(prev.has(r2)||next.has(r2)&&dB2<dA2)return;
+    const h1=hAtP(r1,X),h2=hAtP(r2,X);if(Math.abs(h1-h2)>3)return;if(dB2<dA2)rev(r2);
+    r1.B=X;r1.hb=h1;r2.A=X;r2.ha=h2;next.set(r1,r2);prev.set(r2,r1);}));
+  const chains=[];runs.forEach(r=>{if(prev.has(r))return;const ch=[r];let q=r;while(next.has(q)&&ch.length<50){q=next.get(q);if(ch.includes(q))break;ch.push(q);}chains.push(ch);});
+  const miter=(n1,n2)=>{const m=[n1[0]+n2[0],n1[1]+n2[1]],k=1+n1[0]*n2[0]+n1[1]*n2[1];return k<.05?n2:[m[0]/k,m[1]/k];};
+  chains.forEach((ch,ci)=>{const Ls=ch.map(len2),Lt=Ls.reduce((a,b)=>a+b,0),cum=[0];Ls.forEach(l=>cum.push(cum[cum.length-1]+l));
+    const R={ya:0,yb:Lt,cA:c.tampa>0,cB:c.tampa>0,wA:true,wB:false,tampa:c.tampa};
+    const pl=c.div==='iguais'?gutPlan([Lt+(R.cA?c.tampa:0)+(R.cB?c.tampa:0)],c).plans[0]:gutPlanMax(R,c),cuts=pl.cuts,ovs=pl.ovs||cuts.slice(1).map(()=>pl.ov);let y=0;
+    const at=(k,s0)=>{const r=ch[k],t=Ls[k]?s0/Ls[k]:0;return[r.A[0]+(r.B[0]-r.A[0])*t,r.A[1]+(r.B[1]-r.A[1])*t,r.ha+(r.hb-r.ha)*t];};
+    cuts.forEach((Lc,i)=>{const eA=i===0&&R.cA?c.tampa:0,eB=i===cuts.length-1&&R.cB?c.tampa:0,last=i===cuts.length-1,y2=last?Lt:Math.min(Lt,y+Lc-eA-eB),grp='c'+ci+'_'+i+'_'+Math.random().toString(36).slice(2,6);let first=true;
+      ch.forEach((r,k)=>{const s0=Math.max(y,cum[k]),s1=Math.min(y2,cum[k+1]);if(s1-s0<.05)return;const a=at(k,s0-cum[k]),b=at(k,s1-cum[k]),us=r.pts.map(q=>q[0]);
+        const mA=Math.abs(s0-cum[k])<.01&&k>0?miter(ch[k-1].n,r.n):r.n,mB=Math.abs(s1-cum[k+1])<.01&&k<ch.length-1?miter(r.n,ch[k+1].n):r.n;
+        np.push({view:'top',mat:rm.id,rot:false,x1:a[0],y1:a[1],x2:b[0],y2:b[1],z:a[2],z2:b[2],bw:Math.max(...us)-Math.min(...us),
+          sh:{tipo,wall:r.w.id,n:r.n,mA,mB,pts:r.pts,capA:!!eA&&s0<=y+.01&&first,capB:!!eB&&s1>=y2-.01,cut:Lc,dev,prof:c.prof,grp,...(first?{}:{part:1})}});first=false;});
+      y=y2-(ovs[i]||c.rec);});
+    rep.push(`${fmm(Lt)} mm${ch.length>1?` (${ch.length} paredes, dobra no canto)`:''} em ${cuts.length} peça${cuts.length>1?'s':''} (${cuts.map(v=>fmm(v)).join(' + ')})${ch.some(r=>Math.abs(r.hb-r.ha)>1)?' inclinado':''}`);});
   const ws=new Set(runs.map(r=>r.w.id));push();S.pieces=S.pieces.filter(p=>!(p.sh&&p.sh.tipo===tipo&&ws.has(p.sh.wall)));np.forEach(q=>S.pieces.push({...q,id:S.nid++}));changed();
   msg(`${c.nome}: ${rep.join(' · ')}. Chapa de ${fmm(dev)} mm de desenvolvimento.${warn.length?' Atenção: '+[...new Set(warn)].join('; ')+'.':''}`,12000);}
 // ---- ENGASTE: ponta da tesoura embutida na parede — a parede é cortada e o bolsão preenchido com concreto ----
@@ -2418,7 +2435,7 @@ let cutText='',cutRows=[],cutPlates=[],cutBuilds=[],cutTot={ml:0,vol:0};
 function cutlist(){
   const g={},gp={};S.pieces.forEach(p=>{if(isPlate(p)){const m=mat(p.mat);(gp[m.id]=gp[m.id]||{m,q:0}).q++;}});
   cutPlates=Object.values(gp).sort((a,b)=>a.m.name.localeCompare(b.m.name));
-  const gb={};S.pieces.forEach(p=>{if(!isBuild(p))return;const m=mat(p.mat);if(m.kind==='flash'&&p.sh){const L=Math.round(p.sh.cut*10)/10,k=m.id+'|F|'+L+'|'+Math.round(p.sh.dev*10);(gb[k]=gb[k]||{m,L,bw:p.sh.dev,q:0}).q++;return;}if(m.kind==='gutter'&&p.gut){const L=Math.round(p.gut.cut*10)/10,k=m.id+'|G|'+L+'|'+Math.round(p.gut.dev*10);(gb[k]=gb[k]||{m,L,bw:p.gut.dev,q:0}).q++;return;}if(m.kind==='ridge'){const k=m.id+'|R';(gb[k]=gb[k]||{m,L:0,bw:bwOf(p),q:0,un:1}).q++;return;}if(p.poly&&m.kind==='fill'){const v=engVol(p),k=m.id+'|V';const r=(gb[k]=gb[k]||{m,L:0,bw:0,vol:0,q:0});r.vol+=v;r.q++;return;}if(p.poly){const a=Math.abs(polyArea(p.poly))/1e4,k=m.id+'|A|'+Math.round(a*100);(gb[k]=gb[k]||{m,L:0,bw:0,area:a,q:0}).q++;return;}const L=Math.round(len3(p)),bw=bwOf(p),k=m.id+'|'+L+'|'+Math.round(bw*10);(gb[k]=gb[k]||{m,L,bw,q:0}).q++;});
+  const gb={};S.pieces.forEach(p=>{if(!isBuild(p))return;const m=mat(p.mat);if(m.kind==='flash'&&p.sh){if(p.sh.part)return;const L=Math.round(p.sh.cut*10)/10,k=m.id+'|F|'+L+'|'+Math.round(p.sh.dev*10);(gb[k]=gb[k]||{m,L,bw:p.sh.dev,q:0}).q++;return;}if(m.kind==='gutter'&&p.gut){const L=Math.round(p.gut.cut*10)/10,k=m.id+'|G|'+L+'|'+Math.round(p.gut.dev*10);(gb[k]=gb[k]||{m,L,bw:p.gut.dev,q:0}).q++;return;}if(m.kind==='ridge'){const k=m.id+'|R';(gb[k]=gb[k]||{m,L:0,bw:bwOf(p),q:0,un:1}).q++;return;}if(p.poly&&m.kind==='fill'){const v=engVol(p),k=m.id+'|V';const r=(gb[k]=gb[k]||{m,L:0,bw:0,vol:0,q:0});r.vol+=v;r.q++;return;}if(p.poly){const a=Math.abs(polyArea(p.poly))/1e4,k=m.id+'|A|'+Math.round(a*100);(gb[k]=gb[k]||{m,L:0,bw:0,area:a,q:0}).q++;return;}const L=Math.round(len3(p)),bw=bwOf(p),k=m.id+'|'+L+'|'+Math.round(bw*10);(gb[k]=gb[k]||{m,L,bw,q:0}).q++;});
   cutBuilds=Object.values(gb).sort((a,b)=>a.m.name.localeCompare(b.m.name)||b.L-a.L);
   S.pieces.forEach(p=>{if(isPlate(p)||isBuild(p))return;const m=mat(p.mat),L=Math.round(len3(p));const enc=!!(p.cut1||p.cut2),k=m.id+'|'+L+'|'+enc;(g[k]=g[k]||{m,L,q:0,enc}).q++;});
   const rows=Object.values(g).sort((a,b)=>a.m.name.localeCompare(b.m.name)||b.L-a.L);
