@@ -354,7 +354,7 @@ td.n{text-align:right;font-family:var(--font-num)}
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script>
 // versão do EcoCAD (muda a cada atualização publicada)
-const APP_VER='2026.11.30-22';
+const APP_VER='2026.11.30-23';
 // ================= dados =================
 // Cada peça pertence a uma vista: top (planta), front (frontal, plano XZ) ou side (lateral, plano YZ).
 // Coordenadas da peça (x1,y1,x2,y2) são as do desenho 2D da sua vista (y da tela para baixo).
@@ -1458,7 +1458,7 @@ function makeSheets(tipo,walls,c){const rm=sheetMat(c,tipo),runs=[],rep=[],warn=
     const N=Math.max(2,Math.ceil(L/10)),sm=[];for(let i=0;i<=N;i++){const t=i/N;sm.push({t,h:hAt(t)});}
     const chunks=[];let cur=[];sm.forEach(q=>{if(q.h===null){if(cur.length>1)chunks.push(cur);cur=[];return;}cur.push(q);});if(cur.length>1)chunks.push(cur);
     if(!chunks.length){warn.push('parede sem telha encostada (rufo não lançado nela)');return;}
-    chunks.forEach(ch=>{const G=[];for(let i=0;i+1<ch.length;i++){const m=(ch[i+1].h-ch[i].h)/((ch[i+1].t-ch[i].t)*L);const g=G[G.length-1];if(g&&Math.abs(g.m-m)<.004){g.b=ch[i+1];}else G.push({m,a:ch[i],b:ch[i+1]});}
+    const wsegs=[];chunks.forEach(ch=>{const G=[];for(let i=0;i+1<ch.length;i++){const m=(ch[i+1].h-ch[i].h)/((ch[i+1].t-ch[i].t)*L);const g=G[G.length-1];if(g&&Math.abs(g.m-m)<.004){g.b=ch[i+1];}else G.push({m,a:ch[i],b:ch[i+1]});}
       // intervalo único entre dois trechos (onde a amostra pegou a quebra, ex.: cume) sai, e os vizinhos se encontram no cruzamento das retas
       const H=G.filter((g,i)=>!(i>0&&i<G.length-1&&g.b.t-g.a.t<1.5/N));
       for(let i=0;i+1<H.length;i++){const A=H[i],B=H[i+1],hA=t=>A.a.h+A.m*(t-A.a.t)*L,hB=t=>B.b.h+B.m*(t-B.b.t)*L,den=(A.m-B.m)*L;
@@ -1468,7 +1468,11 @@ function makeSheets(tipo,walls,c){const rm=sheetMat(c,tipo),runs=[],rep=[],warn=
       if(H.length){const g0=H[0],g1=H[H.length-1];
         if(Math.abs(g0.a.t-ch[0].t)<1e-9){let t=g0.a.t;for(let k=0;k<150&&!hit(t-st);k++)t-=st;if(hit(t-st)){g0.a={t,h:g0.a.h+g0.m*(t-g0.a.t)*L};}}
         if(Math.abs(g1.b.t-ch[ch.length-1].t)<1e-9){let t=g1.b.t;for(let k=0;k<150&&!hit(t+st);k++)t+=st;if(hit(t+st)){g1.b={t,h:g1.b.h+g1.m*(t-g1.b.t)*L};}}}
-      H.forEach(g=>{if((g.b.t-g.a.t)*L<1)return;runs.push({w,A:fx(g.a.t),B:fx(g.b.t),ha:g.a.h,hb:g.b.h,n:F.n,pts});});});});
+      H.forEach(g=>{if((g.b.t-g.a.t)*L>=1)wsegs.push(g);});});
+    // trechos de águas diferentes na mesma parede se encontram no cume (a telha para antes do cume, então fica um vão sem telha entre eles)
+    wsegs.sort((a,b)=>a.a.t-b.a.t);for(let i=0;i+1<wsegs.length;i++){const A=wsegs[i],B=wsegs[i+1],gap=(B.a.t-A.b.t)*L;if(gap<-.5||gap>60||Math.abs(A.m-B.m)<1e-4)continue;
+      const t=(B.a.h-B.m*B.a.t*L-A.b.h+A.m*A.b.t*L)/((A.m-B.m)*L);if(t<A.b.t-.5/L||t>B.a.t+.5/L)continue;const h=A.b.h+A.m*(t-A.b.t)*L;A.b={t,h};B.a={t,h};}
+    wsegs.forEach(g=>runs.push({w,A:fx(g.a.t),B:fx(g.b.t),ha:g.a.h,hb:g.b.h,n:F.n,pts}));});
   if(!runs.length){msg(`Nenhum ${tipo==='rufo'?'rufo':'pingadeira'} lançado.${warn.length?' '+warn[0]+'.':''}`,8000);return;}
   const np=[];
   // paredes que se encontram (90° ou outro ângulo): a chapa dobra no canto — os trechos viram uma corrida só e a peça pode passar pelo canto
