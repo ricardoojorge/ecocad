@@ -127,6 +127,9 @@ td.n{text-align:right;font-family:var(--font-num)}
 .osn .row2 button{flex:1;display:block;text-align:center;font-size:12px;padding:5px;border:1px solid var(--line);border-radius:5px}
 .osn h4{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin:4px 8px}
 .lay-ov{position:fixed;z-index:40;display:flex;background:var(--bg)}
+.lay-zoom{position:absolute;right:10px;bottom:10px;display:flex;gap:4px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:3px 5px}
+.lay-zoom span{min-width:44px;text-align:center;font-size:12px;color:var(--muted)}
+.lay-zoom .pbtn{padding:2px 9px}
 .ltabs{flex-shrink:0;display:flex;gap:2px;padding:2px 8px 0;background:var(--bg);border-top:1px solid var(--line)}
 .ltab{border:1px solid var(--line);border-bottom:0;background:var(--panel);color:var(--muted);padding:3px 12px;font-size:12px;border-radius:5px 5px 0 0;cursor:pointer}
 .ltab.on{color:var(--fg);background:var(--plan);font-weight:600}
@@ -371,7 +374,7 @@ td.n{text-align:right;font-family:var(--font-num)}
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script>
 // versão do EcoCAD (muda a cada atualização publicada)
-const APP_VER='2026.11.30-33';
+const APP_VER='2026.11.30-34';
 // ================= dados =================
 // Cada peça pertence a uma vista: top (planta), front (frontal, plano XZ) ou side (lateral, plano YZ).
 // Coordenadas da peça (x1,y1,x2,y2) são as do desenho 2D da sua vista (y da tela para baixo).
@@ -3365,7 +3368,7 @@ async function buildDistPDF(){
 // desenha a prancha num "doc" (PDF de verdade ou o gravador do layout); ov = ajustes do layout (escala da planta/corte)
 function renderDist(doc,sh,ov){ov=ov||{};let coX=null;
   const walls=S.pieces.filter(p=>wallInPlan(p)&&!p.poly),fr=S.pieces.filter(p=>p.view==='front'&&!p.post&&!isPlate(p)&&!mat(p.mat).kind&&!p.suporte);
-  const PW=297,PH=420,ML=22,M=8;const B_=n=>doc.block&&doc.block(n);
+  const LAND=ov.ori==='paisagem',PW=LAND?420:297,PH=LAND?297:420,ML=22,M=8;const B_=n=>doc.block&&doc.block(n);
   doc.setLineJoin&&doc.setLineJoin('round');
   const rgbH=h=>{const n=parseInt(String(h||'#999').slice(1),16);return[(n>>16)&255,(n>>8)&255,n&255];},soft=(c,k)=>c.map(v=>Math.round(v+(255-v)*k));
   const poly=(pts,st)=>{if(pts.length<2)return;const d=[];for(let i=1;i<pts.length;i++)d.push([pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]]);doc.lines(d,pts[0][0],pts[0][1],[1,1],st,true);};
@@ -3408,12 +3411,15 @@ function renderDist(doc,sh,ov){ov=ov||{};let coX=null;
   const flash=new Map();S.pieces.forEach(p=>{const it=p.gut?['CALHA',p.gut.cut,p.gut.dev]:p.sh&&!p.sh.part?[p.sh.tipo==='rufo'?'RUFO':'PINGADEIRA',p.sh.cut,p.sh.dev]:null;if(!it)return;const key=`${it[0]} DES. ${Math.round(it[2]*10)}MM X ${Math.round(it[1]*10)}MM`;flash.set(key,(flash.get(key)||0)+1);});
   if(flash.size)TB.push(['CALHAS, RUFOS E PINGADEIRAS',[...flash].sort().map(([k_,q])=>[k_,un(q)]),[.72,.28]]);
   // espaço: as tabelas ocupam o pé da folha em duas colunas (a da direita para no carimbo); o resto fica para planta e corte
-  const tH=r=>5.4+4.6*r.length+4,sumH=TB.reduce((a,t)=>a+tH(t[1]),0),CH=40,yT=Math.min(PH-M-92,(2*(PH-M)-CH-8-sumH)/2-12);
-  const cut=(S.cuts||[])[0],corteH=cut?58:0;
+  const tH=r=>5.4+4.6*r.length+4,sumH=TB.reduce((a,t)=>a+tH(t[1]),0),CH=40;
+  // retrato: tabelas no pé da folha; paisagem: tabelas numa coluna à direita (duas se não couber), carimbo no canto de baixo
+  const RW=118,yTL=M+14;let ncol=1;if(LAND){let h=yTL;TB.forEach(t=>{const hh=tH(t[1]);if(h+hh<=PH-M-CH-3)h+=hh;else ncol=2;});}
+  const xR=LAND?PW-M-ncol*(RW+3)-3:PW-M,yT=LAND?PH-M-2:Math.min(PH-M-92,(2*(PH-M)-CH-8-sumH)/2-12);
+  const cut=(S.cuts||[])[0],corteH=cut?(LAND?70:58):0;
   // ---------- planta ----------
   let bx0=1e9,by0=1e9,bx1=-1e9,by1=-1e9;const grow=(x,y)=>{bx0=Math.min(bx0,x);by0=Math.min(by0,y);bx1=Math.max(bx1,x);by1=Math.max(by1,y);};
   walls.forEach(w=>footprint(w).forEach(q=>grow(q[0],q[1])));T.forEach(t=>{grow(t.x0,t.y-t.th/2);grow(t.x1,t.y+t.th/2);});
-  const A={x:ML+40,y:M+26,w:PW-ML-M-80,h:yT-(cut?corteH+16:0)-M-26-24};
+  const A={x:ML+40,y:M+26,w:xR-ML-80,h:yT-(cut?corteH+16:0)-M-26-24};
   const SC=[25,50,75,100,125,150,200,250,300,400,500],wR=bx1-bx0,hR=by1-by0;const N=(ov.planta&&ov.planta.N)||SC.find(n=>wR*10/n<=A.w&&hR*10/n<=A.h)||500,k=10/N;
   const ox=A.x+(A.w-wR*k)/2-bx0*k,oy=A.y+(A.h-hR*k)/2-by0*k,P=(x,y)=>[ox+x*k,oy+y*k];
   PDIM_FS=N>=125?6.5:N>=75?7.5:8.5;
@@ -3452,14 +3458,15 @@ function renderDist(doc,sh,ov){ov=ov||{};let coX=null;
     // a 1ª tesoura atrás da linha de corte aparece inteira (cores e conectores), como na vista
     const tv=hz?'front':'side',fw=far.filter(p=>p.view===tv&&!mat(p.mat).kind);if(fw.length){const dz=p=>Math.abs(p.z-cut.pos),z0=Math.min(...fw.map(dz));far.filter(p=>p.view===tv&&(!mat(p.mat).kind||isPlate(p))&&Math.abs(dz(p)-z0)<=DEPTH_TOL).forEach(p=>{on.push(p);far.splice(far.indexOf(p),1);});}
     const sec=p=>shapeIn(p,cut.axis).map(([u,v])=>[u*mx,v]);let u0=1e9,u1=-1e9,v0=1e9,v1=-1e9;on.forEach(p=>sec(p).forEach(([u,v])=>{u0=Math.min(u0,u);u1=Math.max(u1,u);v0=Math.min(v0,v);v1=Math.max(v1,v);}));
-    if(on.length){const B={x:ML+30,y:ty2+10,w:PW-ML-M-60,h:corteH-14},n2=(ov.corte&&ov.corte.N)||SC.find(n=>(u1-u0)*10/n<=B.w&&(v1-v0)*10/n<=B.h)||500,k2=10/n2,cx=B.x+(B.w-(u1-u0)*k2)/2-u0*k2,cy=B.y+(B.h-(v1-v0)*k2)/2-v0*k2,Q=(u,v)=>[cx+u*k2,cy+v*k2];
-      B_('corte');far.forEach(p=>{const m=mat(p.mat);if(m.kind==='wall'||isPlate(p))return;doc.setDrawColor(190);doc.setLineWidth(.08);poly(sec(p).map(q=>Q(...q)),'D');});
+    if(on.length){const B={x:ML+30,y:ty2+10,w:xR-ML-60,h:corteH-14},n2=(ov.corte&&ov.corte.N)||SC.find(n=>(u1-u0)*10/n<=B.w&&(v1-v0)*10/n<=B.h)||500,k2=10/n2,cx=B.x+(B.w-(u1-u0)*k2)/2-u0*k2,cy=B.y+(B.h-(v1-v0)*k2)/2-v0*k2,Q=(u,v)=>[cx+u*k2,cy+v*k2];
+      const clw=Math.min(.12,Math.max(.03,k2*.6));B_('corte');far.forEach(p=>{const m=mat(p.mat);if(m.kind==='wall'||isPlate(p))return;doc.setDrawColor(190);doc.setLineWidth(clw*.7);poly(sec(p).map(q=>Q(...q)),'D');});
       // ordem: paredes, madeira, telhas/chapas, conectores por cima — com as cores do programa
       const ord=p=>{const m=mat(p.mat);return m.kind==='wall'?0:isPlate(p)?3:m.kind?2:1;};
       on.slice().sort((a,b)=>ord(a)-ord(b)).forEach(p=>{const m=mat(p.mat),pts=sec(p).map(q=>Q(...q));
         if(p.gut&&cut.axis==='front'){const g=p.gut.pts.map(q=>Q(q[0]*mx,-q[1]));doc.setLineWidth(.4);doc.setDrawColor(60,110,140);for(let i=1;i<g.length;i++)doc.line(g[i-1][0],g[i-1][1],g[i][0],g[i][1]);return;}
-        if(isPlate(p)){doc.setFillColor(200,205,210);doc.setDrawColor(60);doc.setLineWidth(.12);poly(pts,'FD');doc.setDrawColor(120);doc.setLineWidth(.05);hatch(pts,.6,45);hatch(pts,.6,-45);return;}
-        doc.setFillColor(...(m.kind==='wall'?[235,232,225]:soft(rgbH(m.color),m.kind?.25:.05)));doc.setDrawColor(45);doc.setLineWidth(.12);poly(pts,'FD');
+        // mesmas cores da vista/corte do programa: cor do material (85% sobre o branco) e contorno fino marrom; a espessura da linha acompanha a escala
+        if(isPlate(p)){doc.setFillColor(...soft(rgbH(m.color),.15));doc.setDrawColor(70,80,88);doc.setLineWidth(clw*.8);poly(pts,'FD');const st=1.2*k2;if(st>=.45){doc.setDrawColor(120,130,138);doc.setLineWidth(clw*.5);hatch(pts,st,45);}return;}
+        doc.setFillColor(...(m.kind==='wall'?[235,232,225]:soft(rgbH(m.color),m.kind?.25:.15)));doc.setDrawColor(95,83,71);doc.setLineWidth(clw);poly(pts,'FD');
         if(m.kind==='wall'){doc.setDrawColor(150,120,100);doc.setLineWidth(.06);hatch(pts,1,45);}});
       PDIM_FS=n2>=125?6.5:7.5;DIM('co:larg',Q(u1,v1),Q(u0,v1),8,mmTxt(u1-u0));DIM('co:alt',Q(u0,v1),Q(u0,v0),8,mmTxt(v1-v0));
       (ov.udims||[]).filter(u=>u.blk==='corte').forEach(u=>udim(u,Q));coX={cx,cy,k:k2};
@@ -3469,11 +3476,16 @@ function renderDist(doc,sh,ov){ov=ov||{};let coX=null;
   const tb=(x,y,w,head,rows,cw)=>{doc.setDrawColor(40);doc.setLineWidth(.2);doc.setFillColor(236,234,226);doc.rect(x,y,w,5.4,'FD');doc.setFont('helvetica','bold');doc.setFontSize(7.5);doc.setTextColor(20);doc.text(head,x+w/2,y+3.9,{align:'center'});
     let yy=y+5.4;rows.forEach(r=>{doc.rect(x,yy,w,4.6,'D');let xx=x;r.forEach((c,i)=>{const ww=w*(cw?cw[i]:1/r.length);if(i)doc.line(xx,yy,xx,yy+4.6);
       if(c&&typeof c==='object'&&c.sw){doc.setFillColor(...c.sw);doc.rect(xx+1,yy+.9,ww-2,2.8,'F');}else{doc.setFont('helvetica','bold');doc.setFontSize(6.6);doc.text(String(c),i===r.length-1&&r.length>1?xx+ww-1.5:xx+1.5,yy+3.3,{align:i===r.length-1&&r.length>1?'right':'left'});}xx+=ww;});yy+=4.6;});return yy;};
-  doc.setFont('helvetica','bold');doc.setFontSize(12);doc.setTextColor(20);B_('tit:quant');doc.text('INFORMAÇÕES / QUANTITATIVO',ML+6,yT);
-  const cA=ML+6,wA=(PW-ML-M-20)/2,cB=cA+wA+8,wB=PW-M-6-cB;let y1=yT+4,y2=yT+4;
-  TB.forEach(([head,rows,cw])=>{B_('tab:'+head);const h=tH(rows),fitsR=y2+h<=PH-M-CH-3;if(fitsR&&(y2<y1||y1+h>PH-M-3))y2=tb(cB,y2,wB,head,rows,cw)+4;else y1=tb(cA,y1,wA,head,rows,cw)+4;});
+  let cA,wA,cB,wB,y1,y2;
+  if(LAND){wA=wB=RW-6;cB=PW-M-RW+3;cA=ncol>1?cB-RW-3:cB;y1=y2=yTL;B_('tit:quant');doc.setFont('helvetica','bold');doc.setFontSize(12);doc.setTextColor(20);doc.text('INFORMAÇÕES / QUANTITATIVO',cA,M+9);
+    B_('moldura');doc.setDrawColor(30);doc.setLineWidth(.3);doc.line(xR,M,xR,PH-M);
+    // coluna da direita até o carimbo; o que não couber vai para a coluna da esquerda
+    TB.forEach(([head,rows,cw])=>{B_('tab:'+head);const h=tH(rows);if(y2+h<=PH-M-CH-3||ncol<2)y2=tb(cB,y2,wB,head,rows,cw)+4;else y1=tb(cA,y1,wA,head,rows,cw)+4;});if(ncol<2)y1=y2;}
+  else{doc.setFont('helvetica','bold');doc.setFontSize(12);doc.setTextColor(20);B_('tit:quant');doc.text('INFORMAÇÕES / QUANTITATIVO',ML+6,yT);
+  cA=ML+6;wA=(PW-ML-M-20)/2;cB=cA+wA+8;wB=PW-M-6-cB;y1=yT+4;y2=yT+4;
+  TB.forEach(([head,rows,cw])=>{B_('tab:'+head);const h=tH(rows),fitsR=y2+h<=PH-M-CH-3;if(fitsR&&(y2<y1||y1+h>PH-M-3))y2=tb(cB,y2,wB,head,rows,cw)+4;else y1=tb(cA,y1,wA,head,rows,cw)+4;});}
   // ---------- carimbo ----------
-  B_('carimbo');const cw=wB+6,cx0=cB-1,cy0=PH-M-CH;doc.setDrawColor(30);doc.setLineWidth(.4);doc.setFillColor(255,255,255);doc.rect(cx0,cy0,cw,CH,'FD');
+  B_('carimbo');const cx0=LAND?(ncol>1?PW-M-RW:xR):cB-1,cw=LAND?PW-M-cx0:wB+6,cy0=PH-M-CH;doc.setDrawColor(30);doc.setLineWidth(.4);doc.setFillColor(255,255,255);doc.rect(cx0,cy0,cw,CH,'FD');
   const lw=38;doc.line(cx0+lw,cy0,cx0+lw,cy0+CH);
   if(sh.logo){try{const fmt=sh.logo.startsWith('data:image/png')?'PNG':'JPEG',pr=doc.getImageProperties(sh.logo),h=16,w=Math.min(lw-6,h*pr.width/pr.height);doc.addImage(sh.logo,fmt,cx0+(lw-w)/2,cy0+6,w,h);}catch(_){}}
   const fld=(lbl,val,x,y)=>{doc.setFont('helvetica','bold');doc.setFontSize(5);doc.setTextColor(90);doc.text(lbl,x,y);doc.setFont('helvetica','normal');doc.setFontSize(7.5);doc.setTextColor(20);doc.text(String(val||'—'),x+1.5,y+3.6);};
@@ -3482,7 +3494,7 @@ function renderDist(doc,sh,ov){ov=ov||{};let coX=null;
   fld('CLIENTE:',sh.cli,bx,cy0+11.2);fld('OBRA:',sh.obra,bx,cy0+18.2);fld('TÍTULO:','DISTRIBUIÇÃO DE ESTRUTURAS',bx,cy0+25.2);fld('PROJETO:',sh.proj,bx+bw*.75,cy0+25.2);doc.line(bx+bw*.73,cy0+23,bx+bw*.73,cy0+30);
   const q5=bw/5;[['ESCALA:','INDICADA'],['MEDIDAS:','mm'],['DATA:',sh.data],['REVISÃO:',sh.rev],['FOLHA:',sh.folha||'01']].forEach(([l,v],i)=>{fld(l,v,bx+i*q5-.5,cy0+32.2);if(i)doc.line(bx+i*q5-1,cy0+30,bx+i*q5-1,cy0+CH);});
   doc.setFont('helvetica','normal');doc.setFontSize(6);doc.setTextColor(90);doc.text((sh.revo||'').toUpperCase(),cx0+lw/2,cy0+CH-3,{align:'center'});
-  return{N,semNome,over:y1>PH-M-2,pl:{ox,oy,k},co:coX};}
+  return{N,semNome,over:LAND?(y1>PH-M-2||y2>PH-M-CH-1):y1>PH-M-2,pl:{ox,oy,k},co:coX,PW,PH};}
 // ================= LAYOUT DA PRANCHA: cada bloco (planta, corte, tabelas, carimbo…) pode ser movido, girado, ampliado ou ocultado =================
 // a prancha é desenhada num gravador; o layout aplica os ajustes de cada bloco e redesenha na tela ou no PDF
 const BLOCK_NAMES={planta:'Planta',corte:'Corte','tit:planta':'Título da planta','tit:corte':'Título do corte','tit:quant':'Título dos quantitativos',carimbo:'Carimbo'};
@@ -3505,7 +3517,7 @@ class SheetCanvas{constructor(g,k){this.g=g;this.k=k;this.dc='#000';this.fc='#ff
   setDrawColor(...a){this.dc=this.col(a);}setFillColor(...a){this.fc=this.col(a);}setTextColor(...a){this.tc=this.col(a);}setLineWidth(w){this.lw=w;}setLineDashPattern(d){this.dash=d||[];}setLineJoin(){return this;}
   setFont(f,s){this.font=s||'normal';}setFontSize(s){this.fs=s;}
   lines(d,x,y,sc,st,cl){const g=this.g,k=this.k;g.beginPath();g.moveTo(x*k,y*k);let cx=x,cy=y;d.forEach(([dx,dy])=>{cx+=dx;cy+=dy;g.lineTo(cx*k,cy*k);});if(cl)g.closePath();
-    if(/F/.test(st)){g.fillStyle=this.fc;g.fill();}if(/D/.test(st)||!st){g.strokeStyle=this.dc;g.lineWidth=Math.max(.6,this.lw*k);g.setLineDash(this.dash.map(v=>v*k));g.stroke();g.setLineDash([]);}}
+    if(/F/.test(st)){g.fillStyle=this.fc;g.fill();}if(/D/.test(st)||!st){g.strokeStyle=this.dc;g.lineWidth=Math.max(.3,this.lw*k);g.setLineDash(this.dash.map(v=>v*k));g.stroke();g.setLineDash([]);}}
   text(t,x,y,o={}){const g=this.g,k=this.k;g.font=`${this.font==='bold'?'bold ':''}${this.fs*.3528*k}px Helvetica, Arial, sans-serif`;g.fillStyle=this.tc;g.save();g.translate(x*k,y*k);if(o.angle)g.rotate(-o.angle*Math.PI/180);g.fillText(t,0,0);g.restore();}
   addImage(img,fmt,x,y,w,h,al,cp,rot){const k=this.k,im=SheetCanvas.imgs[img]||(SheetCanvas.imgs[img]=Object.assign(new Image(),{src:img}));const g=this.g;g.save();g.translate(x*k,y*k);if(rot)g.rotate(-rot*Math.PI/180);try{g.drawImage(im,0,0,w*k,h*k);}catch(_){}g.restore();}}
 SheetCanvas.imgs={};
@@ -3535,30 +3547,40 @@ function renderLTabs(){const bar=$('ltabs');if(!bar)return;const has=S.layouts&&
   bar.innerHTML=`<button class="ltab${LAYOUT?'':' on'}" data-lt="model">Modelo</button>`+(has||LAYOUT?`<button class="ltab${LAYOUT?' on':''}" data-lt="dist">Prancha 01 · Distribuição</button>`:'');
   bar.querySelectorAll('[data-lt]').forEach(b=>b.onclick=()=>{if(b.dataset.lt==='model')closeLayout();else if(!LAYOUT)openLayout('dist',S.sheet||{});});}
 function placeLayoutOv(){const ov=$('lay-ov'),m=document.querySelector('main');if(!ov||!m)return;const r=m.getBoundingClientRect();Object.assign(ov.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px'});}
-function openLayout(kind,sh){const L=layoutState(kind);LAYOUT={kind,sh,L,sel:null,dim:null,tool:null};const ip={};
+function openLayout(kind,sh){const L=layoutState(kind);LAYOUT={kind,sh,L,sel:null,dim:null,tool:null,z:1,vp:[0,0]};const ip={};
   if(sh.logo){const im=new Image();im.onload=()=>{ip[sh.logo]={width:im.naturalWidth,height:im.naturalHeight};if(LAYOUT){layoutBuild();layoutDraw();}};im.src=sh.logo;}LAYOUT.ip=ip;
   let ov=$('lay-ov');if(!ov){ov=document.createElement('div');ov.id='lay-ov';ov.className='lay-ov';document.body.appendChild(ov);}
-  ov.innerHTML=`<div class="lay-page"><canvas id="lay-cv"></canvas></div><div class="lay-side"><h3>Prancha 01 · layout</h3><p class="hint">Clique num bloco ou numa cota; arraste para mover (cota: arraste para afastar ou aproximar). Setas: 1 mm (Shift 10), R gira 90°, Delete oculta / exclui.</p>
+  ov.innerHTML=`<div class="lay-page"><canvas id="lay-cv"></canvas><div class="lay-zoom"><button class="pbtn" id="lay-zo" title="Afastar">−</button><span id="lay-zl">100%</span><button class="pbtn" id="lay-zi" title="Aproximar">+</button><button class="pbtn" id="lay-zf" title="Folha inteira (duplo clique no botão do meio)">Ajustar</button></div></div><div class="lay-side"><h3>Prancha 01 · layout</h3><p class="hint">Clique num bloco ou numa cota; arraste para mover (cota: arraste para afastar ou aproximar). Setas: 1 mm (Shift 10), R gira 90°, Delete oculta / exclui. Roda do mouse: zoom; arraste o fundo ou use o botão do meio para mover a folha.</p>
+    <label class="drow"><span>Folha A3</span><select id="lay-ori"><option value="retrato">Retrato</option><option value="paisagem">Paisagem</option></select></label>
     <div class="lay-act"><button class="pbtn" id="lay-dimadd">+ Cota</button><button class="pbtn" id="lay-dimrst">Restaurar cotas</button></div>
     <div id="lay-sel"></div><h4>Blocos</h4><div id="lay-list" class="lay-list"></div>
     <div class="lay-act"><button class="pbtn" id="lay-reset">Voltar tudo ao automático</button><button class="pbtn" id="lay-data">Dados do carimbo</button><button class="pbtn acc" id="lay-pdf">Exportar PDF</button></div></div>`;
   ov.hidden=false;placeLayoutOv();layoutBuild();layoutUI();layoutDraw();renderLTabs();
   const cv=$('lay-cv');let drag=null;
-  cv.onpointerdown=e=>{const q=layoutPt(e);
+  cv.onwheel=e=>{e.preventDefault();const r=cv.getBoundingClientRect();layoutZoom(Math.pow(1.0015,-e.deltaY),e.clientX-r.left,e.clientY-r.top);};
+  let mclick=0;cv.onauxclick=e=>e.preventDefault();cv.onmousedown=e=>{if(e.button===1)e.preventDefault();};
+  $('lay-zi').onclick=()=>{const v=layoutView();layoutZoom(1.25,v.box.width/2,v.box.height/2);};$('lay-zo').onclick=()=>{const v=layoutView();layoutZoom(.8,v.box.width/2,v.box.height/2);};$('lay-zf').onclick=layoutFit;
+  const panStart=e=>{drag={pan:true,x:e.clientX,y:e.clientY,vp:(LAYOUT.vp||[0,0]).slice()};cv.setPointerCapture(e.pointerId);cv.style.cursor='grabbing';};
+  cv.onpointerdown=e=>{if(e.button===1){e.preventDefault();const t=performance.now();if(t-mclick<350){layoutFit();mclick=0;return;}mclick=t;panStart(e);return;}
+    const q=layoutPt(e);
     if(LAYOUT.tool){layoutDimClick(q);return;}
     const dm=layoutHitDim(q);if(dm){LAYOUT.dim=dm;LAYOUT.sel=null;const meta=LAYOUT.rec.dims[dm];drag={dim:dm,q,meta,off0:dimExtra(dm)};cv.setPointerCapture(e.pointerId);layoutUI();layoutDraw();return;}
-    const id=layoutHit(q);LAYOUT.sel=id;LAYOUT.dim=null;if(id){const t=(LAYOUT.L.blocks[id]=LAYOUT.L.blocks[id]||{});drag={id,q,dx:t.dx||0,dy:t.dy||0};cv.setPointerCapture(e.pointerId);}layoutUI();layoutDraw();};
-  cv.onpointermove=e=>{const q=layoutPt(e);LAYOUT.mouse=q;if(LAYOUT.tool){layoutDraw();return;}if(!drag)return;
+    const id=layoutHit(q);LAYOUT.sel=id;LAYOUT.dim=null;if(!id){panStart(e);layoutUI();layoutDraw();return;}if(id){const t=(LAYOUT.L.blocks[id]=LAYOUT.L.blocks[id]||{});drag={id,q,dx:t.dx||0,dy:t.dy||0};cv.setPointerCapture(e.pointerId);}layoutUI();layoutDraw();};
+  cv.onpointermove=e=>{if(drag&&drag.pan){LAYOUT.vp=[drag.vp[0]+e.clientX-drag.x,drag.vp[1]+e.clientY-drag.y];layoutDraw();return;}const q=layoutPt(e);LAYOUT.mouse=q;if(LAYOUT.tool){layoutDraw();return;}if(!drag)return;
     if(drag.dim){const m=drag.meta,T=blockXf(LAYOUT.L,m.b,LAYOUT.boxes[m.b]),a=T.Pi(...drag.q),b=T.Pi(...q),dx=m.B[0]-m.A[0],dy=m.B[1]-m.A[1],L=Math.hypot(dx,dy)||1,n=[dy/L,-dx/L];
       const d=((b[0]-a[0])*n[0]+(b[1]-a[1])*n[1])*Math.sign(m.off||1);setDimExtra(drag.dim,Math.round((drag.off0+d)*2)/2);layoutBuild(true);layoutDraw();return;}
     const t=LAYOUT.L.blocks[drag.id];t.dx=Math.round((drag.dx+q[0]-drag.q[0])*2)/2;t.dy=Math.round((drag.dy+q[1]-drag.q[1])*2)/2;layoutDraw();};
-  cv.onpointerup=()=>{if(drag){drag=null;save();layoutUI();}};
+  cv.onpointerup=()=>{if(drag){const pan=drag.pan;drag=null;cv.style.cursor='';if(!pan){save();layoutUI();}}};
   document.addEventListener('keydown',layoutKey,true);
   $('lay-reset').onclick=()=>{LAYOUT.L.blocks={};LAYOUT.L.dims={};save();layoutBuild();layoutUI();layoutDraw();};
+  $('lay-ori').value=L.ori==='paisagem'?'paisagem':'retrato';
+  // ao trocar retrato/paisagem, os ajustes dos blocos de cada orientação ficam guardados separados (as cotas valem para as duas)
+  $('lay-ori').onchange=e=>{const L2=LAYOUT.L,o0=L2.ori==='paisagem'?'paisagem':'retrato',o1=e.target.value;L2.byOri=L2.byOri||{};L2.byOri[o0]=L2.blocks;L2.blocks=L2.byOri[o1]||{};L2.ori=o1;
+    LAYOUT.sel=LAYOUT.dim=null;LAYOUT.z=1;LAYOUT.vp=[0,0];save();layoutBuild();layoutUI();layoutDraw();layoutZoomLbl();};
   $('lay-dimrst').onclick=()=>{LAYOUT.L.dims={};save();layoutBuild();layoutUI();layoutDraw();};
   $('lay-dimadd').onclick=()=>{LAYOUT.tool={pts:[]};LAYOUT.sel=null;LAYOUT.dim=null;layoutUI();layoutDraw();msg('Nova cota: clique o 1º ponto (atrai para os cantos do desenho). Esc cancela.',8000);};
   $('lay-data').onclick=async()=>{const sh2=await askSheetInfo('dist');if(sh2&&LAYOUT){LAYOUT.sh=sh2;layoutBuild();layoutDraw();}};
-  $('lay-pdf').onclick=async()=>{try{const jsPDF=await getJsPDF(),doc=new jsPDF({orientation:'portrait',unit:'mm',format:'a3'});doc.setLineJoin&&doc.setLineJoin('round');replaySheet(LAYOUT.rec,LAYOUT.L,doc,LAYOUT.boxes);
+  $('lay-pdf').onclick=async()=>{try{const jsPDF=await getJsPDF(),doc=new jsPDF({orientation:LAYOUT.L.ori==='paisagem'?'landscape':'portrait',unit:'mm',format:'a3'});doc.setLineJoin&&doc.setLineJoin('round');replaySheet(LAYOUT.rec,LAYOUT.L,doc,LAYOUT.boxes);
       await offer(fileBase()+'-01-distribuicao.pdf',doc.output('blob'));}catch(e){msg('Erro ao gerar o PDF: '+((e&&e.message)||e),8000);}};
   window.addEventListener('resize',layoutResize);}
 function layoutResize(){placeLayoutOv();layoutDraw();}
@@ -3573,23 +3595,28 @@ function layoutKey(e){if(!LAYOUT)return;if(e.target&&/INPUT|SELECT|TEXTAREA/.tes
   const mv={ArrowLeft:[-st,0],ArrowRight:[st,0],ArrowUp:[0,-st],ArrowDown:[0,st]}[e.key];
   if(mv){t.dx=(t.dx||0)+mv[0];t.dy=(t.dy||0)+mv[1];}else if(e.key==='r'||e.key==='R'){t.rot=((t.rot||0)+90)%360;}else if(e.key==='Delete'){t.hide=true;}else{e.stopPropagation();return;}
   e.preventDefault();e.stopPropagation();save();layoutUI();layoutDraw();}
-function layoutBuild(quiet){const rec=new SheetRec();rec._ip=LAYOUT.ip;const L=LAYOUT.L,info=renderDist(rec,LAYOUT.sh,{planta:L.blocks.planta,corte:L.blocks.corte,dims:L.dims,udims:L.udims});
+function layoutBuild(quiet){const rec=new SheetRec();rec._ip=LAYOUT.ip;const L=LAYOUT.L,info=renderDist(rec,LAYOUT.sh,{ori:L.ori,planta:L.blocks.planta,corte:L.blocks.corte,dims:L.dims,udims:L.udims});
   // as caixas dos blocos ficam as da 1ª montagem enquanto se arrasta uma cota (o bloco não "pula")
   LAYOUT.rec=rec;LAYOUT.info=info;const nb=recBoxes(rec);LAYOUT.boxes=quiet&&LAYOUT.boxes?Object.assign(nb,Object.fromEntries(Object.keys(nb).filter(k=>LAYOUT.boxes[k]).map(k=>[k,LAYOUT.boxes[k]]))):nb;
   if(info&&!quiet)msg(`Prancha 01 (planta 1:${info.N}).${info.semNome?` ${info.semNome} tesoura(s) "SEM NOME".`:''}${info.over?' Os quantitativos não couberam inteiros: mova ou reduza as tabelas.':''}`,7000);}
-function layoutView(){const cv=$('lay-cv'),box=cv.parentElement.getBoundingClientRect(),k=Math.min((box.width-20)/297,(box.height-20)/420);return{cv,k,ox:(box.width-297*k)/2,oy:(box.height-420*k)/2,box};}
+function layoutView(){const cv=$('lay-cv'),box=cv.parentElement.getBoundingClientRect(),z=LAYOUT.z||1,vp=LAYOUT.vp||[0,0],PW=LAYOUT.L.ori==='paisagem'?420:297,PH=LAYOUT.L.ori==='paisagem'?297:420,k=Math.min((box.width-20)/PW,(box.height-20)/PH)*z;return{cv,k,ox:(box.width-PW*k)/2+vp[0],oy:(box.height-PH*k)/2+vp[1],box,PW,PH};}
+// zoom com a roda do mouse (no ponto do cursor) e arrastar com o botão do meio ou com o botão esquerdo no fundo
+function layoutZoom(f,mx,my){const v=layoutView(),q=[(mx-v.ox)/v.k,(my-v.oy)/v.k],z=Math.min(40,Math.max(.3,(LAYOUT.z||1)*f));LAYOUT.z=z;const v2=layoutView();
+  LAYOUT.vp=[(LAYOUT.vp||[0,0])[0]+mx-(v2.ox+q[0]*v2.k),(LAYOUT.vp||[0,0])[1]+my-(v2.oy+q[1]*v2.k)];layoutDraw();layoutZoomLbl();}
+function layoutFit(){LAYOUT.z=1;LAYOUT.vp=[0,0];layoutDraw();layoutZoomLbl();}
+function layoutZoomLbl(){const e=$('lay-zl');if(e)e.textContent=Math.round((LAYOUT.z||1)*100)+'%';}
 function layoutPt(e){const{cv,k,ox,oy}=layoutView(),r=cv.getBoundingClientRect();return[(e.clientX-r.left-ox)/k,(e.clientY-r.top-oy)/k];}
 function layoutBoxPoly(id){const b=LAYOUT.boxes[id];if(!b)return null;const T=blockXf(LAYOUT.L,id,b);return[[b.x0,b.y0],[b.x1,b.y0],[b.x1,b.y1],[b.x0,b.y1]].map(([x,y])=>T.P(x,y));}
 function layoutHit(q){const ids=Object.keys(LAYOUT.boxes).filter(id=>id!=='moldura'&&!((LAYOUT.L.blocks[id]||{}).hide));let best=null,ba=1e18;
   ids.forEach(id=>{const P=layoutBoxPoly(id);if(P&&inPoly(P,q[0],q[1])){const b=LAYOUT.boxes[id],a=(b.x1-b.x0)*(b.y1-b.y0);if(a<ba){ba=a;best=id;}}});return best;}
 // cota mais próxima do clique (linhas e texto dela)
-function layoutHitDim(q){let best=null,bd=1.6;const X={};LAYOUT.rec.ops.forEach(o=>{if(!o.d||(o.m!=='poly'&&o.m!=='text'))return;const T=X[o.b]||(X[o.b]=blockXf(LAYOUT.L,o.b,LAYOUT.boxes[o.b]));if(T.hide)return;
+function layoutHitDim(q){let best=null,bd=Math.min(1.6,7/layoutView().k);const X={};LAYOUT.rec.ops.forEach(o=>{if(!o.d||(o.m!=='poly'&&o.m!=='text'))return;const T=X[o.b]||(X[o.b]=blockXf(LAYOUT.L,o.b,LAYOUT.boxes[o.b]));if(T.hide)return;
     const pts=o.m==='poly'?o.a.pts.map(p=>T.P(...p)):[T.P(o.a.x,o.a.y)];let d=1e9;
     if(o.m==='text'){const a=((o.a.ang+T.rot)*Math.PI)/180,w=(o.a.w||5)*T.s,h=(o.a.h||2)*T.s,v=[q[0]-pts[0][0],q[1]-pts[0][1]],t=v[0]*Math.cos(a)-v[1]*Math.sin(a),up=-v[0]*Math.sin(a)-v[1]*Math.cos(a);if(t>-.5&&t<w+.5&&up>-.8&&up<h+.8)d=0;}
     else for(let i=0;i+1<pts.length;i++){const a=pts[i],b=pts[i+1],dx=b[0]-a[0],dy=b[1]-a[1],L2=dx*dx+dy*dy||1,t=Math.max(0,Math.min(1,((q[0]-a[0])*dx+(q[1]-a[1])*dy)/L2));d=Math.min(d,Math.hypot(q[0]-a[0]-dx*t,q[1]-a[1]-dy*t));}
     if(d<bd){bd=d;best=o.d;}});return best;}
 // nova cota: 2 pontos (atraídos para os vértices do desenho) e a posição da linha
-function layoutSnap(q){let best=null,bd=2.5;const X={};LAYOUT.rec.ops.forEach(o=>{if(o.m!=='poly'||o.d||(o.b!=='planta'&&o.b!=='corte'))return;const T=X[o.b]||(X[o.b]=blockXf(LAYOUT.L,o.b,LAYOUT.boxes[o.b]));if(T.hide)return;
+function layoutSnap(q){let best=null,bd=Math.min(2.5,12/layoutView().k);const X={};LAYOUT.rec.ops.forEach(o=>{if(o.m!=='poly'||o.d||(o.b!=='planta'&&o.b!=='corte'))return;const T=X[o.b]||(X[o.b]=blockXf(LAYOUT.L,o.b,LAYOUT.boxes[o.b]));if(T.hide)return;
     o.a.pts.forEach(p=>{const P=T.P(...p),d=Math.hypot(P[0]-q[0],P[1]-q[1]);if(d<bd){bd=d;best={b:o.b,loc:p,pg:P};}});});return best;}
 function layoutDimClick(q){const tl=LAYOUT.tool,info=LAYOUT.info;
   if(tl.pts.length<2){const sn=layoutSnap(q);let pt=sn;if(!pt){const b=['planta','corte'].find(id=>{const P=layoutBoxPoly(id);return P&&inPoly(P,q[0],q[1]);});if(!b){msg('Clique dentro da planta ou do corte.');return;}const T=blockXf(LAYOUT.L,b,LAYOUT.boxes[b]);pt={b,loc:T.Pi(...q),pg:q};}
@@ -3601,8 +3628,8 @@ function layoutDimClick(q){const tl=LAYOUT.tool,info=LAYOUT.info;
   LAYOUT.L.udims.push({id:Date.now().toString(36),blk:b,a:toM(A),b:toM(B0),mode,off});LAYOUT.tool=null;save();layoutBuild(true);layoutUI();layoutDraw();msg('Cota acrescentada. Clique nela para mover ou excluir.',5000);}
 function layoutDimDel(){const id=LAYOUT.dim;if(!id)return;if(id.startsWith('u:'))LAYOUT.L.udims=LAYOUT.L.udims.filter(u=>'u:'+u.id!==id);else(LAYOUT.L.dims[id]=LAYOUT.L.dims[id]||{}).hide=true;
   LAYOUT.dim=null;save();layoutBuild(true);layoutUI();layoutDraw();}
-function layoutDraw(){if(!LAYOUT)return;placeLayoutOv();const{cv,k,ox,oy,box}=layoutView(),dpr=window.devicePixelRatio||1;cv.width=box.width*dpr;cv.height=box.height*dpr;cv.style.width=box.width+'px';cv.style.height=box.height+'px';
-  const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.fillStyle='#5b6266';g.fillRect(0,0,box.width,box.height);g.translate(ox,oy);g.fillStyle='#fff';g.fillRect(0,0,297*k,420*k);
+function layoutDraw(){if(!LAYOUT)return;placeLayoutOv();const{cv,k,ox,oy,box,PW,PH}=layoutView(),dpr=window.devicePixelRatio||1;cv.width=box.width*dpr;cv.height=box.height*dpr;cv.style.width=box.width+'px';cv.style.height=box.height+'px';
+  const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.fillStyle='#5b6266';g.fillRect(0,0,box.width,box.height);g.translate(ox,oy);g.fillStyle='#fff';g.fillRect(0,0,PW*k,PH*k);
   replaySheet(LAYOUT.rec,LAYOUT.L,new SheetCanvas(g,k),LAYOUT.boxes);
   Object.keys(LAYOUT.boxes).forEach(id=>{if(id==='moldura')return;const P=layoutBoxPoly(id),hid=(LAYOUT.L.blocks[id]||{}).hide;if(!P||hid)return;g.beginPath();P.forEach((q,i)=>i?g.lineTo(q[0]*k,q[1]*k):g.moveTo(q[0]*k,q[1]*k));g.closePath();
     g.setLineDash(id===LAYOUT.sel?[]:[4,4]);g.strokeStyle=id===LAYOUT.sel?'#1e88e5':'rgba(30,136,229,.25)';g.lineWidth=id===LAYOUT.sel?2:1;g.stroke();g.setLineDash([]);});
