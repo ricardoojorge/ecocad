@@ -353,7 +353,7 @@ td.n{text-align:right;font-family:var(--font-num)}
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script>
 // versão do EcoCAD (muda a cada atualização publicada)
-const APP_VER='2026.11.30-12';
+const APP_VER='2026.11.30-13';
 // ================= dados =================
 // Cada peça pertence a uma vista: top (planta), front (frontal, plano XZ) ou side (lateral, plano YZ).
 // Coordenadas da peça (x1,y1,x2,y2) são as do desenho 2D da sua vista (y da tela para baixo).
@@ -1252,7 +1252,7 @@ async function askGutter(h){const RL=roofLine(h),c=Object.assign({},GUT_DEF,S.gu
     <label class="drow"><span>Comprimento da peça / mínimo (mm)</span><span><input name="lp" type="number" step="100" value="${fmm(c.lp)}" style="width:80px"> / <input name="lmin" type="number" step="50" value="${fmm(c.lmin)}" style="width:80px"></span></label>
     <label class="drow"><span>Divisão das peças</span><select name="dist"><option value="iguais" ${c.dist!=='max'?'selected':''}>Todas do mesmo tamanho</option><option value="max" ${c.dist==='max'?'selected':''}>Comprimento máximo + sobra (sobra menor que o mínimo divide com a anterior)</option></select></label>
     <label class="drow"><span>Recobrimento entre peças (mm)</span><input name="rec" type="number" step="10" value="${fmm(c.rec)}"></label>
-    <label class="drow"><span>Tampa: a mais no comprimento na ponta que encosta na platibanda (mm)</span><input name="tampa" type="number" step="10" value="${fmm(c.tampa)}"></label>
+    <label class="drow"><span>Tampa: a mais no comprimento em cada ponta da calha (mm)</span><input name="tampa" type="number" step="10" value="${fmm(c.tampa)}"></label>
     <label class="drow"><span>Ponta que não termina em parede: passa da quina da platibanda (mm)</span><input name="passa" type="number" step="10" value="${fmm(c.passa??20)}"></label>
     <label class="drow"><span>Altura da calha</span><select name="apoio"><option value="banzo" ${c.apoio!=='telha'?'selected':''}>Fundo apoiado sobre o banzo superior</option><option value="telha" ${c.apoio==='telha'?'selected':''}>Topo abaixo da ponta da telha (folga abaixo)</option></select></label>
     <label class="drow"><span>Folga entre a ponta da telha e o topo da calha (mm, só na 2ª opção)</span><input name="folga" type="number" step="5" value="${fmm(c.folga)}"></label>`,'Lançar calha');
@@ -1328,6 +1328,7 @@ function makeGutter(h,RL,c){const{T,regs}=roofRegions(RL),dir=Math.sign(RL.e[0])
       iv.sort((a,b)=>a[0]-b[0]);const mg=[];iv.forEach(q=>{const l=mg[mg.length-1];if(l&&q[0]<=l[1]+1)l[1]=Math.max(l[1],q[1]);else mg.push(q.slice());});
       const ym=(R.ya+R.yb)/2,I=mg.find(q=>q[0]<=ym&&q[1]>=ym);
       if(I){if(!cA&&I[0]>R.ya-150&&I[0]<R.ya+150)ya=I[0]-c.passa;if(!cB&&I[1]<R.yb+150&&I[1]>R.yb-150)yb=I[1]+c.passa;}}
+    cA=cB=true;   // toda ponta de calha leva tampa (encostada na parede ou passando da quina)
     if(yb-ya<5)return;
     const cuts=gutSplit(yb-ya,c,cA?c.tampa:0,cB?c.tampa:0);let y=ya;
     cuts.forEach((L,i)=>{const eA=i===0&&cA?c.tampa:0,eB=i===cuts.length-1&&cB?c.tampa:0,cov=L-eA-eB,y2=Math.min(yb,y+cov);
