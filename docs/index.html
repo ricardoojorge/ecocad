@@ -366,7 +366,7 @@ td.n{text-align:right;font-family:var(--font-num)}
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script>
 // versão do EcoCAD (muda a cada atualização publicada)
-const APP_VER='2026.11.30-30';
+const APP_VER='2026.11.30-31';
 // ================= dados =================
 // Cada peça pertence a uma vista: top (planta), front (frontal, plano XZ) ou side (lateral, plano YZ).
 // Coordenadas da peça (x1,y1,x2,y2) são as do desenho 2D da sua vista (y da tela para baixo).
@@ -2719,10 +2719,23 @@ function createGroup(list,name){push();const gid='g'+Date.now().toString(36),gi=
 async function askGroup(list){const n=Object.keys(S.groups).length+1;
   const f=await ask('Criar tesoura matriz',`<p>${list.length} peças viram o modelo. Toda cópia feita com COPY ou ARRAY fica ligada: alterar uma altera todas.</p><label class="drow"><span>Nome</span><input name="nm" value="T${n}" maxlength="30"></label>`,'Criar');
   if(f)createGroup(list,(f.nm||'T'+n).trim()||'T'+n);}
+
+// vincula as tesouras selecionadas à matriz escolhida: igual peça por peça → vira cópia; diferente → pergunta se troca pela matriz
+async function linkSelected(list,gid){const g=S.groups[gid];if(!g)return;const ref=(g.def||[]).filter(trussWood);if(!ref.length){msg('Essa tesoura matriz não tem peças de madeira.');return;}
+  const rs=trussSig(ref),cl=trussClusters(list.filter(p=>trussWood(p)&&!(p.gid&&S.groups[p.gid])));if(!cl.length){msg('Selecione as peças da tesoura (vista frontal) que vão virar cópia.');return;}
+  const dif=cl.filter(c=>trussSig(c.ps).s!==rs.s);
+  if(dif.length&&!(await ask('Vincular à tesoura matriz',`<p>${dif.length===cl.length?(cl.length>1?'As tesouras selecionadas são':'A tesoura selecionada é'):`${dif.length} das ${cl.length} tesouras selecionadas ${dif.length>1?'são':'é'}`} <b>diferente${dif.length>1?'s':''}</b> da matriz <b>${esc(g.name)}</b>.</p><p>Vincular troca essas peças pelas da matriz, alinhadas pelo canto de baixo à esquerda da tesoura (mesmo plano). Confira o resultado; U desfaz.</p>`,'Trocar pela matriz')))return;
+  push();let n=0;cl.forEach(c=>{const sg=trussSig(c.ps),o=[sg.x0-rs.x0,sg.z-rs.z,-(sg.y0-rs.y0)],ni='i'+(g.n=(g.n||Object.keys(g.insts).length)+1);g.insts[ni]=o;
+    const plates=S.pieces.filter(p=>isPlate(p)&&p.view==='front'&&!(p.gid&&S.groups[p.gid])&&Math.abs(p.z-c.z)<=12&&Math.min(p.x1,p.x2)>=c.a-2&&Math.max(p.x1,p.x2)<=c.b+2);
+    const rm=new Set([...c.ps,...plates]);S.pieces=S.pieces.filter(p=>!rm.has(p));sel.clear();g.def.forEach(d=>{const q={...shiftW(d,o),id:S.nid++,gid,gi:ni};S.pieces.push(q);});n++;});
+  changed();msg(`${n} tesoura${n>1?'s':''} vinculada${n>1?'s':''} à matriz ${g.name}${dif.length?` (${dif.length} trocada${dif.length>1?'s':''} pela matriz)`:''}. U desfaz.`,9000);}
 function groupUI(box,list){
   const keys=new Set(),free=[];list.forEach(p=>{if(p.gid&&S.groups[p.gid])keys.add(p.gid+'|'+p.gi);else free.push(p);});
   const gids=[...new Set([...keys].map(k=>k.split('|')[0]))],d=document.createElement('div');d.className='grpbox';
-  if(!keys.size){if(list.length<2)return;d.innerHTML=`<button class="pbtn acc" id="g-new">Criar tesoura matriz · G</button><p class="hint">As cópias feitas depois com COPY ou ARRAY ficam ligadas: alterar uma altera todas.</p>`;box.prepend(d);$('g-new').onclick=()=>askGroup(list);return;}
+  if(!keys.size){if(list.length<2)return;const G=Object.entries(S.groups||{});
+    d.innerHTML=`<button class="pbtn acc" id="g-new">Criar tesoura matriz · G</button><p class="hint">As cópias feitas depois com COPY ou ARRAY ficam ligadas: alterar uma altera todas.</p>`+
+      (G.length?`<div class="refact" style="margin-top:6px"><select id="g-to" style="flex:1">${G.sort((a,b)=>a[1].name.localeCompare(b[1].name,'pt-BR',{numeric:true})).map(([gid,g])=>`<option value="${gid}">${esc(g.name)}</option>`).join('')}</select><button class="pbtn" id="g-link">Vincular à matriz</button></div><p class="hint">A tesoura selecionada vira cópia da matriz escolhida (nome, produção e quantitativo).</p>`:'');
+    box.prepend(d);$('g-new').onclick=()=>askGroup(list);if($('g-link'))$('g-link').onclick=()=>linkSelected(list,$('g-to').value);return;}
   if(gids.length>1){d.innerHTML=`<p class="empty">Peças de ${gids.length} tesouras matriz diferentes.</p>`;box.prepend(d);return;}
   const gid=gids[0],g=S.groups[gid],insts=[...keys].map(k=>k.split('|')[1]),nc=Object.keys(g.insts).length;
   d.innerHTML=`<p class="empty">Tesoura matriz <b>${esc(g.name)}</b> · ${nc} cópia(s) ligada(s)</p>
