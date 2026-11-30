@@ -374,7 +374,7 @@ td.n{text-align:right;font-family:var(--font-num)}
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script>
 // versão do EcoCAD (muda a cada atualização publicada)
-const APP_VER='2026.11.30-34';
+const APP_VER='2026.11.30-35';
 // ================= dados =================
 // Cada peça pertence a uma vista: top (planta), front (frontal, plano XZ) ou side (lateral, plano YZ).
 // Coordenadas da peça (x1,y1,x2,y2) são as do desenho 2D da sua vista (y da tela para baixo).
@@ -3370,7 +3370,7 @@ function renderDist(doc,sh,ov){ov=ov||{};let coX=null;
   const walls=S.pieces.filter(p=>wallInPlan(p)&&!p.poly),fr=S.pieces.filter(p=>p.view==='front'&&!p.post&&!isPlate(p)&&!mat(p.mat).kind&&!p.suporte);
   const LAND=ov.ori==='paisagem',PW=LAND?420:297,PH=LAND?297:420,ML=22,M=8;const B_=n=>doc.block&&doc.block(n);
   doc.setLineJoin&&doc.setLineJoin('round');
-  const rgbH=h=>{const n=parseInt(String(h||'#999').slice(1),16);return[(n>>16)&255,(n>>8)&255,n&255];},soft=(c,k)=>c.map(v=>Math.round(v+(255-v)*k));
+  const rgbH=h=>rgb(h||'#999'),soft=(c,k)=>c.map(v=>Math.round(v+(255-v)*k));
   const poly=(pts,st)=>{if(pts.length<2)return;const d=[];for(let i=1;i<pts.length;i++)d.push([pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]]);doc.lines(d,pts[0][0],pts[0][1],[1,1],st,true);};
   // hachura: linhas paralelas recortadas pelo polígono (em mm de papel)
   const hatch=(pts,sp,deg)=>{const a=deg*Math.PI/180,d=[Math.cos(a),Math.sin(a)],n=[-d[1],d[0]],pr=pts.map(q=>q[0]*n[0]+q[1]*n[1]),lo=Math.min(...pr),hi=Math.max(...pr);
