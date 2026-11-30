@@ -286,6 +286,7 @@ td.n{text-align:right;font-family:var(--font-num)}
       <code>EM</code><span>Emenda manual (C = conector)</span>
       <code>EA</code><span>Emendas automáticas</span>
       <code>PP</code><span>Pranchas de produção (A4)</span>
+      <code>TM</code><span>Tesouras matriz: lista todas, com quantas cópias, e permite renomear (ex.: T02 → TR.02)</span>
       <code>RELIGAR</code><span>Cópias soltas de tesoura iguais, peça por peça, a uma tesoura matriz voltam a ser cópias dela (nome, produção e quantitativo)</span>
       <code>PD</code><span>Prancha 01 · distribuição de estruturas (A3): planta, corte A, quantitativos e carimbo</span>
       <code>MA</code><span>MATCHPROP</span>
@@ -366,7 +367,7 @@ td.n{text-align:right;font-family:var(--font-num)}
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script>
 // versão do EcoCAD (muda a cada atualização publicada)
-const APP_VER='2026.11.30-31';
+const APP_VER='2026.11.30-32';
 // ================= dados =================
 // Cada peça pertence a uma vista: top (planta), front (frontal, plano XZ) ou side (lateral, plano YZ).
 // Coordenadas da peça (x1,y1,x2,y2) são as do desenho 2D da sua vista (y da tela para baixo).
@@ -616,10 +617,10 @@ const ALIAS={lay:'layers',layer:'layers',layers:'layers',camadas:'layers',cal:'g
   ar:'array',array:'array',o:'offset',offset:'offset',tr:'trim',trim:'trim',ex:'extend',extend:'extend',
   f:'fillet',fillet:'fillet',ma:'matchprop',matchprop:'matchprop',di:'dist',dist:'dist',
   en:'fit',encaixe:'fit',e:'erase',erase:'erase',u:'undo',undo:'undo',z:'zoom',zoom:'zoom',
-  religar:'relink',vincular:'relink',rel:'relink',pd:'distsheet',distribuicao:'distsheet',prancha1:'distsheet',novo:'newp',new:'newp',imp:'import',import:'import',exp:'export',export:'export',save:'save',qsave:'save',open:'open',
+  matrizes:'groups',tm:'groups',matriz:'groups',religar:'relink',vincular:'relink',rel:'relink',pd:'distsheet',distribuicao:'distsheet',prancha1:'distsheet',novo:'newp',new:'newp',imp:'import',import:'import',exp:'export',export:'export',save:'save',qsave:'save',open:'open',
   iso:'isolate',isolar:'isolate',oc:'hide',ocultar:'hide',hide:'hide',mt:'showall',mostrar:'showall',unhide:'showall',unisolate:'showall',pp:'prodsheet',prancha:'prodsheet',em:'splice',emenda:'splice',br:'splice',ea:'autosplice',emendas:'autosplice',j:'weld',join:'weld',sd:'weld',soldar:'weld',rec:'rect',rectang:'rect',rect:'rect',cn:'plate',conector:'plate',g:'group',group:'group',xl:'grid',xline:'grid',grade:'grid',sc:'scale',scale:'scale',rm:'refmove',refmove:'refmove',rc:'refcal',refcal:'refcal',
   pla:'v-top',planta:'v-top',fr:'v-front',frontal:'v-front',la:'v-side',lateral:'v-side'};
-const NAME={relink:'RELIGAR',distsheet:'PRANCHA DISTRIBUIÇÃO',rufo:'RUFO',ping:'PINGADEIRA',gutter:'CALHA',layers:'LAYER',newp:'NOVO',ridge:'CUMEEIRA',tilem:'TELHA A TELHA',roof:'TELHA',tiles:'TELHAS',engaste:'ENGASTE',linhal:'LINHAL',contrav:'CONTRAV',section:'CORTE',line:'LINE',pline:'PLINE',slab:'LAJE',post:'PILAR',move:'MOVE',copy:'COPY',rotate:'ROTATE',mirror:'MIRROR',array:'ARRAY',
+const NAME={groups:'TESOURAS MATRIZ',relink:'RELIGAR',distsheet:'PRANCHA DISTRIBUIÇÃO',rufo:'RUFO',ping:'PINGADEIRA',gutter:'CALHA',layers:'LAYER',newp:'NOVO',ridge:'CUMEEIRA',tilem:'TELHA A TELHA',roof:'TELHA',tiles:'TELHAS',engaste:'ENGASTE',linhal:'LINHAL',contrav:'CONTRAV',section:'CORTE',line:'LINE',pline:'PLINE',slab:'LAJE',post:'PILAR',move:'MOVE',copy:'COPY',rotate:'ROTATE',mirror:'MIRROR',array:'ARRAY',
   offset:'OFFSET',trim:'TRIM',extend:'EXTEND',fillet:'FILLET',matchprop:'MATCHPROP',dist:'DIST',erase:'ERASE',fit:'ENCAIXE',scale:'SCALE',grid:'XLINE',group:'TESOURA MATRIZ',isolate:'ISOLAR',hide:'OCULTAR',plate:'CONECTOR',rect:'RECTANG',weld:'SOLDAR',splice:'EMENDA',autosplice:'EMENDAS AUTOMÁTICAS',refmove:'REFMOVE',refcal:'REFCAL'};
 const NEEDSEL=['move','copy','rotate','mirror','array','erase','scale','group','isolate','hide','autosplice'];
 const NUMSTEP=['tmL','lhL','cvL','p2','dest','angle','dist','count','calv','factor','rnew','cn2','rc2','em1'];
@@ -674,6 +675,7 @@ function run(name){
   if(name==='prodsheet'){finish(false);doExport('prod');return;}
   if(name==='distsheet'){finish(false);doExport('dist');return;}
   if(name==='relink'){finish(false);relinkTrusses();return;}
+  if(name==='groups'){finish(false);manageGroups();return;}
   if(name==='export'){toggleExp(true);return;}
   if(name==='save'){saveProject();return;}
   if(name==='newp'){cmd=null;newProject();return;}
@@ -2729,6 +2731,16 @@ async function linkSelected(list,gid){const g=S.groups[gid];if(!g)return;const r
     const plates=S.pieces.filter(p=>isPlate(p)&&p.view==='front'&&!(p.gid&&S.groups[p.gid])&&Math.abs(p.z-c.z)<=12&&Math.min(p.x1,p.x2)>=c.a-2&&Math.max(p.x1,p.x2)<=c.b+2);
     const rm=new Set([...c.ps,...plates]);S.pieces=S.pieces.filter(p=>!rm.has(p));sel.clear();g.def.forEach(d=>{const q={...shiftW(d,o),id:S.nid++,gid,gi:ni};S.pieces.push(q);});n++;});
   changed();msg(`${n} tesoura${n>1?'s':''} vinculada${n>1?'s':''} à matriz ${g.name}${dif.length?` (${dif.length} trocada${dif.length>1?'s':''} pela matriz)`:''}. U desfaz.`,9000);}
+
+// lista de todas as tesouras matriz: renomear, ver quantas cópias e selecionar
+async function manageGroups(){const G=Object.entries(S.groups||{}).sort((a,b)=>a[1].name.localeCompare(b[1].name,'pt-BR',{numeric:true}));
+  if(!G.length){msg('Não há tesouras matriz. Selecione as peças de uma tesoura e use G.',7000);return;}
+  const f=await ask('Tesouras matriz',`<p>Altere os nomes e clique em Salvar. O nome novo vale para todas as cópias, para as pranchas e para o quantitativo.</p>`+
+    G.map(([gid,g],i)=>`<label class="drow"><span>${Object.keys(g.insts).length} cópia${Object.keys(g.insts).length>1?'s':''} · ${members(gid,Object.keys(g.insts)[0]).filter(p=>!isPlate(p)).length} peças</span><input name="n${i}" value="${esc(g.name)}" maxlength="30"></label>`).join('')+
+    `<p class="hint">Para selecionar as cópias de uma matriz, clique numa delas e use "Selecionar todas" no painel.</p>`,'Salvar');
+  if(!f)return;const nn=G.map(([,g],i)=>String(f['n'+i]||g.name).trim()||g.name),dup=nn.filter((v,i)=>nn.indexOf(v)!==i);
+  if(dup.length){msg('Nomes repetidos: '+[...new Set(dup)].join(', ')+'. Nada foi alterado.',8000);return;}
+  const ch=G.filter(([,g],i)=>g.name!==nn[i]);if(!ch.length)return;push();G.forEach(([,g],i)=>g.name=nn[i]);changed();msg(`${ch.length} tesoura${ch.length>1?'s':''} matriz renomeada${ch.length>1?'s':''}.`,5000);}
 function groupUI(box,list){
   const keys=new Set(),free=[];list.forEach(p=>{if(p.gid&&S.groups[p.gid])keys.add(p.gid+'|'+p.gi);else free.push(p);});
   const gids=[...new Set([...keys].map(k=>k.split('|')[0]))],d=document.createElement('div');d.className='grpbox';
@@ -2739,12 +2751,13 @@ function groupUI(box,list){
   if(gids.length>1){d.innerHTML=`<p class="empty">Peças de ${gids.length} tesouras matriz diferentes.</p>`;box.prepend(d);return;}
   const gid=gids[0],g=S.groups[gid],insts=[...keys].map(k=>k.split('|')[1]),nc=Object.keys(g.insts).length;
   d.innerHTML=`<p class="empty">Tesoura matriz <b>${esc(g.name)}</b> · ${nc} cópia(s) ligada(s)</p>
-    <div class="refact"><button class="pbtn" id="g-one">Selecionar ${insts.length>1?'estas':'esta'}</button><button class="pbtn" id="g-all">Selecionar todas</button><button class="pbtn" id="g-ren">Renomear</button></div>
+    <div class="refact"><button class="pbtn" id="g-one">Selecionar ${insts.length>1?'estas':'esta'}</button><button class="pbtn" id="g-all">Selecionar todas</button><button class="pbtn" id="g-ren">Renomear</button><button class="pbtn" id="g-man">Todas as matrizes</button></div>
     ${free.length&&insts.length===1?`<button class="pbtn" id="g-add">Incluir ${free.length} peça(s) nesta tesoura</button>`:''}
     <div class="refact"><button class="pbtn" id="g-unl">Desvincular ${insts.length>1?'estas cópias':'esta cópia'}</button><button class="pbtn del" id="g-exp">Desfazer o grupo</button></div>`;
   box.prepend(d);
   $('g-one').onclick=()=>{sel.clear();insts.forEach(gi=>members(gid,gi).forEach(p=>sel.add(p.id)));refresh();};
   $('g-all').onclick=()=>{sel.clear();S.pieces.forEach(p=>{if(p.gid===gid)sel.add(p.id);});refresh();};
+  $('g-man').onclick=()=>manageGroups();
   $('g-ren').onclick=async()=>{const f=await ask('Renomear tesoura matriz',`<label class="drow"><span>Nome</span><input name="nm" value="${esc(g.name)}" maxlength="30"></label>`,'Salvar');if(f&&f.nm.trim()){push();g.name=f.nm.trim();changed();}};
   if($('g-add'))$('g-add').onclick=()=>{push();free.forEach(p=>{p.gid=gid;p.gi=insts[0];});changed();};
   $('g-unl').onclick=()=>{push();insts.forEach(gi=>{members(gid,gi).forEach(p=>{delete p.gid;delete p.gi;});delete g.insts[gi];});changed();msg('Cópia desvinculada: agora é independente.',5000);};
