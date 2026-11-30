@@ -344,7 +344,7 @@ td.n{text-align:right;font-family:var(--font-num)}
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script>
 // versão do EcoCAD (muda a cada atualização publicada)
-const APP_VER='2026.11.30-07';
+const APP_VER='2026.11.30-08';
 // ================= dados =================
 // Cada peça pertence a uma vista: top (planta), front (frontal, plano XZ) ou side (lateral, plano YZ).
 // Coordenadas da peça (x1,y1,x2,y2) são as do desenho 2D da sua vista (y da tela para baixo).
@@ -1144,7 +1144,10 @@ function ridgeMesh(p,mt){const m=mat(p.mat),H=m.h,es=m.esp||.6,Wd=bwOf(p),pts=ri
       [[es,1],[0,-1]].forEach(([dz,sg])=>{const a=V(s0,y0,dz),b2=V(s1,y0,dz),c=V(s1,y1,dz),e=V(s0,y1,dz);if(sg>0){tri(a,b2,c);tri(a,c,e);}else{tri(a,c,b2);tri(a,e,c);}});}}
     // bordas: ponta da aba (ondulada) e laterais
     for(let i=0;i+1<ys.length;i++)lp.push(...V(L,ys[i],es),...V(L,ys[i+1],es));
-    [-Wd/2,Wd/2].forEach(yy=>{for(let j=0;j+1<sv.length;j++)lp.push(...V(sv[j],yy,es),...V(sv[j+1],yy,es));});});
+    [-Wd/2,Wd/2].forEach(yy=>{for(let j=0;j+1<sv.length;j++)lp.push(...V(sv[j],yy,es),...V(sv[j+1],yy,es));});
+    // espessura fechada nas laterais e na ponta da aba (sem isso, na sobreposição entre peças aparece o vão escuro entre as duas faces)
+    [-Wd/2,Wd/2].forEach(yy=>{for(let j=0;j+1<sv.length;j++){const a=V(sv[j],yy,0),b2=V(sv[j+1],yy,0),c=V(sv[j+1],yy,es),e=V(sv[j],yy,es);tri(a,b2,c);tri(a,c,e);}});
+    for(let i=0;i+1<ys.length;i++){if(ys[i+1]-ys[i]<1e-4)continue;const a=V(L,ys[i],0),b2=V(L,ys[i+1],0),c=V(L,ys[i+1],es),e=V(L,ys[i],es);tri(a,b2,c);tri(a,c,e);}});
   mt.side=THREE.DoubleSide;const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.computeVertexNormals();const obj=new THREE.Mesh(geo,mt);
   const lg=new THREE.BufferGeometry();lg.setAttribute('position',new THREE.Float32BufferAttribute(lp,3));obj.add(new THREE.LineSegments(lg,new THREE.LineBasicMaterial({color:0x6b7378,transparent:true,opacity:.7})));return obj;}
 async function askRidge(){const tiles=S.pieces.filter(p=>p.view==='front'&&mat(p.mat).kind==='tile');if(!tiles.length){msg('Pagine as telhas (TL) das duas águas antes das cumeeiras.',7000);return;}
@@ -2253,7 +2256,10 @@ function mesh(p){
     const V=(s0,yy,dz)=>{const h=hv(yy)+dz;return[A[0]+d[0]*s0+n[0]*h,A[1]+d[1]*s0+n[1]*h,p.z+yy];};
     const SB=tileStrips(p,L);
     SB.forEach(q=>{if(q.b-q.a<.01)return;const n_=Math.max(1,Math.round((q.y1-q.y0)/Wd*N));for(let i=0;i<n_;i++){const y0=q.y0+(q.y1-q.y0)*i/n_,y1=q.y0+(q.y1-q.y0)*(i+1)/n_;
-      [[es,1],[0,-1]].forEach(([dz,sg])=>{const a=V(q.a,y0,dz),b2=V(q.b,y0,dz),c=V(q.b,y1,dz),e=V(q.a,y1,dz);if(sg>0){tri(a,b2,c);tri(a,c,e);}else{tri(a,c,b2);tri(a,e,c);}});}});
+      [[es,1],[0,-1]].forEach(([dz,sg])=>{const a=V(q.a,y0,dz),b2=V(q.b,y0,dz),c=V(q.b,y1,dz),e=V(q.a,y1,dz);if(sg>0){tri(a,b2,c);tri(a,c,e);}else{tri(a,c,b2);tri(a,e,c);}});
+      // espessura fechada nas pontas e nas laterais (não aparece o vão entre as faces nas sobreposições)
+      [q.a,q.b].forEach(sv=>{const a=V(sv,y0,0),b2=V(sv,y1,0),c=V(sv,y1,es),e=V(sv,y0,es);tri(a,b2,c);tri(a,c,e);});}
+      [[q.y0,Math.abs(q.y0+Wd/2)<1e-3],[q.y1,Math.abs(q.y1-Wd/2)<1e-3]].forEach(([yy,ok])=>{if(!ok)return;const a=V(q.a,yy,0),b2=V(q.b,yy,0),c=V(q.b,yy,es),e=V(q.a,yy,es);tri(a,b2,c);tri(a,c,e);});});
     mt.side=THREE.DoubleSide;geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.computeVertexNormals();obj=new THREE.Mesh(geo,mt);
     {const st=SB.filter(q=>q.b-q.a>.01),ol=[];st.forEach(q=>ol.push([q.a,q.y0],[q.a,q.y1]));st.slice().reverse().forEach(q=>ol.push([q.b,q.y1],[q.b,q.y0]));
       const c=ol.map(([sv,yy])=>V(sv,yy,0)),lp=[];c.forEach((_,i)=>lp.push(...c[i],...c[(i+1)%c.length]));const lg=new THREE.BufferGeometry();lg.setAttribute('position',new THREE.Float32BufferAttribute(lp,3));obj.add(new THREE.LineSegments(lg,new THREE.LineBasicMaterial({color:0x6b7378,transparent:true,opacity:.7})));}
