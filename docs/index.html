@@ -353,7 +353,7 @@ td.n{text-align:right;font-family:var(--font-num)}
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script>
 // versão do EcoCAD (muda a cada atualização publicada)
-const APP_VER='2026.11.30-10';
+const APP_VER='2026.11.30-11';
 // ================= dados =================
 // Cada peça pertence a uma vista: top (planta), front (frontal, plano XZ) ou side (lateral, plano YZ).
 // Coordenadas da peça (x1,y1,x2,y2) são as do desenho 2D da sua vista (y da tela para baixo).
@@ -1215,8 +1215,11 @@ function makeRidges(c,talk,inner){const R=findRidges();
 // ---- CALHA: seção desenhada por dobras, corrida ao longo da parte baixa da água (calha de platibanda) ----
 const GUT_DEF={apoio:'banzo',prof:'200@270; 280@0; 100@90; 20@180',nome:'Calha de platibanda',chapa:'Chapa galvanizada nº 24',esp:.065,lp:300,lmin:80,rec:10,tampa:20,folga:5};
 // "comprimento@direção" em mm e graus; 0 = para dentro do telhado, 90 = para cima, 180 = para a platibanda, 270 = para baixo
+// a 1ª dobra que desce é a que encosta na platibanda: o desenho é posicionado por ela (dobras antes dela ficam por cima da parede)
+function profAnchor(P){for(let i=1;i<P.length;i++){const dx=P[i][0]-P[i-1][0],dy=P[i][1]-P[i-1][1];if(dy<0&&Math.abs(dx)<Math.abs(dy)*.02)return P[i-1][0];}return Math.min(...P.map(q=>q[0]));}
 function parseProf(t){const out=[[0,0]];String(t||'').split(/[;\n]+/).forEach(tok=>{const m=tok.trim().replace(',','.').match(/^([\d.]+)\s*[@/ ]\s*(-?[\d.]+)$/);if(!m)return;
   const L=parseFloat(m[1])/10,a=parseFloat(m[2])*Math.PI/180,q=out[out.length-1];if(L>0)out.push([q[0]+L*Math.cos(a),q[1]+L*Math.sin(a)]);});return out;}
+const parseProfA=t=>{const P=parseProf(t),a=profAnchor(P);return P.map(q=>[q[0]-a,q[1]]);};
 const devOf=P=>{let d=0;for(let i=1;i<P.length;i++)d+=Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]);return d;};
 function gutMat(c){const id='gut_'+c.chapa.replace(/\W+/g,'_').toLowerCase()+'_'+Math.round(c.esp*1000);let m=S.mats.find(x=>x.id===id);
   if(!m){m={id,name:`${c.nome||'Calha'} · ${c.chapa}`,b:1,h:c.esp,len:0,color:'#aeb6bb',kind:'gutter'};S.mats.push(m);renderMats();}else m.name=`${c.nome||'Calha'} · ${c.chapa}`;return m;}
@@ -1266,20 +1269,22 @@ function gutRender(){const ed=$('gut-ed');if(!ed)return;const AR=[[0,'→','para
   ed.innerHTML=gutSegs.map((g,i)=>`<div class="gr${i===gutHL?' hl':''}"><span>Dobra ${i+1}</span><input type="number" step="any" min="0.1" data-l="${i}" value="${Math.round(g.L*10)/10}"> mm `+
     AR.map(([a,ch,tt])=>`<button type="button" data-i="${i}" data-a="${a}" title="${tt}" class="${Math.abs(g.a-a)<.01?'on':''}">${ch}</button>`).join('')+
     ` <input class="ang" type="number" step="any" data-g="${i}" value="${Math.round(g.a*10)/10}" title="ângulo (graus): 0 dentro, 90 sobe, 180 platibanda, 270 desce">° <button type="button" data-ins="${i}" title="inserir dobra depois desta">+</button><button type="button" data-del="${i}" title="apagar dobra">×</button></div>`).join('')+
-    `<div class="gr"><span></span><button type="button" data-add="1">+ dobra no fim</button> <button type="button" data-flip="1" title="espelhar todas as dobras (lado de dentro ↔ platibanda)">Espelhar</button></div>`;
+    `<div class="gr"><span></span><button type="button" data-add0="1">+ dobra no início</button> <button type="button" data-add="1">+ dobra no fim</button> <button type="button" data-flip="1" title="espelhar todas as dobras (lado de dentro ↔ platibanda)">Espelhar</button></div>`;
   ed.querySelectorAll('input[data-l]').forEach(i=>{i.oninput=()=>{const v=parseFloat(i.value);if(v>0){gutSegs[+i.dataset.l].L=v;gutSync();}};i.onfocus=()=>{gutHL=+i.dataset.l;drawGutPv(segsText(gutSegs));ed.querySelectorAll('.gr').forEach((r,k)=>r.classList.toggle('hl',k===gutHL));};});
   ed.querySelectorAll('input').forEach(i=>i.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();i.blur();}}));
   ed.querySelectorAll('input[data-g]').forEach(i=>i.onchange=()=>{const v=parseFloat(i.value);if(!isNaN(v)){gutSegs[+i.dataset.g].a=((v%360)+360)%360;gutHL=+i.dataset.g;gutRender();}});
   ed.querySelectorAll('button[data-a]').forEach(b=>b.onclick=()=>{gutSegs[+b.dataset.i].a=+b.dataset.a;gutHL=+b.dataset.i;gutRender();});
   ed.querySelectorAll('button[data-del]').forEach(b=>b.onclick=()=>{if(gutSegs.length>1)gutSegs.splice(+b.dataset.del,1);gutHL=-1;gutRender();});
   ed.querySelectorAll('button[data-ins]').forEach(b=>b.onclick=()=>{const i=+b.dataset.ins,g=gutSegs[i];gutSegs.splice(i+1,0,{L:50,a:(g.a+90)%360});gutHL=i+1;gutRender();});
+  ed.querySelector('[data-add0]').onclick=()=>{const g=gutSegs[0];gutSegs.unshift({L:50,a:g?(g.a+90)%360:180});gutHL=0;gutRender();};
   ed.querySelector('[data-add]').onclick=()=>{const g=gutSegs[gutSegs.length-1];gutSegs.push({L:50,a:g?(g.a+90)%360:0});gutHL=gutSegs.length-1;gutRender();};
   ed.querySelector('[data-flip]').onclick=()=>{gutSegs.forEach(g=>g.a=((180-g.a)%360+360)%360);gutRender();};
   gutSync();}
-function drawGutPv(t){const cv=$('gut-pv');if(!cv)return;const x=cv.getContext('2d'),P=parseProf(t),W=cv.width,H=cv.height;x.clearRect(0,0,W,H);gutLab=[];
+function drawGutPv(t){const cv=$('gut-pv');if(!cv)return;const x=cv.getContext('2d'),P=parseProfA(t),W=cv.width,H=cv.height;x.clearRect(0,0,W,H);gutLab=[];
   const xs=P.map(q=>q[0]),ys=P.map(q=>q[1]),x0=Math.min(...xs,-2),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys,0),k=Math.min((W-120)/Math.max(1,x1-x0),(H-60)/Math.max(1,y1-y0));
-  const ox=50+((W-100)-(x1-x0)*k)/2,T=q=>[ox+(q[0]-x0)*k,30+(y1-q[1])*k];x.fillStyle='rgba(150,110,70,.35)';x.fillRect(T([x0,0])[0]-14,8,10,H-16);
-  x.fillStyle=css('--muted');x.font='10px sans-serif';x.fillText('platibanda',T([x0,0])[0]-12,H-4);
+  const ox=50+((W-100)-(x1-x0)*k)/2,T=q=>[ox+(q[0]-x0)*k,30+(y1-q[1])*k],wx=T([0,0])[0],wt=Math.min(...P.filter(q=>q[0]<=.01).map(q=>T(q)[1]));
+  x.fillStyle='rgba(150,110,70,.35)';x.fillRect(wx-Math.max(12,Math.min(40,wx-6)),Math.max(8,wt+3),Math.max(12,Math.min(40,wx-6))-1,H-8-Math.max(8,wt+3));
+  x.fillStyle=css('--muted');x.font='10px sans-serif';x.fillText('platibanda',Math.max(2,wx-56),H-4);
   // centro do desenho, para pôr as cotas do lado de fora
   const cx=(x0+x1)/2,cy=(y0+y1)/2;
   for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i],A=T(a),B=T(b),hl=i-1===gutHL;
@@ -1291,7 +1296,7 @@ function drawGutPv(t){const cv=$('gut-pv');if(!cv)return;const x=cv.getContext('
     const tx=(ex+fx)/2+nx*9,ty=(ey+fy)/2+ny*9,txt=fmm(Math.hypot(b[0]-a[0],b[1]-a[1]));x.font=(hl?'bold ':'')+'12px sans-serif';const tw=x.measureText(txt).width;
     x.fillStyle=css('--plan')||'#fff';x.fillRect(tx-tw/2-2,ty-8,tw+4,15);x.fillStyle=hl?'#e0533d':css('--fg')||'#222';x.textAlign='center';x.textBaseline='middle';x.fillText(txt,tx,ty);x.textAlign='start';x.textBaseline='alphabetic';gutLab.push([tx,ty]);}
   const d=$('gut-dev');if(d)d.textContent=P.length<2?'Desenho incompleto.':`Desenvolvimento (largura da chapa): ${fmm(devOf(P))} mm · ${P.length-1} dobra${P.length>2?'s':''}`;}
-function makeGutter(h,RL,c){const{T,regs}=roofRegions(RL),dir=Math.sign(RL.e[0])||1,P0=parseProf(c.prof),dev=devOf(P0);
+function makeGutter(h,RL,c){const{T,regs}=roofRegions(RL),dir=Math.sign(RL.e[0])||1,P0=parseProfA(c.prof),dev=devOf(P0);
   const key='roof|'+Math.round(RL.lo[0]*RL.n[0]+RL.lo[1]*RL.n[1])+'|'+Math.round(RL.ang*1000);
   const tc=S.roofCfg||TILE_DEF,tp=S.mats.find(m=>m.id===tc.mat)||{b:6,h:12},pw=Math.max(tp.b,tp.h),pt=Math.min(tp.b,tp.h),ex=Math.abs(RL.e[0])||1e-6;
   const walls=S.pieces.filter(w=>w.view==='top'&&!w.poly&&!w.post&&mat(w.mat).kind==='wall');
