@@ -353,7 +353,7 @@ td.n{text-align:right;font-family:var(--font-num)}
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script>
 // versão do EcoCAD (muda a cada atualização publicada)
-const APP_VER='2026.11.30-16';
+const APP_VER='2026.11.30-17';
 // ================= dados =================
 // Cada peça pertence a uma vista: top (planta), front (frontal, plano XZ) ou side (lateral, plano YZ).
 // Coordenadas da peça (x1,y1,x2,y2) são as do desenho 2D da sua vista (y da tela para baixo).
@@ -976,10 +976,11 @@ async function askRoof(h,inter){const RL=roofLine(h),deg=RL.ang*180/Math.PI,c=Ob
     <label class="drow"><span>Telha passa das tesouras das pontas (mm)</span><input name="lat" type="number" step="10" value="${fmm(c.lat)}"></label>
     <label class="drow"><span>Madeira da terça</span><select name="mat">${woods.map(m=>`<option value="${m.id}" ${m===tm?'selected':''}>${esc(m.name)} ${fmm(Math.min(m.b,m.h))}×${fmm(Math.max(m.b,m.h))}</option>`).join('')}</select></label>
     <label class="drow"><span>Suporte a 45° da terça (chapuz, em cima do banzo)</span><select name="chap"><option value="todas" ${c.chap!=='emendas'?'selected':''}>Em todas as tesouras</option><option value="emendas" ${c.chap==='emendas'?'selected':''}>Só nas emendas</option></select></label>
+    <label class="drow"><span>Ponta da terça depois da última tesoura, até a parede</span><select name="ponta"><option value="" ${!c.ponta?'selected':''}>Perguntar quando acontecer</option><option value="engaste" ${c.ponta==='engaste'?'selected':''}>Engastada na parede</option><option value="suporte" ${c.ponta==='suporte'?'selected':''}>Suporte de madeira na parede</option></select></label>
     <label class="drow"><span>Comprimento máximo da terça (mm)</span><input name="lmax" type="number" step="100" value="${fmm(c.lmax)}"></label>
     <p class="hint">Recobrimento sugerido pela inclinação (catálogo Brasilit): 140 mm acima de 15°, 200 mm de 10° a 15°, 250 mm de 5° a 10°. Rodar de novo na mesma água refaz telhas e terças.</p>`,inter?'Começar':'Paginar');
   if(!f)return;const num=k=>toMod(parseFloat(String(f[k]).replace(',','.'))||0);
-  const cfg={esp:+f.esp,util:num('util'),total:num('total'),fia:String(f.fia||'').trim(),lens:String(f.lens||c.lens),rec:num('rec'),cal:num('cal'),top:num('top'),over:num('over'),lat:num('lat'),mat:f.mat,lmax:num('lmax')||250,chap:f.chap==='emendas'?'emendas':'todas'};
+  const cfg={esp:+f.esp,util:num('util'),total:num('total'),fia:String(f.fia||'').trim(),lens:String(f.lens||c.lens),rec:num('rec'),cal:num('cal'),top:num('top'),over:num('over'),lat:num('lat'),mat:f.mat,lmax:num('lmax')||250,chap:f.chap==='emendas'?'emendas':'todas',ponta:f.ponta||undefined,emb:c.emb??10};
   S.roofCfg={...cfg,rec:cfg.rec===(rAuto||25)?0:cfg.rec};if(cfg.rec<=0)cfg.rec=rAuto||25;
   if(inter){startTileM(h,RL,cfg);return;}makeRoof(h,RL,cfg);}
 // faixa do banzo superior de cada tesoura que fica no mesmo plano da água clicada (s = posição ao longo da rampa)
@@ -1098,8 +1099,18 @@ function makeRoof(h,RL,c){
   push();S.pieces=S.pieces.filter(p=>!(p.roof===key&&(p.terca||p.suporte||(mat(p.mat).kind==='tile'&&(ids.has(p.rreg)||!p.rreg||regenZ.some(z=>Math.abs(z-p.z)<1))))));out.forEach(q=>S.pieces.push({...q,id:S.nid++}));
   const pr=rebuildPurlins(RL,key,c,regs,T,adj,tp);if(S.ridgeCfg&&S.pieces.some(p=>mat(p.mat).kind==='ridge'))makeRidges(S.ridgeCfg,false,true);changed();
   const nt=out.length,deg=RL.ang*180/Math.PI;
-  msg(`Telhado (${(Math.round(deg*10)/10).toLocaleString('pt-BR')}°${regs.length>1?`, ${regs.length} panos`:''}): ${rep_.join(' · ')} = ${nt} telhas · ${pr.lines} linhas de terça (${pr.n} peças${pr.s?`, ${pr.s} suportes a 45° (chapuz)`:''})${nNotch?` · ${nNotch} telha${nNotch>1?'s':''} com recorte de canto na divisa dos panos`:''}. TLH oculta/mostra as telhas.${warn.length?' Atenção: '+[...new Set(warn)].join('; ')+'.':''}`,16000);
+  msg(`Telhado (${(Math.round(deg*10)/10).toLocaleString('pt-BR')}°${regs.length>1?`, ${regs.length} panos`:''}): ${rep_.join(' · ')} = ${nt} telhas · ${pr.lines} linhas de terça (${pr.n} peças${pr.s?`, ${pr.s} suportes a 45° (chapuz)`:''})${nNotch?` · ${nNotch} telha${nNotch>1?'s':''} com recorte de canto na divisa dos panos`:''}. TLH oculta/mostra as telhas.${pontaTxt(pr)}${warn.length?' Atenção: '+[...new Set(warn)].join('; ')+'.':''}`,16000);
+  // terça que precisa passar da última tesoura até a parede: pergunta como fica a ponta e refaz as terças
+  if(pr.pend)setTimeout(async()=>{const ch=await askPonta(pr.pend);if(!ch)return;const c2={...c,...ch};push();
+    S.pieces=S.pieces.filter(p=>!(p.roof===key&&(p.terca||p.suporte)));const pr2=rebuildPurlins(RL,key,c2,regs,T,adj,tp);changed();
+    msg(`Terças refeitas: ${pr2.lines} linhas (${pr2.n} peças, ${pr2.s} suportes a 45°).${pontaTxt(pr2)}`,10000);},50);
 }
+const pontaTxt=pr=>(pr.eng?` ${pr.eng} ponta${pr.eng>1?'s':''} de terça engastada${pr.eng>1?'s':''} na parede.`:'')+(pr.nsp?` ${pr.nsp} suporte${pr.nsp>1?'s':''} de madeira na parede para ponta de terça.`:'')+(pr.bal?` ${pr.bal} ponta${pr.bal>1?'s':''} de terça em balanço até o fim da telha (sem parede).`:'');
+async function askPonta(n){const f=await ask('Terça passando da última tesoura',`<p>Em <b>${n}</b> ponta${n>1?'s':''} a telha continua depois da última tesoura até a parede, então a terça precisa ir junto até a parede. Como fica a ponta da terça?</p>
+    <label class="dopt"><input type="radio" name="ponta" value="engaste" checked><span><b>Engastada na parede</b> — a terça entra na parede</span></label>
+    <label class="drow"><span>Quanto entra na parede (mm)</span><input name="emb" type="number" step="10" value="100"></label>
+    <label class="dopt"><input type="radio" name="ponta" value="suporte"><span><b>Suporte de madeira</b> — peça presa na face da parede embaixo da ponta da terça (300 mm)</span></label>`,'Aplicar');
+  if(!f)return null;return{ponta:f.ponta==='suporte'?'suporte':'engaste',emb:toMod(parseFloat(String(f.emb).replace(',','.'))||0)};}
 // terças do telhado inteiro, a partir das telhas que existem: uma linha por apoio; corre por todas as tesouras vizinhas que têm apoio no mesmo ponto
 // (linhas iguais entre panos viram uma terça contínua); emenda sobre tesoura, a 45° com suporte se a terça tem mais de 5 cm de altura
 function rebuildPurlins(RL,key,c,regs,T,adj,tp){const rot=tp.b>tp.h,pw=Math.max(tp.b,tp.h),pt=Math.min(tp.b,tp.h),tilt=Math.atan2(-RL.n[0],RL.n[1]),sc=pw>5;
@@ -1109,7 +1120,7 @@ function rebuildPurlins(RL,key,c,regs,T,adj,tp){const rot=tp.b>tp.h,pw=Math.max(
   const calhaL=[...supBy.values()].map(L=>Math.min(...L));
   const lines=[];[...supBy.values()].flat().sort((a,b)=>a-b).forEach(v=>{if(!lines.length||v-lines[lines.length-1]>=pt/2)lines.push(v);});
   const gp=T.slice(1).map((t,i)=>t.y-T[i].y).sort((a,b)=>a-b),sp_=gp.length?gp[Math.floor(gp.length/2)]:120;
-  let n=0,ns=0;const add=q=>{S.pieces.push({...q,id:S.nid++,roof:key});};
+  let n=0,ns=0,bal=0,pend=0,eng=0,nsp=0;const add=q=>{S.pieces.push({...q,id:S.nid++,roof:key});};
   lines.forEach(sv=>{const C=P(sv,pw/2),pc=(y0,y1,c1,c2)=>{add({view:'side',mat:tp.id,rot,x1:y0,y1:-C[1],x2:y1,y2:-C[1],z:C[0],z2:C[0],tilt,terca:1,...(c1?{cut1:c1}:{}),...(c2?{cut2:c2}:{})});n++;};
     // suporte (sobra do corte a 45°): na terça da calha fica sempre do lado de dentro (para o cume), para não atrapalhar a calha
     const inn=calhaL.some(v=>Math.abs(v-sv)<pt/2);
@@ -1121,14 +1132,25 @@ function rebuildPurlins(RL,key,c,regs,T,adj,tp){const rot=tp.b>tp.h,pw=Math.max(
     const mg=[];iv.forEach(q=>{const l=mg[mg.length-1];if(l&&q[0]<=l[1]+1)l[1]=Math.max(l[1],q[1]);else mg.push(q.slice());});
     const use=T.map(()=>false);mg.forEach(([a,b])=>{let lo_=-1,hi_=-1;T.forEach((t,i)=>{if(!covers(t))return;if(t.y>=a&&t.y<=b)use[i]=true;else if(t.y<a)lo_=i;else if(hi_<0)hi_=i;});
       if(lo_>=0&&a-T[lo_].y<=sp_*1.6)use[lo_]=true;if(hi_>=0&&T[hi_].y-b<=sp_*1.6)use[hi_]=true;});
-    let run=[];const flush=()=>{if(!run.length)return;const Ys=run.map(t=>t.y),y0=Ys[0]-run[0].t/2,y1=Ys[Ys.length-1]+run[run.length-1].t/2;let cur=y0,cc=null,g=0;
+    let run=[];const flush=()=>{if(!run.length)return;const Ys=run.map(t=>t.y);let y0=Ys[0]-run[0].t/2,y1=Ys[Ys.length-1]+run[run.length-1].t/2;
+      // telha passando da última tesoura (ex.: canto de platibanda): a terça vai junto até a telha — engastada na parede ou com suporte de madeira
+      const I=mg.filter(q=>q[1]>y0&&q[0]<y1),ta=I.length?Math.min(...I.map(q=>q[0])):y0,tb=I.length?Math.max(...I.map(q=>q[1])):y1,LIM=(c.lat||10)+3;
+      const pb=C[1]-pw/2,wl=S.pieces.filter(w=>w.view==='top'&&!w.poly&&!w.post&&mat(w.mat).kind==='wall'&&w.z+bwOf(w)>=pb&&w.z<=C[1]+pw/2);
+      const wIv=[];wl.forEach(w=>lineYs(footprint(w),C[0]).forEach(q=>wIv.push(q)));
+      const ext=(side,tEdge,yEnd)=>{let face=null;wIv.forEach(([wa,wb])=>{if(side<0&&wb<=yEnd+1&&wb>=tEdge-5&&(face===null||wb>face))face=wb;if(side>0&&wa>=yEnd-1&&wa<=tEdge+5&&(face===null||wa<face))face=wa;});
+        if(face===null){bal++;return tEdge-side*1;}
+        if(!c.ponta){pend++;return face;}
+        if(c.ponta==='engaste'){eng++;return face+side*(c.emb??10);}
+        nsp++;const yS=face-side*(pt/2+.2),bot=C[1]-pw/2;add({view:'side',mat:tp.id,rot,x1:yS,y1:-bot,x2:yS,y2:-(bot-30),z:C[0],z2:C[0],tilt,suporte:1,ponta:1});return face-side*.2;};
+      if(ta<y0-LIM)y0=ext(-1,ta,y0);if(tb>y1+LIM)y1=ext(1,tb,y1);
+      let cur=y0,cc=null,g=0;
       while(g++<500){const st=cc?pw/2:0;if(y1-(cur-st)<=c.lmax+1e-6){pc(cur-st,y1,cc,null);break;}
         let j=-1;Ys.forEach((y,k)=>{if(y>cur+1&&y+(sc?pw/2:0)-(cur-st)<=c.lmax+1e-6)j=k;});if(j<0){pc(cur-st,y1,cc,null);break;}
         const yj=Ys[j];if(sc){const L={ax:yj-10,ay:-C[1]-10,bx:yj+10,by:-C[1]+10};pc(cur-st,yj+pw/2,cc,L);cc=L;sup1(run[j]);}else{pc(cur,yj,null,null);cc=null;}cur=yj;}run=[];};
     T.forEach((t,i)=>{if(use[i]&&run.length&&!adj(run[run.length-1],t))flush();if(use[i])run.push(t);else flush();});flush();
     // suporte (chapuz) em todas as tesouras em que a terça apoia, não só nas emendas
     if(c.chap!=='emendas')T.forEach((t,i)=>{if(use[i])sup1(t);});});
-  return{lines:lines.length,n,s:ns};}
+  return{lines:lines.length,n,s:ns,bal,pend,eng,nsp};}
 
 // ---- CUMEEIRA: peça de fibrocimento sobre o encontro de duas águas; abas onduladas encaixadas nas ondas das telhas ----
 const RIDGE_ANG={n300:[5,10,15,20,25,30],n400:[10,15,20],uni:[],art:[]},RIDGE_NM={n300:'normal aba 300',n400:'normal aba 400',uni:'universal',art:'articulada'};
