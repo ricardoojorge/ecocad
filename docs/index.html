@@ -354,7 +354,7 @@ td.n{text-align:right;font-family:var(--font-num)}
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script>
 // versão do EcoCAD (muda a cada atualização publicada)
-const APP_VER='2026.11.30-23';
+const APP_VER='2026.11.30-24';
 // ================= dados =================
 // Cada peça pertence a uma vista: top (planta), front (frontal, plano XZ) ou side (lateral, plano YZ).
 // Coordenadas da peça (x1,y1,x2,y2) são as do desenho 2D da sua vista (y da tela para baixo).
@@ -1486,7 +1486,10 @@ function makeSheets(tipo,walls,c){const rm=sheetMat(c,tipo),runs=[],rep=[],warn=
     if(dB>60)return;if(Math.min(dA2,dB2)>60)return;if(prev.has(r2)||next.has(r2)&&dB2<dA2)return;
     const h1=hAtP(r1,X),h2=hAtP(r2,X);if(Math.abs(h1-h2)>3)return;if(dB2<dA2)rev(r2);
     r1.B=X;r1.hb=h1;r2.A=X;r2.ha=h2;next.set(r1,r2);prev.set(r2,r1);}));
-  const chains=[];runs.forEach(r=>{if(prev.has(r))return;const ch=[r];let q=r;while(next.has(q)&&ch.length<50){q=next.get(q);if(ch.includes(q))break;ch.push(q);}chains.push(ch);});
+  const chains=[],seen=new Set(),walk=r=>{const ch=[r];seen.add(r);let q=r;while(next.has(q)&&ch.length<200){q=next.get(q);if(seen.has(q))break;ch.push(q);seen.add(q);}chains.push(ch);};
+  runs.forEach(r=>{if(!prev.has(r))walk(r);});
+  // paredes fechando um contorno (todas ligadas em volta): começa em qualquer canto e dá a volta
+  runs.forEach(r=>{if(!seen.has(r))walk(r);});
   const miter=(n1,n2)=>{const m=[n1[0]+n2[0],n1[1]+n2[1]],k=1+n1[0]*n2[0]+n1[1]*n2[1];return k<.05?n2:[m[0]/k,m[1]/k];};
   chains.forEach((ch,ci)=>{const Ls=ch.map(len2),Lt=Ls.reduce((a,b)=>a+b,0),cum=[0];Ls.forEach(l=>cum.push(cum[cum.length-1]+l));
     const R={ya:0,yb:Lt,cA:c.tampa>0,cB:c.tampa>0,wA:true,wB:false,tampa:c.tampa};
