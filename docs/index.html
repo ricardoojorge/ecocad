@@ -329,7 +329,7 @@ td.n{text-align:right;font-family:var(--font-num)}
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script>
 // versão do EcoCAD (muda a cada atualização publicada)
-const APP_VER='2026.11.30-01';
+const APP_VER='2026.11.30-02';
 // ================= dados =================
 // Cada peça pertence a uma vista: top (planta), front (frontal, plano XZ) ou side (lateral, plano YZ).
 // Coordenadas da peça (x1,y1,x2,y2) são as do desenho 2D da sua vista (y da tela para baixo).
@@ -1098,13 +1098,20 @@ function findRidges(){const cl=[];
     // encontro das abas: linhas das telhas subidas da espessura (a aba encaixa por cima)
     const ln=C=>{let n=[-C.d[1],C.d[0]];if(n[1]<0)n=[-n[0],-n[1]];return{p:[C.top[0]+n[0]*C.es,C.top[1]+n[1]*C.es],d:C.d};},l1=ln(C1),l2=ln(C2);
     const den=l1.d[0]*l2.d[1]-l1.d[1]*l2.d[0];if(Math.abs(den)<1e-6)return;const t=((l2.p[0]-l1.p[0])*l2.d[1]-(l2.p[1]-l1.p[1])*l2.d[0])/den,apex=[l1.p[0]+l1.d[0]*t,l1.p[1]+l1.d[1]*t];
-    out.push({C1,C2,apex,iv,a1:Math.atan2(C1.d[1],Math.abs(C1.d[0]))*180/Math.PI,a2:Math.atan2(C2.d[1],Math.abs(C2.d[0]))*180/Math.PI});}));
+    out.push({C1,C2,l1,l2,apex,iv,a1:Math.atan2(C1.d[1],Math.abs(C1.d[0]))*180/Math.PI,a2:Math.atan2(C2.d[1],Math.abs(C2.d[0]))*180/Math.PI});}));
   return out;}
 function makeRidges(c,talk,inner){const R=findRidges();
   if(!R.length){if(inner)S.pieces=S.pieces.filter(p=>mat(p.mat).kind!=='ridge');if(talk)msg('Não achei cume com telhas das duas águas se encontrando. Pagine as duas águas (TL); água única com platibanda leva rufo, não cumeeira.',9000);return 0;}
   const rm=ridgeMat(c),out=[],warn=[],tiles_=S.pieces.filter(p=>p.view==='front'&&mat(p.mat).kind==='tile');let n=0;
-  R.forEach(G=>{const L=[G.apex[0]-G.C1.d[0]*c.aba,G.apex[1]-G.C1.d[1]*c.aba],Rr=[G.apex[0]-G.C2.d[0]*c.aba,G.apex[1]-G.C2.d[1]*c.aba],f=(G.apex[0]-L[0])/((Rr[0]-L[0])||1),vl=-L[1]+(-Rr[1]+L[1])*f,dv=-G.apex[1]-vl;
-    const ang=(G.a1+G.a2)/2;if(c.ang&&Math.abs(ang-c.ang)>2.5)warn.push(`água com ${(Math.round(ang*10)/10).toLocaleString('pt-BR')}° e cumeeira de ${c.ang}°`);
+  R.forEach(G=>{
+    // cumeeira normal é peça rígida: as abas ficam no ângulo da peça, não no da água. Ela assenta onde encosta primeiro na telha
+    // (cumeeira mais inclinada que a água → apoia nas pontas das abas e o dorso fica acima; menos inclinada → apoia no eixo).
+    const rig=c.ang&&(c.tipo==='n300'||c.tipo==='n400'),th=(c.ang||0)*Math.PI/180;
+    const d1=rig?[Math.cos(th),Math.sin(th)]:G.C1.d,d2=rig?[-Math.cos(th),Math.sin(th)]:G.C2.d;
+    const hl=(l,x)=>l.p[1]+(x-l.p[0])*l.d[1]/l.d[0],ax=G.apex[0];
+    const aH=Math.max(G.apex[1],...[[G.l1,d1],[G.l2,d2]].map(([l,d])=>hl(l,ax-d[0]*c.aba)+d[1]*c.aba));
+    const AP=[ax,aH],L=[AP[0]-d1[0]*c.aba,AP[1]-d1[1]*c.aba],Rr=[AP[0]-d2[0]*c.aba,AP[1]-d2[1]*c.aba],f=(AP[0]-L[0])/((Rr[0]-L[0])||1),vl=-L[1]+(-Rr[1]+L[1])*f,dv=-AP[1]-vl;
+    const ang=(G.a1+G.a2)/2,gap=aH-G.apex[1];if(c.ang&&Math.abs(ang-c.ang)>2.5)warn.push(`água com ${(Math.round(ang*10)/10).toLocaleString('pt-BR')}° e cumeeira de ${c.ang}°${rig&&gap>.5?` (o dorso fica ${fmm(gap)} mm acima das telhas no eixo; a peça apoia só nas pontas das abas)`:''}${rig&&c.tipo==='n300'&&!RIDGE_ANG.n300.includes(Math.round(ang/5)*5)?'':rig?` — existe cumeeira normal de ${Math.max(5,Math.round(ang/5)*5)}°`:''}`);
     if(c.tipo==='uni'&&(ang<9.5||ang>30.5))warn.push('universal vai de 10° a 30°');if(c.tipo==='art'&&(ang<9.5||ang>45.5))warn.push('articulada vai de 10° a 45°');
     G.iv.forEach(([y0,y1])=>{const cs=[];for(let y=y0+c.total/2;y+c.total/2<=y1+.01;y+=c.util)cs.push(y);if(!cs.length||cs[cs.length-1]+c.total/2<y1-.01)cs.push(Math.max(y0+c.total/2,y1-c.total/2));
       // colunas de telha embaixo da peça: a onda da aba segue a telha que está por baixo em cada ponto (encaixa)
