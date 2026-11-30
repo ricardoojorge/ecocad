@@ -353,7 +353,7 @@ td.n{text-align:right;font-family:var(--font-num)}
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script>
 // versão do EcoCAD (muda a cada atualização publicada)
-const APP_VER='2026.11.30-13';
+const APP_VER='2026.11.30-14';
 // ================= dados =================
 // Cada peça pertence a uma vista: top (planta), front (frontal, plano XZ) ou side (lateral, plano YZ).
 // Coordenadas da peça (x1,y1,x2,y2) são as do desenho 2D da sua vista (y da tela para baixo).
@@ -1235,12 +1235,20 @@ function gutMesh(p,mt){const P=gutPts(p),y0=Math.min(p.x1,p.x2),y1=Math.max(p.x1
   const lg=new THREE.BufferGeometry();lg.setAttribute('position',new THREE.Float32BufferAttribute(lp,3));obj.add(new THREE.LineSegments(lg,new THREE.LineBasicMaterial({color:0x5d666b})));return obj;}
 function lineYs(poly,x){return lineXs(poly.map(q=>[q[1],q[0]]),x);}
 // peças da corrida: comprimento de corte máx. lp; a 1ª e a última ganham a tampa se encostam na platibanda; sobra menor que o mínimo divide com a anterior
-function gutSplit(Lrun,c,eA,eB){const tot=Lrun+eA+eB,step=c.lp-c.rec;let n=Math.max(1,Math.ceil((tot-c.rec)/step-1e-9));const cuts=[];
-  // padrão: todas as peças com o mesmo comprimento de corte (o menor número de peças que cabe no comprimento máximo)
-  if(c.dist!=='max'){const L=Math.ceil((tot+(n-1)*c.rec)/n*10-1e-6)/10;for(let i=0;i<n;i++)cuts.push(L);return cuts;}  // o arredondamento (< 1 mm) fica no último recobrimento
-  if(n===1)cuts.push(tot);else{for(let i=0;i<n-1;i++)cuts.push(c.lp);const last=tot-(n-1)*c.lp+(n-1)*c.rec;cuts.push(last);
-    if(last<c.lmin){const sum=cuts[n-2]+last;cuts[n-2]=cuts[n-1]=sum/2;}}
-  return cuts;}
+// divisão das peças de TODAS as corridas de calha juntas: procura um comprimento único (≤ máximo) que divida cada corrida em peças iguais,
+// aceitando até 300 mm a mais de recobrimento; só a corrida que não fecha com ele leva uma peça de sobra. tot = corrida + tampas.
+function gutPlan(tots,c){const rec=c.rec,lmin=Math.max(c.lmin||0,rec+10),EX=30;let best=null;
+  const evalL=Lc=>{let odd=0,waste=0,joints=0;const plans=tots.map(tot=>{
+      if(tot<=Lc+.05){if(Math.abs(tot-Lc)<=.05)return{cuts:[Lc],ov:rec};odd++;return{cuts:[Math.round(tot*10)/10],ov:rec};}
+      const n=Math.ceil((tot-rec)/(Lc-rec)-1e-9),ov=(n*Lc-tot)/(n-1);joints+=n-1;
+      if(ov<=rec+EX){waste+=n*Lc-tot-(n-1)*rec;return{cuts:Array(n).fill(Lc),ov};}
+      const cuts=Array(n-1).fill(Lc);let r=tot-(n-1)*Lc+(n-1)*rec;odd++;
+      if(r<lmin&&n>1){const sm=Lc+r;cuts[n-2]=Math.round(sm/2*10)/10;r=sm-cuts[n-2];odd++;}cuts.push(Math.round(r*10)/10);return{cuts,ov:rec};});
+    return{Lc,plans,score:odd*1e5+waste+joints*30-Lc*.01,odd};};
+  if(c.dist==='max'){const P=evalL(c.lp);P.plans.forEach((pl,i)=>{if(pl.cuts.length>1&&pl.ov>rec+.01){const tot=tots[i],n=pl.cuts.length,cuts=Array(n-1).fill(c.lp);let r=tot-(n-1)*c.lp+(n-1)*rec;
+      if(r<lmin&&n>1){const sm=c.lp+r;cuts[n-2]=sm/2;r=sm/2;}cuts.push(Math.round(r*10)/10);P.plans[i]={cuts,ov:rec};}});return P;}
+  for(let Lc=Math.floor(c.lp);Lc>=lmin;Lc-=1){const P=evalL(Lc);if(!best||P.score<best.score)best=P;}
+  return best||evalL(c.lp);}
 async function askGutter(h){const RL=roofLine(h),c=Object.assign({},GUT_DEF,S.gutCfg||{});
   const pr=ask('Calha',`<p>A calha corre na parte baixa da água clicada, encostada na platibanda (ou na ponta do banzo, se não houver parede). Rodar de novo na mesma água refaz a calha.</p>
     <p style="margin:6px 0 2px"><b>Desenho da seção</b> — começa no topo da aba que encosta na platibanda. Clique numa cota para editar; as setas mudam o lado da dobra.</p>
@@ -1330,14 +1338,18 @@ function makeGutter(h,RL,c){const{T,regs}=roofRegions(RL),dir=Math.sign(RL.e[0])
       if(I){if(!cA&&I[0]>R.ya-150&&I[0]<R.ya+150)ya=I[0]-c.passa;if(!cB&&I[1]<R.yb+150&&I[1]>R.yb-150)yb=I[1]+c.passa;}}
     cA=cB=true;   // toda ponta de calha leva tampa (encostada na parede ou passando da quina)
     if(yb-ya<5)return;
-    const cuts=gutSplit(yb-ya,c,cA?c.tampa:0,cB?c.tampa:0);let y=ya;
-    cuts.forEach((L,i)=>{const eA=i===0&&cA?c.tampa:0,eB=i===cuts.length-1&&cB?c.tampa:0,cov=L-eA-eB,y2=Math.min(yb,y+cov);
-      out.push({view:'side',mat:rm.id,rot:false,x1:y,y1:-tipH,x2:y2,y2:-tipH,z:xm,z2:xm,bw,roof:key,
-        gut:{pts,capA:!!eA,capB:!!eB,cut:L,dev,prof:c.prof}});y=y2-c.rec;});
-    rep.push(`${fmm(yb-ya)} mm em ${cuts.length} peça${cuts.length>1?'s':''} (${cuts.map(v=>fmm(v)).join(' + ')})${cA||cB?` · tampa ${cA&&cB?'nas duas pontas':'em 1 ponta'}`:''}`);});
+    out.push({id:key+'|'+Math.round(ya),key,ya,yb,cA,cB,pts,xm,bw,tipH,mat:rm.id,dev,prof:c.prof,tampa:c.tampa});});
   if(!out.length){msg('Não consegui lançar a calha nessa água.',6000);return;}
-  push();S.pieces=S.pieces.filter(p=>!(p.roof===key&&mat(p.mat).kind==='gutter'));out.forEach(q=>S.pieces.push({...q,id:S.nid++}));changed();
-  msg(`${c.nome}: ${rep.join(' · ')}. Chapa de ${fmm(dev)} mm de desenvolvimento, recobrimento ${fmm(c.rec)} mm. Na lista: comprimento de corte (com a tampa) × desenvolvimento.${warn.length?' Atenção: '+[...new Set(warn)].join('; ')+'.':''}`,15000);}
+  // corridas das outras águas já lançadas entram na mesma divisão (peças do mesmo tamanho no telhado todo)
+  const others=new Map();S.pieces.forEach(p=>{if(p.gut&&p.gut.R&&p.roof!==key&&!others.has(p.gut.R.id))others.set(p.gut.R.id,p.gut.R);});
+  const runsAll=[...out,...others.values()],plan=gutPlan(runsAll.map(R=>R.yb-R.ya+(R.cA?R.tampa:0)+(R.cB?R.tampa:0)),c),np=[];
+  runsAll.forEach((R,ri)=>{const{cuts,ov}=plan.plans[ri];let y=R.ya;
+    cuts.forEach((L,i)=>{const eA=i===0&&R.cA?R.tampa:0,eB=i===cuts.length-1&&R.cB?R.tampa:0,last=i===cuts.length-1,y2=last?R.yb:Math.min(R.yb,y+L-eA-eB);
+      np.push({view:'side',mat:R.mat,rot:false,x1:y,y1:-R.tipH,x2:y2,y2:-R.tipH,z:R.xm,z2:R.xm,bw:R.bw,roof:R.key,gut:{pts:R.pts,capA:!!eA,capB:!!eB,cut:L,dev:R.dev,prof:R.prof,R}});y=y2-ov;});
+    if(R.key===key)rep.push(`${fmm(R.yb-R.ya)} mm em ${cuts.length} peça${cuts.length>1?'s':''} (${cuts.map(v=>fmm(v)).join(' + ')})${R.cA||R.cB?` · tampa ${R.cA&&R.cB?'nas duas pontas':'em 1 ponta'}`:''}`);});
+  const nEq=np.filter(q=>Math.abs(q.gut.cut-plan.Lc)<.05).length;
+  push();S.pieces=S.pieces.filter(p=>!(mat(p.mat).kind==='gutter'&&(p.roof===key||(p.gut&&p.gut.R))));np.forEach(q=>S.pieces.push({...q,id:S.nid++}));changed();
+  msg(`${c.nome}: ${rep.join(' · ')}. ${others.size?`Telhado todo: ${runsAll.length} corridas, `:''}${nEq} de ${np.length} peças com ${fmm(plan.Lc)} mm. Chapa de ${fmm(dev)} mm de desenvolvimento, recobrimento ${fmm(c.rec)} mm. Na lista: comprimento de corte (com a tampa) × desenvolvimento.${warn.length?' Atenção: '+[...new Set(warn)].join('; ')+'.':''}`,15000);}
 // ---- ENGASTE: ponta da tesoura embutida na parede — a parede é cortada e o bolsão preenchido com concreto ----
 const engVol=p=>Math.max(0,Math.abs(polyArea(p.poly))*(p.th||0)-(p.vwood||0))/1e6; // m³ (cm³ → m³)
 function engMat(){let m=S.mats.find(x=>x.kind==='fill');if(!m){m={id:'conc_eng',name:'Concreto (engaste)',b:100,h:10,len:0,color:'#a7aaa6',kind:'fill'};S.mats.push(m);renderMats();}return m;}
@@ -2244,7 +2256,7 @@ function props(){
   const p=list[0];
   box.innerHTML=`${p.poly&&mat(p.mat).kind==='fill'?`<p class="empty">Engaste em concreto · ${engVol(p).toLocaleString('pt-BR',{minimumFractionDigits:3,maximumFractionDigits:3})} m³ (já descontada a madeira) · altura ${fmm(p.th)} mm</p>`:p.poly?`<p class="empty">Laje por área · ${(Math.abs(polyArea(p.poly))/1e4).toLocaleString('pt-BR',{maximumFractionDigits:2})} m² · perímetro ${fmm(len3(p))} mm</p>`:p.post?'<p class="empty">Pilar (sempre na Planta)</p>':`<div class="row"><span>Vista</span><select id="p-view">${viewOpts(p.view)}</select></div>`}
   <div class="row"><span>Peça</span><select id="p-mat">${opts(p.mat)}</select></div>
-  ${p.poly?'':`<div class="row"><span>${p.post?'Altura':'Comprimento'} (mm)</span><input id="p-len" type="number" step="any" value="${Math.round(len3(p)*100)/10}"></div>`}
+  ${p.poly?'':p.gut?`<div class="row"><span>Comprimento de corte (mm)</span><input type="text" readonly value="${fmm(p.gut.cut)}${p.gut.capA||p.gut.capB?' (com tampa)':''}"></div><div class="row"><span>Trecho coberto (mm)</span><input type="text" readonly value="${fmm(len3(p))}"></div>`:`<div class="row"><span>${p.post?'Altura':'Comprimento'} (mm)</span><input id="p-len" type="number" step="any" value="${Math.round(len3(p)*100)/10}"></div>`}
   <div class="row"><span>${zLabel(p)} (mm)</span><input id="p-z" type="number" step="any" value="${Math.round(p.z*100)/10}"></div>
   ${p.post||p.poly||p.view!=='top'?'':`<div class="row"><span>Cota final (mm)</span><input id="p-z2" type="number" step="any" value="${Math.round(zEnd(p)*100)/10}"></div>`}
   ${isBuild(p)&&!p.poly?`<div class="row"><span>${wallInPlan(p)?'Altura':'Largura'} (mm)</span><input id="p-bw" type="number" step="any" min="1" value="${Math.round(bwOf(p)*100)/10}" title="${wallInPlan(p)?'Altura da parede, a partir da cota base':'Quanto o elemento se estende para dentro da vista'}"></div>`:''}
