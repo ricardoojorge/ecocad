@@ -330,7 +330,7 @@ td.n{text-align:right;font-family:var(--font-num)}
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script>
 // versão do EcoCAD (muda a cada atualização publicada)
-const APP_VER='2026.11.30-03';
+const APP_VER='2026.11.30-04';
 // ================= dados =================
 // Cada peça pertence a uma vista: top (planta), front (frontal, plano XZ) ou side (lateral, plano YZ).
 // Coordenadas da peça (x1,y1,x2,y2) são as do desenho 2D da sua vista (y da tela para baixo).
@@ -910,11 +910,11 @@ async function askRoof(h,inter){const RL=roofLine(h),deg=RL.ang*180/Math.PI,c=Ob
   const woods=S.mats.filter(m=>!m.kind&&!m.plate&&!m.post),tm=woods.find(m=>m.id===c.mat)||woods.find(m=>/ter[cç]a/i.test(m.name))||woods[0];
   const f=await ask(inter?'Telha a telha — parâmetros':'Telhas e terças',`<p>Água com <b>${(Math.round(deg*10)/10).toLocaleString('pt-BR')}°</b> de inclinação, banzo de ${fmm(RL.L)} mm. ${rAuto?'':'<b>Inclinação abaixo de 5°: abaixo do mínimo da telha ondulada.</b>'}</p>
     <label class="drow"><span>Telha</span><select name="esp"><option value="6" ${c.esp==6?'selected':''}>Ondulada 6 mm (vão máx. 1.690)</option><option value="8" ${c.esp==8?'selected':''}>Ondulada 8 mm (vão máx. 1.990)</option></select></label>
+    <label class="drow"><span><b>Largura da calha</b> (mm): a 1ª terça começa depois dela — medida na horizontal a partir da ponta baixa do banzo superior</span><input name="cal" type="number" step="10" value="${fmm(c.cal)}"></label>
     <label class="drow"><span>Largura útil / total (mm)</span><span><input name="util" type="number" step="5" value="${fmm(c.util)}" style="width:70px"> / <input name="total" type="number" step="5" value="${fmm(c.total)}" style="width:70px"></span></label>
     ${inter?'':`<label class="drow"><span>Fiadas (mm, da calha para cima) — vazio = automático</span><input name="fia" placeholder="ex.: 2440, 2440, 1830" value="${esc(c.fia||'')}"></label>
     <label class="drow"><span>Comprimentos de telha (automático, mm)</span><input name="lens" value="${esc(c.lens)}"></label>`}
     <label class="drow"><span>Recobrimento longitudinal (mm)</span><input name="rec" type="number" step="10" value="${fmm(c.rec||rAuto||25)}"></label>
-    <label class="drow"><span>Calha: da ponta baixa do banzo até a 1ª terça (mm, na horizontal)</span><input name="cal" type="number" step="10" value="${fmm(c.cal)}"></label>
     <label class="drow"><span>Folga da telha no cume / platibanda (0 a 50 mm)</span><input name="top" type="number" min="0" max="50" step="5" value="${fmm(Math.min(5,c.top||0))}"></label>
     <label class="drow"><span>Pingadeira: telha passa da 1ª e da última terça — calha e cume (mm)</span><input name="over" type="number" step="10" value="${fmm(c.over)}"></label>
     <label class="drow"><span>Telha passa das tesouras das pontas (mm)</span><input name="lat" type="number" step="10" value="${fmm(c.lat)}"></label>
@@ -1044,11 +1044,14 @@ function rebuildPurlins(RL,key,c,regs,T,adj,tp){const rot=tp.b>tp.h,pw=Math.max(
   const P=(sv,off)=>[RL.lo[0]+RL.e[0]*sv+RL.n[0]*off,RL.lo[1]+RL.e[1]*sv+RL.n[1]*off];
   const supBy=new Map();S.pieces.forEach(p=>{if(p.roof===key&&p.sup&&!supBy.has(p.rreg))supBy.set(p.rreg,p.sup);});
   const regOf=t=>regs.find(G=>G.ts.includes(t)),has=(t,sv)=>{const G=regOf(t),L=G&&supBy.get(G.id);return!!L&&L.some(v=>Math.abs(v-sv)<pt/2);};
+  const calhaL=[...supBy.values()].map(L=>Math.min(...L));
   const lines=[];[...supBy.values()].flat().sort((a,b)=>a-b).forEach(v=>{if(!lines.length||v-lines[lines.length-1]>=pt/2)lines.push(v);});
   const gp=T.slice(1).map((t,i)=>t.y-T[i].y).sort((a,b)=>a-b),sp_=gp.length?gp[Math.floor(gp.length/2)]:120;
   let n=0,ns=0;const add=q=>{S.pieces.push({...q,id:S.nid++,roof:key});};
   lines.forEach(sv=>{const C=P(sv,pw/2),pc=(y0,y1,c1,c2)=>{add({view:'side',mat:tp.id,rot,x1:y0,y1:-C[1],x2:y1,y2:-C[1],z:C[0],z2:C[0],tilt,terca:1,...(c1?{cut1:c1}:{}),...(c2?{cut2:c2}:{})});n++;};
-    const suporte=t=>{const sf=sv-pt/2,A0=P(sf-pw,pw/2),A1=P(sf,pw/2),D0=P(sf-pw,0),D1=P(sf,pw);add({view:'front',mat:tp.id,rot:tp.b>tp.h,x1:A0[0],y1:-A0[1],x2:A1[0],y2:-A1[1],z:t.y+t.t/2+pt/2,z2:t.y+t.t/2+pt/2,cut1:{ax:D0[0],ay:-D0[1],bx:D1[0],by:-D1[1]},suporte:1});ns++;};
+    // suporte (sobra do corte a 45°): na terça da calha fica sempre do lado de dentro (para o cume), para não atrapalhar a calha
+    const inn=calhaL.some(v=>Math.abs(v-sv)<pt/2);
+    const suporte=t=>{const sf=inn?sv+pt/2:sv-pt/2,fa=inn?sf+pw:sf-pw,A0=P(fa,pw/2),A1=P(sf,pw/2),D0=P(fa,0),D1=P(sf,pw);add({view:'front',mat:tp.id,rot:tp.b>tp.h,x1:A0[0],y1:-A0[1],x2:A1[0],y2:-A1[1],z:t.y+t.t/2+pt/2,z2:t.y+t.t/2+pt/2,cut1:{ax:D0[0],ay:-D0[1],bx:D1[0],by:-D1[1]},suporte:1});ns++;};
     const covers=t=>sv-pt/2>=t.lo-.5&&sv+pt/2<=t.hi+.5;
     // tesouras que recebem esta linha: as que têm apoio aqui + a 1ª tesoura vizinha de um pano sem esse apoio (o vão da divisa fica apoiado)
     // trechos (em y) cobertos por telhas que apoiam nesta linha; a terça vai da tesoura antes do trecho até a tesoura depois dele
