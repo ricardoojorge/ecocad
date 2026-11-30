@@ -344,7 +344,7 @@ td.n{text-align:right;font-family:var(--font-num)}
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script>
 // versão do EcoCAD (muda a cada atualização publicada)
-const APP_VER='2026.11.30-06';
+const APP_VER='2026.11.30-07';
 // ================= dados =================
 // Cada peça pertence a uma vista: top (planta), front (frontal, plano XZ) ou side (lateral, plano YZ).
 // Coordenadas da peça (x1,y1,x2,y2) são as do desenho 2D da sua vista (y da tela para baixo).
@@ -1133,9 +1133,13 @@ function ridgeMesh(p,mt){const m=mat(p.mat),H=m.h,es=m.esp||.6,Wd=bwOf(p),pts=ri
   const brk=[];for(let i=0;i+1<cols.length;i++){const m=(cols[i][0]+cols[i+1][0])/2-p.z;if(m>-Wd/2&&m<Wd/2)brk.push(m);}
   const ys=[];for(let i=0;i<=N;i++)ys.push(-Wd/2+Wd*i/N);brk.forEach(m=>ys.push(m-.01,m+.01));ys.sort((a,b)=>a-b);
   const hv=y=>H*(1-Math.cos(2*Math.PI*(p.z+y-y0Of(p.z+y))/ONDA_P))/2-H/2,S1=5,S2=16,amp=s0=>{const t=Math.max(0,Math.min(1,(s0-S1)/(S2-S1)));return t*t*(3-2*t);};
-  [[pts[1],pts[0]],[pts[1],pts[2]]].forEach(([A,B])=>{const L=Math.hypot(B[0]-A[0],B[1]-A[1])||1,d=[(B[0]-A[0])/L,(B[1]-A[1])/L];let n=[-d[1],d[0]];if(n[1]<0)n=[-n[0],-n[1]];
+  const fl=[[pts[1],pts[0]],[pts[1],pts[2]]].map(([A,B])=>{const L=Math.hypot(B[0]-A[0],B[1]-A[1])||1,d=[(B[0]-A[0])/L,(B[1]-A[1])/L];let n=[-d[1],d[0]];if(n[1]<0)n=[-n[0],-n[1]];return{A,B,L,d,n};});
+  // as faces de cima das duas abas (lisas perto do eixo) se encontram um pouco além do eixo: cada aba começa nesse ponto, sem fresta no cume
+  const hT=H/2+es+lift,[f1,f2]=fl,den=f1.d[0]*(-f2.d[1])-f1.d[1]*(-f2.d[0]);let sx=0;
+  if(Math.abs(den)>1e-6){const rx=(f2.n[0]-f1.n[0])*hT,ry=(f2.n[1]-f1.n[1])*hT;sx=Math.min(0,Math.max(-8,(rx*(-f2.d[1])-ry*(-f2.d[0]))/den));}
+  fl.forEach(({A,B,L,d,n})=>{
     const V=(s0,yy,dz)=>{const h=H/2-amp(s0)*(H/2-hv(yy))+dz+lift;return[A[0]+d[0]*s0+n[0]*h,A[1]+d[1]*s0+n[1]*h,p.z+yy];};
-    const ss=[0];for(let v=S1;v<S2;v+=2.75)ss.push(v);ss.push(S2);for(let v=S2+10;v<L;v+=10)ss.push(v);ss.push(L);const sv=[...new Set(ss.filter(v=>v<=L))].sort((x,y)=>x-y);
+    const ss=[sx-.3,0];for(let v=S1;v<S2;v+=2.75)ss.push(v);ss.push(S2);for(let v=S2+10;v<L;v+=10)ss.push(v);ss.push(L);const sv=[...new Set(ss.filter(v=>v<=L))].sort((x,y)=>x-y);
     for(let j=0;j+1<sv.length;j++){const s0=sv[j],s1=sv[j+1];for(let i=0;i+1<ys.length;i++){const y0=ys[i],y1=ys[i+1];if(y1-y0<1e-4)continue;
       [[es,1],[0,-1]].forEach(([dz,sg])=>{const a=V(s0,y0,dz),b2=V(s1,y0,dz),c=V(s1,y1,dz),e=V(s0,y1,dz);if(sg>0){tri(a,b2,c);tri(a,c,e);}else{tri(a,c,b2);tri(a,e,c);}});}}
     // bordas: ponta da aba (ondulada) e laterais
@@ -1186,7 +1190,9 @@ function makeRidges(c,talk,inner){const R=findRidges();
     G.iv.forEach(([y0,y1])=>{const cs=[];for(let y=y0+c.total/2;y+c.total/2<=y1+.01;y+=c.util)cs.push(y);if(!cs.length||cs[cs.length-1]+c.total/2<y1-.01)cs.push(Math.max(y0+c.total/2,y1-c.total/2));
       // colunas de telha embaixo da peça: a onda da aba segue a telha que está por baixo em cada ponto (encaixa)
       const near=tiles_.filter(q=>{const t=Math.max(-q.y1,-q.y2);return Math.abs((-q.y1>-q.y2?q.x1:q.x2)-G.apex[0])<60&&Math.abs(t-G.apex[1])<40;});
-      cs.forEach((yc,k)=>{const cols=[];near.forEach(q=>{const w=bwOf(q)/2;if(q.z+w>yc-c.total/2&&q.z-w<yc+c.total/2&&!cols.some(v=>Math.abs(v[0]-q.z)<.5))cols.push([q.z,q.z-w]);});cols.sort((a,b)=>a[0]-b[0]);
+      const cz=[...new Set(near.map(q=>Math.round(q.z*10)/10))].filter(z=>z>=y0+c.total/2-1&&z<=y1-c.total/2+1).sort((a,b)=>a-b);
+      const sp=cz.slice(1).map((z,i)=>z-cz[i]),al=cz.length>1&&sp.every(v=>v<=c.util+1.5)&&sp.filter(v=>Math.abs(v-c.util)<1.5).length>=sp.length-2;if(al){cs.length=0;cs.push(...cz);}
+      cs.forEach((yc,k)=>{const cols=[];near.forEach(q=>{const w=bwOf(q)/2;if((!al||Math.abs(q.z-yc)<.5)&&q.z+w>yc-c.total/2&&q.z-w<yc+c.total/2&&!cols.some(v=>Math.abs(v[0]-q.z)<.5))cols.push([q.z,q.z-w]);});cols.sort((a,b)=>a[0]-b[0]);
         out.push({view:'front',mat:rm.id,rot:false,x1:L[0],y1:-L[1],x2:Rr[0],y2:-Rr[1],z:yc,z2:yc,bw:c.total,ap:{f,dv,k,cols},cume:1});n++;});});});
   if(!inner)push();S.pieces=S.pieces.filter(p=>mat(p.mat).kind!=='ridge');out.forEach(q=>S.pieces.push({...q,id:S.nid++}));if(!inner)changed();
   if(talk){const m_=R.reduce((a,G)=>a+G.iv.reduce((b,q)=>b+q[1]-q[0],0),0);
