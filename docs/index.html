@@ -126,6 +126,14 @@ td.n{text-align:right;font-family:var(--font-num)}
 .osn .row2{display:flex;gap:6px;padding:4px 6px}
 .osn .row2 button{flex:1;display:block;text-align:center;font-size:12px;padding:5px;border:1px solid var(--line);border-radius:5px}
 .osn h4{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin:4px 8px}
+.gut-ed{display:flex;flex-direction:column;gap:3px;margin:4px 0}
+.gut-ed .gr{display:flex;align-items:center;gap:4px;font-size:12.5px}
+.gut-ed .gr>span{width:58px;color:var(--muted)}
+.gut-ed input{width:76px}
+.gut-ed .gr input.ang{width:52px}
+.gut-ed button{border:1px solid var(--line);background:transparent;border-radius:4px;min-width:28px;padding:3px 6px;cursor:pointer;font-size:13px;line-height:1}
+.gut-ed button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.gut-ed .gr.hl{background:var(--grid);border-radius:5px}
 #layer-menu{min-width:340px;max-height:70vh;overflow:auto}
 .lyr{display:flex;align-items:center;gap:4px;padding:1px 4px;border-radius:5px}
 .lyr:hover{background:var(--grid)}
@@ -139,7 +147,7 @@ td.n{text-align:right;font-family:var(--font-num)}
 .lyr button:hover{background:var(--panel)}
 .menu-list hr{border:0;border-top:1px solid var(--line);margin:4px 0;width:100%}
 .dlg{position:fixed;inset:0;z-index:50;background:rgba(10,14,13,.45);display:grid;place-items:center;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
-.dlg-box{background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:18px;width:min(460px,100%);display:flex;flex-direction:column;gap:12px;box-shadow:0 20px 50px rgba(0,0,0,.3)}
+.dlg-box{background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:18px;width:min(460px,100%);max-height:calc(100vh - 24px);overflow:auto;display:flex;flex-direction:column;gap:12px;box-shadow:0 20px 50px rgba(0,0,0,.3)}
 .dlg-box h3{font-size:15px;color:var(--fg);text-transform:none;letter-spacing:0}
 .dlg-box p{margin:0;line-height:1.45;font-size:13.5px}
 #dlg-b{display:flex;flex-direction:column;gap:10px}
@@ -339,13 +347,13 @@ td.n{text-align:right;font-family:var(--font-num)}
 </main>
 <div class="cmdline"><span class="xy" id="st-xy">0, 0</span><span class="prompt"><span id="st-prompt"></span> <span class="buf" id="st-buf"></span><span class="caret"></span></span><span class="msg" id="st-msg"></span><button class="pbtn" id="cmd-x" hidden>Cancelar · Esc</button></div>
 <input type="file" id="file-in" hidden>
-<div id="dlg" class="dlg" hidden><form id="dlg-form" class="dlg-box"><h3 id="dlg-t"></h3><div id="dlg-b"></div><div class="dlg-act"><button type="button" class="pbtn" id="dlg-no">Cancelar</button><button type="submit" class="pbtn acc" id="dlg-ok">OK</button></div></form></div>
+<div id="dlg" class="dlg" hidden><form id="dlg-form" class="dlg-box" novalidate><h3 id="dlg-t"></h3><div id="dlg-b"></div><div class="dlg-act"><button type="button" class="pbtn" id="dlg-no">Cancelar</button><button type="submit" class="pbtn acc" id="dlg-ok">OK</button></div></form></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script>
 // versão do EcoCAD (muda a cada atualização publicada)
-const APP_VER='2026.11.30-09';
+const APP_VER='2026.11.30-10';
 // ================= dados =================
 // Cada peça pertence a uma vista: top (planta), front (frontal, plano XZ) ou side (lateral, plano YZ).
 // Coordenadas da peça (x1,y1,x2,y2) são as do desenho 2D da sua vista (y da tela para baixo).
@@ -1230,27 +1238,59 @@ function gutSplit(Lrun,c,eA,eB){const tot=Lrun+eA+eB,step=c.lp-c.rec;let n=Math.
   return cuts;}
 async function askGutter(h){const RL=roofLine(h),c=Object.assign({},GUT_DEF,S.gutCfg||{});
   const pr=ask('Calha',`<p>A calha corre na parte baixa da água clicada, encostada na platibanda (ou na ponta do banzo, se não houver parede). Rodar de novo na mesma água refaz a calha.</p>
-    <label class="drow"><span><b>Desenho da seção</b> — dobras "comprimento@direção" (mm @ graus), começando no topo da aba que encosta na platibanda. Direção: 0 = para dentro do telhado, 90 = sobe, 180 = para a platibanda, 270 = desce</span><textarea name="prof" rows="2" style="width:100%;font-family:var(--mono,monospace)">${esc(c.prof)}</textarea></label>
-    <canvas id="gut-pv" width="300" height="150" style="width:300px;height:150px;border:1px solid var(--line);border-radius:6px;background:var(--plan);display:block;margin:4px 0"></canvas><p class="hint" id="gut-dev"></p>
+    <p style="margin:6px 0 2px"><b>Desenho da seção</b> — começa no topo da aba que encosta na platibanda. Clique numa cota para editar; as setas mudam o lado da dobra.</p>
+    <input type="hidden" name="prof" value="${esc(c.prof)}">
+    <canvas id="gut-pv" width="440" height="210" style="width:440px;max-width:100%;height:auto;border:1px solid var(--line);border-radius:6px;background:var(--plan);display:block;margin:4px 0;cursor:pointer"></canvas>
+    <div id="gut-ed" class="gut-ed"></div><p class="hint" id="gut-dev"></p>
     <label class="drow"><span>Nome</span><input name="nome" value="${esc(c.nome)}"></label>
-    <label class="drow"><span>Chapa / espessura (mm)</span><span><input name="chapa" value="${esc(c.chapa)}" style="width:170px"> <input name="esp" type="number" step="0.05" value="${fmmT(c.esp).replace(',','.')}" style="width:60px"></span></label>
+    <label class="drow"><span>Chapa / espessura (mm)</span><span><input name="chapa" value="${esc(c.chapa)}" style="width:170px"> <input name="esp" type="number" step="any" value="${fmmT(c.esp).replace(',','.')}" style="width:60px"></span></label>
     <label class="drow"><span>Comprimento da peça / mínimo (mm)</span><span><input name="lp" type="number" step="100" value="${fmm(c.lp)}" style="width:80px"> / <input name="lmin" type="number" step="50" value="${fmm(c.lmin)}" style="width:80px"></span></label>
     <label class="drow"><span>Recobrimento entre peças (mm)</span><input name="rec" type="number" step="10" value="${fmm(c.rec)}"></label>
     <label class="drow"><span>Tampa: a mais no comprimento na ponta que encosta na platibanda (mm)</span><input name="tampa" type="number" step="10" value="${fmm(c.tampa)}"></label>
     <label class="drow"><span>Altura da calha</span><select name="apoio"><option value="banzo" ${c.apoio!=='telha'?'selected':''}>Fundo apoiado sobre o banzo superior</option><option value="telha" ${c.apoio==='telha'?'selected':''}>Topo abaixo da ponta da telha (folga abaixo)</option></select></label>
     <label class="drow"><span>Folga entre a ponta da telha e o topo da calha (mm, só na 2ª opção)</span><input name="folga" type="number" step="5" value="${fmm(c.folga)}"></label>`,'Lançar calha');
-  drawGutPv(c.prof);const f=await pr;
+  gutEditor(c.prof);const f=await pr;
   if(!f)return;const num=k=>toMod(parseFloat(String(f[k]).replace(',','.'))||0);
   const cfg={prof:String(f.prof).trim(),nome:String(f.nome||'Calha').trim(),chapa:String(f.chapa||'Chapa').trim(),esp:(parseFloat(String(f.esp).replace(',','.'))||.5)/10,lp:num('lp')||300,lmin:num('lmin'),rec:num('rec'),tampa:num('tampa'),folga:num('folga'),apoio:f.apoio==='telha'?'telha':'banzo'};
   if(parseProf(cfg.prof).length<3){msg('Desenho da seção inválido: use dobras como 250@270; 300@0; 200@90.',8000);return;}
   if(cfg.lmin>cfg.lp)cfg.lmin=cfg.lp;S.gutCfg=cfg;makeGutter(h,RL,cfg);}
-// prévia da seção no diálogo
-document.addEventListener('input',e=>{if(e.target&&e.target.name==='prof'&&$('gut-pv'))drawGutPv(e.target.value);});
-function drawGutPv(t){const cv=$('gut-pv');if(!cv)return;const x=cv.getContext('2d'),P=parseProf(t),W=cv.width,H=cv.height;x.clearRect(0,0,W,H);
-  const xs=P.map(q=>q[0]),ys=P.map(q=>q[1]),x0=Math.min(...xs,-2),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys,0),k=Math.min((W-40)/Math.max(1,x1-x0),(H-30)/Math.max(1,y1-y0));
-  const T=q=>[20+(q[0]-x0)*k,15+(y1-q[1])*k];x.fillStyle='rgba(150,110,70,.35)';x.fillRect(T([x0,0])[0]-12,10,10,H-20);
-  x.strokeStyle=css('--accent');x.lineWidth=2.5;x.lineJoin='round';x.beginPath();P.forEach((q,i)=>{const [a,b]=T(q);i?x.lineTo(a,b):x.moveTo(a,b);});x.stroke();
-  x.fillStyle=css('--muted');x.font='10px sans-serif';x.fillText('platibanda',2,H-4);const d=$('gut-dev');if(d)d.textContent=P.length<3?'Desenho incompleto.':`Desenvolvimento (largura da chapa): ${fmm(devOf(P))} mm · ${P.length-1} dobras`;}
+// editor da seção no diálogo: tabela de dobras (comprimento + lado) e desenho com cotas clicáveis
+function profSegs(t){const out=[];String(t||'').split(/[;\n]+/).forEach(tok=>{const m=tok.trim().replace(',','.').match(/^([\d.]+)\s*[@/ ]\s*(-?[\d.]+)$/);if(m&&parseFloat(m[1])>0)out.push({L:parseFloat(m[1]),a:((parseFloat(m[2])%360)+360)%360});});return out;}
+const segsText=sg=>sg.map(g=>`${Math.round(g.L*10)/10}@${Math.round(g.a*10)/10}`).join('; ');
+let gutSegs=[],gutHL=-1,gutLab=[];
+function gutEditor(t){gutSegs=profSegs(t);if(!gutSegs.length)gutSegs=profSegs(GUT_DEF.prof);gutHL=-1;gutRender();
+  const cv=$('gut-pv');if(cv)cv.onclick=e=>{const r=cv.getBoundingClientRect(),x=(e.clientX-r.left)*cv.width/r.width,y=(e.clientY-r.top)*cv.height/r.height;let bi=-1,bd=1e9;
+    gutLab.forEach((q,i)=>{const d=Math.hypot(q[0]-x,q[1]-y);if(d<bd){bd=d;bi=i;}});if(bi>=0&&bd<40){gutHL=bi;gutRender();const inp=document.querySelector(`#gut-ed input[data-l="${bi}"]`);if(inp){inp.focus();inp.select();}}};}
+function gutSync(){const h=document.querySelector('#dlg-b input[name=prof]');if(h)h.value=segsText(gutSegs);drawGutPv(segsText(gutSegs));}
+function gutRender(){const ed=$('gut-ed');if(!ed)return;const AR=[[0,'→','para dentro'],[90,'↑','sobe'],[180,'←','para a platibanda'],[270,'↓','desce']];
+  ed.innerHTML=gutSegs.map((g,i)=>`<div class="gr${i===gutHL?' hl':''}"><span>Dobra ${i+1}</span><input type="number" step="any" min="0.1" data-l="${i}" value="${Math.round(g.L*10)/10}"> mm `+
+    AR.map(([a,ch,tt])=>`<button type="button" data-i="${i}" data-a="${a}" title="${tt}" class="${Math.abs(g.a-a)<.01?'on':''}">${ch}</button>`).join('')+
+    ` <input class="ang" type="number" step="any" data-g="${i}" value="${Math.round(g.a*10)/10}" title="ângulo (graus): 0 dentro, 90 sobe, 180 platibanda, 270 desce">° <button type="button" data-ins="${i}" title="inserir dobra depois desta">+</button><button type="button" data-del="${i}" title="apagar dobra">×</button></div>`).join('')+
+    `<div class="gr"><span></span><button type="button" data-add="1">+ dobra no fim</button> <button type="button" data-flip="1" title="espelhar todas as dobras (lado de dentro ↔ platibanda)">Espelhar</button></div>`;
+  ed.querySelectorAll('input[data-l]').forEach(i=>{i.oninput=()=>{const v=parseFloat(i.value);if(v>0){gutSegs[+i.dataset.l].L=v;gutSync();}};i.onfocus=()=>{gutHL=+i.dataset.l;drawGutPv(segsText(gutSegs));ed.querySelectorAll('.gr').forEach((r,k)=>r.classList.toggle('hl',k===gutHL));};});
+  ed.querySelectorAll('input').forEach(i=>i.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();i.blur();}}));
+  ed.querySelectorAll('input[data-g]').forEach(i=>i.onchange=()=>{const v=parseFloat(i.value);if(!isNaN(v)){gutSegs[+i.dataset.g].a=((v%360)+360)%360;gutHL=+i.dataset.g;gutRender();}});
+  ed.querySelectorAll('button[data-a]').forEach(b=>b.onclick=()=>{gutSegs[+b.dataset.i].a=+b.dataset.a;gutHL=+b.dataset.i;gutRender();});
+  ed.querySelectorAll('button[data-del]').forEach(b=>b.onclick=()=>{if(gutSegs.length>1)gutSegs.splice(+b.dataset.del,1);gutHL=-1;gutRender();});
+  ed.querySelectorAll('button[data-ins]').forEach(b=>b.onclick=()=>{const i=+b.dataset.ins,g=gutSegs[i];gutSegs.splice(i+1,0,{L:50,a:(g.a+90)%360});gutHL=i+1;gutRender();});
+  ed.querySelector('[data-add]').onclick=()=>{const g=gutSegs[gutSegs.length-1];gutSegs.push({L:50,a:g?(g.a+90)%360:0});gutHL=gutSegs.length-1;gutRender();};
+  ed.querySelector('[data-flip]').onclick=()=>{gutSegs.forEach(g=>g.a=((180-g.a)%360+360)%360);gutRender();};
+  gutSync();}
+function drawGutPv(t){const cv=$('gut-pv');if(!cv)return;const x=cv.getContext('2d'),P=parseProf(t),W=cv.width,H=cv.height;x.clearRect(0,0,W,H);gutLab=[];
+  const xs=P.map(q=>q[0]),ys=P.map(q=>q[1]),x0=Math.min(...xs,-2),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys,0),k=Math.min((W-120)/Math.max(1,x1-x0),(H-60)/Math.max(1,y1-y0));
+  const ox=50+((W-100)-(x1-x0)*k)/2,T=q=>[ox+(q[0]-x0)*k,30+(y1-q[1])*k];x.fillStyle='rgba(150,110,70,.35)';x.fillRect(T([x0,0])[0]-14,8,10,H-16);
+  x.fillStyle=css('--muted');x.font='10px sans-serif';x.fillText('platibanda',T([x0,0])[0]-12,H-4);
+  // centro do desenho, para pôr as cotas do lado de fora
+  const cx=(x0+x1)/2,cy=(y0+y1)/2;
+  for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i],A=T(a),B=T(b),hl=i-1===gutHL;
+    x.strokeStyle=hl?'#e0533d':css('--accent');x.lineWidth=hl?3.5:2.5;x.lineCap='round';x.beginPath();x.moveTo(...A);x.lineTo(...B);x.stroke();
+    const dx=B[0]-A[0],dy=B[1]-A[1],l=Math.hypot(dx,dy)||1;let nx=-dy/l,ny=dx/l;const mx=(A[0]+B[0])/2,my=(A[1]+B[1])/2,C=T([cx,cy]);if((mx-C[0])*nx+(my-C[1])*ny<0){nx=-nx;ny=-ny;}
+    const off=14,ex=A[0]+nx*off,ey=A[1]+ny*off,fx=B[0]+nx*off,fy=B[1]+ny*off;
+    x.strokeStyle=hl?'#e0533d':'rgba(120,130,135,.9)';x.lineWidth=1;x.beginPath();x.moveTo(A[0]+nx*3,A[1]+ny*3);x.lineTo(ex+nx*3,ey+ny*3);x.moveTo(B[0]+nx*3,B[1]+ny*3);x.lineTo(fx+nx*3,fy+ny*3);x.moveTo(ex,ey);x.lineTo(fx,fy);x.stroke();
+    [[ex,ey],[fx,fy]].forEach(([px,py])=>{x.beginPath();x.moveTo(px-2.5*(dx/l)-2.5*nx,py-2.5*(dy/l)-2.5*ny);x.lineTo(px+2.5*(dx/l)+2.5*nx,py+2.5*(dy/l)+2.5*ny);x.stroke();});
+    const tx=(ex+fx)/2+nx*9,ty=(ey+fy)/2+ny*9,txt=fmm(Math.hypot(b[0]-a[0],b[1]-a[1]));x.font=(hl?'bold ':'')+'12px sans-serif';const tw=x.measureText(txt).width;
+    x.fillStyle=css('--plan')||'#fff';x.fillRect(tx-tw/2-2,ty-8,tw+4,15);x.fillStyle=hl?'#e0533d':css('--fg')||'#222';x.textAlign='center';x.textBaseline='middle';x.fillText(txt,tx,ty);x.textAlign='start';x.textBaseline='alphabetic';gutLab.push([tx,ty]);}
+  const d=$('gut-dev');if(d)d.textContent=P.length<2?'Desenho incompleto.':`Desenvolvimento (largura da chapa): ${fmm(devOf(P))} mm · ${P.length-1} dobra${P.length>2?'s':''}`;}
 function makeGutter(h,RL,c){const{T,regs}=roofRegions(RL),dir=Math.sign(RL.e[0])||1,P0=parseProf(c.prof),dev=devOf(P0);
   const key='roof|'+Math.round(RL.lo[0]*RL.n[0]+RL.lo[1]*RL.n[1])+'|'+Math.round(RL.ang*1000);
   const tc=S.roofCfg||TILE_DEF,tp=S.mats.find(m=>m.id===tc.mat)||{b:6,h:12},pw=Math.max(tp.b,tp.h),pt=Math.min(tp.b,tp.h),ex=Math.abs(RL.e[0])||1e-6;
