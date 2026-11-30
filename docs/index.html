@@ -209,7 +209,7 @@ td.n{text-align:right;font-family:var(--font-num)}
     <button class="btn ib" data-cmd="erase" data-ic="erase" data-tip="Apagar (ERASE) · E"></button>
   </div>
   <div class="grp">
-    <div class="menu"><button class="btn ib" id="layers" data-ic="layers" data-tip="Layers: mostrar/ocultar por tipo e material · LA"></button>
+    <div class="menu"><button class="btn ib" id="layers" data-ic="layers" data-tip="Layers: mostrar/ocultar por tipo e material · LAY"></button>
       <div class="menu-list osn left" id="layer-menu" hidden></div></div>
     <button class="btn ib on" id="tiles" data-ic="roof" data-tip="Mostrar/ocultar telhas e cumeeiras · TLH"></button>
     <button class="btn ib on" id="ortho" data-ic="ortho" data-tip="Orto · F8"></button>
@@ -272,7 +272,8 @@ td.n{text-align:right;font-family:var(--font-num)}
       <code>TELHA</code><span>Paginação das telhas de fibrocimento na água clicada; gera as terças nos apoios (calha, recobrimentos, vão máximo)</span>
       <code>TLM</code><span>Telha a telha: digita o comprimento de cada telha da fiada (U desfaz) e depois replica as fiadas nos panos escolhidos</span>
       <code>CUM</code><span>Cumeeiras: acha os cumes onde duas águas de telha se encontram e lança as peças (normal, universal ou articulada) sobre as telhas</span>
-      <code>LA</code><span>Layers: liga/desliga por tipo (madeira, terças, contraventamento, paredes, telhas…) e por material; Sel. seleciona a layer inteira, Só mostra só ela</span>
+      <code>LAY</code><span>Layers: liga/desliga por tipo (madeira, terças, contraventamento, paredes, telhas…) e por material; Sel. seleciona a layer inteira, Só mostra só ela</span>
+      <code>CALHA</code><span>Calha na água clicada: você define o desenho da seção (dobras), o comprimento da peça, o mínimo e o recobrimento; ponta que encosta na platibanda ganha a tampa</span>
       <code>TLH</code><span>Mostrar / ocultar as telhas e cumeeiras</span>
       <code>ENGASTE</code><span>Ponta da tesoura embutida na parede: bolsão cortado e preenchido com concreto (2D, 3D e volume em m³)</span>
       <code>LINHAL</code><span>Tábua de pé contínua nos montantes: clique o montante, a 1ª tesoura (na altura do linhal) e a última; emendas sobre montantes, peças de até 2,5 m</span>
@@ -344,7 +345,7 @@ td.n{text-align:right;font-family:var(--font-num)}
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script>
 // versão do EcoCAD (muda a cada atualização publicada)
-const APP_VER='2026.11.30-08';
+const APP_VER='2026.11.30-09';
 // ================= dados =================
 // Cada peça pertence a uma vista: top (planta), front (frontal, plano XZ) ou side (lateral, plano YZ).
 // Coordenadas da peça (x1,y1,x2,y2) são as do desenho 2D da sua vista (y da tela para baixo).
@@ -369,7 +370,7 @@ function seed(){
 }
 // o programa abre sempre em branco: o desenho só existe no arquivo do projeto. Do navegador/programa ficam só a biblioteca
 // (madeiras, conectores, telhas, padrões dos diálogos) e uma cópia de recuperação enquanto há alterações não salvas.
-const LIB_KEYS=['roofCfg','ridgeCfg','wallH','engCfg','splMode','splMin','splMax','splClr','sheet'];
+const LIB_KEYS=['roofCfg','ridgeCfg','gutCfg','wallH','engCfg','splMode','splMin','splMax','splClr','sheet'];
 let LIB=null,RECOVER=null;try{LIB=JSON.parse(localStorage.getItem('ecocad-lib')||'null');}catch(e){}
 try{const o=JSON.parse(localStorage.getItem('ecocad3d')||'null');if(o&&Array.isArray(o.pieces)){if(o.pieces.length)RECOVER=o;if(!LIB)LIB={mats:o.mats,...Object.fromEntries(LIB_KEYS.map(k=>[k,o[k]]))};}}catch(e){}
 if(LIB&&Array.isArray(LIB.mats)&&LIB.mats.length)S.mats=LIB.mats;if(LIB)LIB_KEYS.forEach(k=>{if(LIB[k]!=null)S[k]=LIB[k];});
@@ -404,9 +405,9 @@ const pairOf=p=>p&&p.pair?S.pieces.find(q=>q.pair===p.pair&&q.id!==p.id&&q.gid==
 let depthMode='faint',hiddenIds=new Set(),isoIds=null;const DEPTH_TOL=15; // ±150 mm em volta do plano ativo
 // ---- LAYERS: automáticas, por tipo de objeto (layer) e material (sub-layer); telhas também por comprimento ----
 const LAYERS=[['tes','Madeira (tesouras e outras peças)'],['terca','Terças e suportes'],['ctv','Contraventamento'],['lnh','Linhal'],['con','Conectores'],
-  ['par','Paredes'],['laj','Lajes'],['eng','Concreto do engaste'],['tel','Telhas'],['cum','Cumeeiras'],['out','Outros']];
+  ['par','Paredes'],['laj','Lajes'],['eng','Concreto do engaste'],['tel','Telhas'],['cum','Cumeeiras'],['cal','Calhas'],['out','Outros']];
 function layerOf(p){const m=mat(p.mat);let c='tes';
-  if(m.plate)c='con';else if(m.kind==='tile')c='tel';else if(m.kind==='ridge')c='cum';else if(m.kind==='wall')c='par';else if(m.kind==='slab')c='laj';else if(m.kind==='fill')c='eng';else if(m.kind)c='out';
+  if(m.plate)c='con';else if(m.kind==='tile')c='tel';else if(m.kind==='ridge')c='cum';else if(m.kind==='gutter')c='cal';else if(m.kind==='wall')c='par';else if(m.kind==='slab')c='laj';else if(m.kind==='fill')c='eng';else if(m.kind)c='out';
   else if(p.terca||p.suporte)c='terca';else if(p.ctv)c='ctv';else if(p.lnh)c='lnh';
   let sub=m.id,nm=m.name;if(c==='tel'){const L=Math.round(len3(p)*10)/10;sub=m.id+'|'+L;nm=m.name.replace(/^Telha ondulada /i,'')+' · '+fmm(L)+' mm';}
   return{c,sub:c+'|'+sub,nm};}
@@ -589,7 +590,7 @@ const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim
 const selPieces=()=>[...sel].map(byId).filter(Boolean);
 const same=p=>p.view===VIEW;
 
-const ALIAS={la:'layers',layer:'layers',layers:'layers',camadas:'layers',cum:'ridge',cumeeira:'ridge',cumeeiras:'ridge',tlm:'tilem',telha1:'tilem',telhaatelha:'tilem',telha:'roof',tl:'roof',telhas:'roof',pag:'roof',tlh:'tiles',engaste:'engaste',eng:'engaste',lh:'linhal',linhal:'linhal',ctv:'contrav',contrav:'contrav',contraventamento:'contrav',travamento:'contrav',corte:'section',section:'section',sec:'section',l:'line',line:'line',pl:'pline',pline:'pline',polyline:'pline',laje:'slab',lj:'slab',slab:'slab',pil:'post',post:'post',
+const ALIAS={lay:'layers',layer:'layers',layers:'layers',camadas:'layers',cal:'gutter',calha:'gutter',calhas:'gutter',cum:'ridge',cumeeira:'ridge',cumeeiras:'ridge',tlm:'tilem',telha1:'tilem',telhaatelha:'tilem',telha:'roof',tl:'roof',telhas:'roof',pag:'roof',tlh:'tiles',engaste:'engaste',eng:'engaste',lh:'linhal',linhal:'linhal',ctv:'contrav',contrav:'contrav',contraventamento:'contrav',travamento:'contrav',corte:'section',section:'section',sec:'section',l:'line',line:'line',pl:'pline',pline:'pline',polyline:'pline',laje:'slab',lj:'slab',slab:'slab',pil:'post',post:'post',
   m:'move',move:'move',co:'copy',cp:'copy',copy:'copy',ro:'rotate',rotate:'rotate',mi:'mirror',mirror:'mirror',
   ar:'array',array:'array',o:'offset',offset:'offset',tr:'trim',trim:'trim',ex:'extend',extend:'extend',
   f:'fillet',fillet:'fillet',ma:'matchprop',matchprop:'matchprop',di:'dist',dist:'dist',
@@ -597,7 +598,7 @@ const ALIAS={la:'layers',layer:'layers',layers:'layers',camadas:'layers',cum:'ri
   novo:'newp',new:'newp',imp:'import',import:'import',exp:'export',export:'export',save:'save',qsave:'save',open:'open',
   iso:'isolate',isolar:'isolate',oc:'hide',ocultar:'hide',hide:'hide',mt:'showall',mostrar:'showall',unhide:'showall',unisolate:'showall',pp:'prodsheet',prancha:'prodsheet',em:'splice',emenda:'splice',br:'splice',ea:'autosplice',emendas:'autosplice',j:'weld',join:'weld',sd:'weld',soldar:'weld',rec:'rect',rectang:'rect',rect:'rect',cn:'plate',conector:'plate',g:'group',group:'group',xl:'grid',xline:'grid',grade:'grid',sc:'scale',scale:'scale',rm:'refmove',refmove:'refmove',rc:'refcal',refcal:'refcal',
   pla:'v-top',planta:'v-top',fr:'v-front',frontal:'v-front',la:'v-side',lateral:'v-side'};
-const NAME={layers:'LAYER',newp:'NOVO',ridge:'CUMEEIRA',tilem:'TELHA A TELHA',roof:'TELHA',tiles:'TELHAS',engaste:'ENGASTE',linhal:'LINHAL',contrav:'CONTRAV',section:'CORTE',line:'LINE',pline:'PLINE',slab:'LAJE',post:'PILAR',move:'MOVE',copy:'COPY',rotate:'ROTATE',mirror:'MIRROR',array:'ARRAY',
+const NAME={gutter:'CALHA',layers:'LAYER',newp:'NOVO',ridge:'CUMEEIRA',tilem:'TELHA A TELHA',roof:'TELHA',tiles:'TELHAS',engaste:'ENGASTE',linhal:'LINHAL',contrav:'CONTRAV',section:'CORTE',line:'LINE',pline:'PLINE',slab:'LAJE',post:'PILAR',move:'MOVE',copy:'COPY',rotate:'ROTATE',mirror:'MIRROR',array:'ARRAY',
   offset:'OFFSET',trim:'TRIM',extend:'EXTEND',fillet:'FILLET',matchprop:'MATCHPROP',dist:'DIST',erase:'ERASE',fit:'ENCAIXE',scale:'SCALE',grid:'XLINE',group:'TESOURA MATRIZ',isolate:'ISOLAR',hide:'OCULTAR',plate:'CONECTOR',rect:'RECTANG',weld:'SOLDAR',splice:'EMENDA',autosplice:'EMENDAS AUTOMÁTICAS',refmove:'REFMOVE',refcal:'REFCAL'};
 const NEEDSEL=['move','copy','rotate','mirror','array','erase','scale','group','isolate','hide','autosplice'];
 const NUMSTEP=['tmL','lhL','cvL','p2','dest','angle','dist','count','calv','factor','rnew','cn2','rc2','em1'];
@@ -633,7 +634,7 @@ function hull(pts){pts=pts.slice().sort((a,b)=>a[0]-b[0]||a[1]-b[1]);if(pts.leng
   for(const q of pts){while(lo.length>=2&&cr(lo[lo.length-2],lo[lo.length-1],q)<=0)lo.pop();lo.push(q);}
   for(let i=pts.length-1;i>=0;i--){const q=pts[i];while(up.length>=2&&cr(up[up.length-2],up[up.length-1],q)<=0)up.pop();up.push(q);}
   up.pop();lo.pop();return lo.concat(up);}
-function shapeIn(p,v){if(p.view===v)return footprint(p);if(p.ntc&&p.ntc.length&&p.view==='front'&&mat(p.mat).kind==='tile')return tileOutline(p).map(W=>proj(W,v));return hull(corners3(p).map(W=>proj(W,v)));}
+function shapeIn(p,v){if(p.view===v)return footprint(p);if(p.gut&&v==='front')return gutSection(p);if(p.ntc&&p.ntc.length&&p.view==='front'&&mat(p.mat).kind==='tile')return tileOutline(p).map(W=>proj(W,v));return hull(corners3(p).map(W=>proj(W,v)));}
 function dkeyIn(p,v){let d=-1e9;corners3(p).forEach(W=>d=Math.max(d,depth(W,v)));return d;}
 const shape2=p=>shapeIn(p,VIEW),dkey=p=>dkeyIn(p,VIEW);
 // translação feita na vista atual, aplicada a peça de qualquer vista
@@ -665,6 +666,7 @@ function run(name){
   else if(name==='ridge'){cmd=null;refresh();askRidge();return;}
   else if(name==='tilem'){if(VIEW!=='front'){leaveCut();setView('front');renderCutTabs();cmd={name:'tilem'};}cmd.step='tm1';}
   else if(name==='roof'){if(VIEW!=='front'){leaveCut();setView('front');renderCutTabs();cmd={name:'roof'};}cmd.step='rf1';}
+  else if(name==='gutter'){if(VIEW!=='front'){leaveCut();setView('front');renderCutTabs();cmd={name:'gutter'};}cmd.step='gt1';}
   else if(name==='engaste'){cmd=null;refresh();askEngaste();return;}
   else if(name==='linhal'){const m=mat(S.mat);if(m.post||m.plate||m.kind){msg('Escolha na biblioteca a madeira do linhal (tábua) e rode LINHAL de novo.',7000);cmd=null;refresh();return;}
     if(VIEW==='top'){leaveCut();setView('front');renderCutTabs();cmd={name:'linhal'};}
@@ -922,7 +924,7 @@ function renderLayers(){const m=$('layer-menu'),o=layOff(),G=new Map();
   const open=m._open||(m._open=new Set());
   const row=(k,nm,n,lvl,par)=>`<div class="lyr${lvl?' sub':''}${o[k]||(par&&o[par])?' off':''}"><label><input type="checkbox" data-ly="${esc(k)}" ${o[k]?'':'checked'} ${par&&o[par]?'disabled':''}>${lvl?'':`<span class="tw" data-tw="${esc(k)}">${open.has(k)?'▾':'▸'}</span>`}<span class="nm">${esc(nm)}</span><small>${n}</small></label>`+
     `<button type="button" data-sel="${esc(k)}" title="Selecionar os objetos desta layer (E apaga)">Sel.</button><button type="button" data-only="${esc(k)}" title="Mostrar só esta">Só</button></div>`;
-  let h='<h4>Layers · LA</h4>';
+  let h='<h4>Layers · LAY</h4>';
   LAYERS.forEach(([k,nm])=>{const g=G.get(k);if(!g)return;h+=row(k,nm,g.n,0);if(open.has(k))[...g.subs].sort((a,b)=>a[1].nm.localeCompare(b[1].nm,'pt-BR',{numeric:true})).forEach(([sk,sb])=>h+=row(sk,sb.nm,sb.n,1,k));});
   if(!G.size)h+='<p class="hint" style="margin:6px 8px">Nenhum objeto desenhado.</p>';
   h+=`<div class="row2"><button type="button" data-lall="1">Mostrar todas</button><button type="button" data-lclose="1">Fechar</button></div>`;
@@ -933,7 +935,7 @@ function renderLayers(){const m=$('layer-menu'),o=layOff(),G=new Map();
   m.querySelectorAll('[data-sel]').forEach(b=>b.onclick=()=>{const k=b.dataset.sel;if(o[k]){o[k]=false;}const c=k.split('|')[0];if(o[c]&&k!==c){o[c]=false;G.get(c).subs.forEach((_,sk)=>{if(sk!==k)o[sk]=true;});}
     layersChanged();sel.clear();S.pieces.forEach(p=>{if(match(p,k)&&vis(p)!=='off')sel.add(p.id);});refresh();msg(`${sel.size} objeto${sel.size===1?'':'s'} selecionado${sel.size===1?'':'s'} (${b.closest('.lyr').querySelector('.nm').textContent}). E ou Delete apaga.`,7000);});
   m.querySelectorAll('[data-only]').forEach(b=>b.onclick=()=>{const k=b.dataset.only,c=k.split('|')[0];Object.keys(o).forEach(x=>delete o[x]);
-    LAYERS.forEach(([x])=>{if(x!==c)o[x]=true;});if(k!==c)G.get(c).subs.forEach((_,sk)=>{if(sk!==k)o[sk]=true;});layersChanged();msg('Só a layer '+b.closest('.lyr').querySelector('.nm').textContent+' visível. LA › Mostrar todas volta.',6000);});
+    LAYERS.forEach(([x])=>{if(x!==c)o[x]=true;});if(k!==c)G.get(c).subs.forEach((_,sk)=>{if(sk!==k)o[sk]=true;});layersChanged();msg('Só a layer '+b.closest('.lyr').querySelector('.nm').textContent+' visível. LAY › Mostrar todas volta.',6000);});
   m.querySelector('[data-lall]').onclick=()=>{Object.keys(o).forEach(x=>delete o[x]);layersChanged();};
   m.querySelector('[data-lclose]').onclick=()=>{m.hidden=true;};}
 function toggleLayers(on){const m=$('layer-menu');if(on===undefined)on=m.hidden;closeTrackMenus();m.hidden=!on;if(on)renderLayers();}
@@ -1201,6 +1203,86 @@ function makeRidges(c,talk,inner){const R=findRidges();
   if(talk){const m_=R.reduce((a,G)=>a+G.iv.reduce((b,q)=>b+q[1]-q[0],0),0);
     msg(`Cumeeiras: ${n} peça${n>1?'s':''} (${rm.name}) em ${R.length} cume${R.length>1?'s':''}, ${fmt(m_/100)} m de cume; aba de ${fmm(c.aba)} mm sobre as telhas. Fixação: 2 em cada aba (cristas da 2ª e 6ª ondas). TLH oculta/mostra.${warn.length?' Atenção: '+[...new Set(warn)].join('; ')+'.':''}`,14000);}
   return n;}
+
+// ---- CALHA: seção desenhada por dobras, corrida ao longo da parte baixa da água (calha de platibanda) ----
+const GUT_DEF={apoio:'banzo',prof:'200@270; 280@0; 100@90; 20@180',nome:'Calha de platibanda',chapa:'Chapa galvanizada nº 24',esp:.065,lp:300,lmin:80,rec:10,tampa:20,folga:5};
+// "comprimento@direção" em mm e graus; 0 = para dentro do telhado, 90 = para cima, 180 = para a platibanda, 270 = para baixo
+function parseProf(t){const out=[[0,0]];String(t||'').split(/[;\n]+/).forEach(tok=>{const m=tok.trim().replace(',','.').match(/^([\d.]+)\s*[@/ ]\s*(-?[\d.]+)$/);if(!m)return;
+  const L=parseFloat(m[1])/10,a=parseFloat(m[2])*Math.PI/180,q=out[out.length-1];if(L>0)out.push([q[0]+L*Math.cos(a),q[1]+L*Math.sin(a)]);});return out;}
+const devOf=P=>{let d=0;for(let i=1;i<P.length;i++)d+=Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]);return d;};
+function gutMat(c){const id='gut_'+c.chapa.replace(/\W+/g,'_').toLowerCase()+'_'+Math.round(c.esp*1000);let m=S.mats.find(x=>x.id===id);
+  if(!m){m={id,name:`${c.nome||'Calha'} · ${c.chapa}`,b:1,h:c.esp,len:0,color:'#aeb6bb',kind:'gutter'};S.mats.push(m);renderMats();}else m.name=`${c.nome||'Calha'} · ${c.chapa}`;return m;}
+// seção no plano (x, altura) do mundo
+const gutPts=p=>p.gut.pts;
+function gutFp(p){const P=gutPts(p),hs=P.map(q=>q[1]);return[[p.x1,-Math.max(...hs)],[p.x2,-Math.max(...hs)],[p.x2,-Math.min(...hs)],[p.x1,-Math.min(...hs)]];}
+function gutSection(p){const P=gutPts(p),th=.35,A=[],B=[];P.forEach((q,i)=>{const a=P[Math.max(0,i-1)],b=P[Math.min(P.length-1,i+1)],dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy)||1;A.push([q[0],-q[1]]);B.push([q[0]-dy/l*th,-(q[1]+dx/l*th)]);});return A.concat(B.reverse());}
+function gutMesh(p,mt){const P=gutPts(p),y0=Math.min(p.x1,p.x2),y1=Math.max(p.x1,p.x2),pos=[],tri=(a,b,c)=>pos.push(...a,...b,...c),lp=[],V=(q,y)=>[q[0],q[1],y];
+  for(let i=0;i+1<P.length;i++){const a=V(P[i],y0),b=V(P[i+1],y0),c=V(P[i+1],y1),d=V(P[i],y1);tri(a,b,c);tri(a,c,d);lp.push(...a,...b,...d,...c);}
+  [[p.gut.capA,y0],[p.gut.capB,y1]].forEach(([on,y])=>{for(let i=0;i<P.length;i++)lp.push(...V(P[i],y),...V(P[(i+1)%P.length],y));if(!on)return;earClip(P).forEach(t=>tri(V(P[t[0]],y),V(P[t[1]],y),V(P[t[2]],y)));});
+  lp.push(...V(P[0],y0),...V(P[0],y1),...V(P[P.length-1],y0),...V(P[P.length-1],y1));
+  mt.side=THREE.DoubleSide;const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.computeVertexNormals();const obj=new THREE.Mesh(geo,mt);
+  const lg=new THREE.BufferGeometry();lg.setAttribute('position',new THREE.Float32BufferAttribute(lp,3));obj.add(new THREE.LineSegments(lg,new THREE.LineBasicMaterial({color:0x5d666b})));return obj;}
+function lineYs(poly,x){return lineXs(poly.map(q=>[q[1],q[0]]),x);}
+// peças da corrida: comprimento de corte máx. lp; a 1ª e a última ganham a tampa se encostam na platibanda; sobra menor que o mínimo divide com a anterior
+function gutSplit(Lrun,c,eA,eB){const tot=Lrun+eA+eB,step=c.lp-c.rec;let n=Math.max(1,Math.ceil((tot-c.rec)/step-1e-9));const cuts=[];
+  if(n===1)cuts.push(tot);else{for(let i=0;i<n-1;i++)cuts.push(c.lp);const last=tot-(n-1)*c.lp+(n-1)*c.rec;cuts.push(last);
+    if(last<c.lmin){const sum=cuts[n-2]+last;cuts[n-2]=cuts[n-1]=sum/2;}}
+  return cuts;}
+async function askGutter(h){const RL=roofLine(h),c=Object.assign({},GUT_DEF,S.gutCfg||{});
+  const pr=ask('Calha',`<p>A calha corre na parte baixa da água clicada, encostada na platibanda (ou na ponta do banzo, se não houver parede). Rodar de novo na mesma água refaz a calha.</p>
+    <label class="drow"><span><b>Desenho da seção</b> — dobras "comprimento@direção" (mm @ graus), começando no topo da aba que encosta na platibanda. Direção: 0 = para dentro do telhado, 90 = sobe, 180 = para a platibanda, 270 = desce</span><textarea name="prof" rows="2" style="width:100%;font-family:var(--mono,monospace)">${esc(c.prof)}</textarea></label>
+    <canvas id="gut-pv" width="300" height="150" style="width:300px;height:150px;border:1px solid var(--line);border-radius:6px;background:var(--plan);display:block;margin:4px 0"></canvas><p class="hint" id="gut-dev"></p>
+    <label class="drow"><span>Nome</span><input name="nome" value="${esc(c.nome)}"></label>
+    <label class="drow"><span>Chapa / espessura (mm)</span><span><input name="chapa" value="${esc(c.chapa)}" style="width:170px"> <input name="esp" type="number" step="0.05" value="${fmmT(c.esp).replace(',','.')}" style="width:60px"></span></label>
+    <label class="drow"><span>Comprimento da peça / mínimo (mm)</span><span><input name="lp" type="number" step="100" value="${fmm(c.lp)}" style="width:80px"> / <input name="lmin" type="number" step="50" value="${fmm(c.lmin)}" style="width:80px"></span></label>
+    <label class="drow"><span>Recobrimento entre peças (mm)</span><input name="rec" type="number" step="10" value="${fmm(c.rec)}"></label>
+    <label class="drow"><span>Tampa: a mais no comprimento na ponta que encosta na platibanda (mm)</span><input name="tampa" type="number" step="10" value="${fmm(c.tampa)}"></label>
+    <label class="drow"><span>Altura da calha</span><select name="apoio"><option value="banzo" ${c.apoio!=='telha'?'selected':''}>Fundo apoiado sobre o banzo superior</option><option value="telha" ${c.apoio==='telha'?'selected':''}>Topo abaixo da ponta da telha (folga abaixo)</option></select></label>
+    <label class="drow"><span>Folga entre a ponta da telha e o topo da calha (mm, só na 2ª opção)</span><input name="folga" type="number" step="5" value="${fmm(c.folga)}"></label>`,'Lançar calha');
+  drawGutPv(c.prof);const f=await pr;
+  if(!f)return;const num=k=>toMod(parseFloat(String(f[k]).replace(',','.'))||0);
+  const cfg={prof:String(f.prof).trim(),nome:String(f.nome||'Calha').trim(),chapa:String(f.chapa||'Chapa').trim(),esp:(parseFloat(String(f.esp).replace(',','.'))||.5)/10,lp:num('lp')||300,lmin:num('lmin'),rec:num('rec'),tampa:num('tampa'),folga:num('folga'),apoio:f.apoio==='telha'?'telha':'banzo'};
+  if(parseProf(cfg.prof).length<3){msg('Desenho da seção inválido: use dobras como 250@270; 300@0; 200@90.',8000);return;}
+  if(cfg.lmin>cfg.lp)cfg.lmin=cfg.lp;S.gutCfg=cfg;makeGutter(h,RL,cfg);}
+// prévia da seção no diálogo
+document.addEventListener('input',e=>{if(e.target&&e.target.name==='prof'&&$('gut-pv'))drawGutPv(e.target.value);});
+function drawGutPv(t){const cv=$('gut-pv');if(!cv)return;const x=cv.getContext('2d'),P=parseProf(t),W=cv.width,H=cv.height;x.clearRect(0,0,W,H);
+  const xs=P.map(q=>q[0]),ys=P.map(q=>q[1]),x0=Math.min(...xs,-2),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys,0),k=Math.min((W-40)/Math.max(1,x1-x0),(H-30)/Math.max(1,y1-y0));
+  const T=q=>[20+(q[0]-x0)*k,15+(y1-q[1])*k];x.fillStyle='rgba(150,110,70,.35)';x.fillRect(T([x0,0])[0]-12,10,10,H-20);
+  x.strokeStyle=css('--accent');x.lineWidth=2.5;x.lineJoin='round';x.beginPath();P.forEach((q,i)=>{const [a,b]=T(q);i?x.lineTo(a,b):x.moveTo(a,b);});x.stroke();
+  x.fillStyle=css('--muted');x.font='10px sans-serif';x.fillText('platibanda',2,H-4);const d=$('gut-dev');if(d)d.textContent=P.length<3?'Desenho incompleto.':`Desenvolvimento (largura da chapa): ${fmm(devOf(P))} mm · ${P.length-1} dobras`;}
+function makeGutter(h,RL,c){const{T,regs}=roofRegions(RL),dir=Math.sign(RL.e[0])||1,P0=parseProf(c.prof),dev=devOf(P0);
+  const key='roof|'+Math.round(RL.lo[0]*RL.n[0]+RL.lo[1]*RL.n[1])+'|'+Math.round(RL.ang*1000);
+  const tc=S.roofCfg||TILE_DEF,tp=S.mats.find(m=>m.id===tc.mat)||{b:6,h:12},pw=Math.max(tp.b,tp.h),pt=Math.min(tp.b,tp.h),ex=Math.abs(RL.e[0])||1e-6;
+  const walls=S.pieces.filter(w=>w.view==='top'&&!w.poly&&!w.post&&mat(w.mat).kind==='wall');
+  // pano a pano; panos vizinhos com a calha no mesmo lugar viram uma corrida só
+  const runs=[];regs.forEach(G=>{const xw=RL.lo[0]+RL.e[0]*G.cal0,R=runs[runs.length-1],f=G.ts[0],l=G.ts[G.ts.length-1];
+    if(R&&Math.abs(R.xw-xw)<1&&f.y-R.yl<=300)R.yl=l.y,R.yb=l.y+l.t/2,R.G.push(G);else runs.push({xw,ya:f.y-f.t/2,yb:l.y+l.t/2,yl:l.y,G:[G]});});
+  const rm=gutMat(c),out=[],rep=[],warn=[];
+  runs.forEach(R=>{const G=R.G[0],sT=G.cal0+(tc.cal||30)/ex+pt/2-pt/2-(tc.over||10);   // ponta de baixo da telha (mesma regra do TL)
+    const tipH=RL.lo[1]+RL.e[1]*sT+RL.n[1]*pw,ys=P0.map(q=>q[1]),xs=P0.map(q=>q[0]*dir),top=Math.max(...ys);
+    const hc=x=>RL.lo[1]+(x-RL.lo[0])*RL.e[1]/RL.e[0];  // face de cima do banzo superior
+    const dz=c.apoio==='telha'?tipH-c.folga-top:Math.max(...P0.map(q=>hc(R.xw+q[0]*dir)-q[1]));
+    const pts=P0.map(q=>[R.xw+q[0]*dir,dz+q[1]]),px=pts.map(q=>q[0]);
+    // confere se a seção invade a 1ª terça ou passa da telha
+    const xP=RL.lo[0]+RL.e[0]*(G.cal0+(tc.cal||30)/ex),xT=RL.lo[0]+RL.e[0]*sT;
+    if(pts.some(q=>(q[0]-xP)*dir>-.01&&q[1]>hc(q[0])+.5))warn.push('a seção passa da face da 1ª terça (largura da calha do TL: '+fmm(tc.cal||30)+' mm)');
+    else if(pts.some(q=>(q[0]-xT)*dir>0&&q[1]>hc(q[0])+pw-.2))warn.push('a aba de dentro encosta na telha');
+    const xm=(Math.min(...px)+Math.max(...px))/2,bw=Math.max(1,Math.max(...px)-Math.min(...px));
+    // pontas: parede atravessando a linha da calha perto da ponta → corre até a face e ganha tampa; senão vai até a ponta das telhas
+    const lat=tc.lat||10;let ya=R.ya-lat,yb=R.yb+lat,cA=false,cB=false;
+    let fA=null,fB=null;walls.forEach(w=>{const z0=w.z,z1=w.z+bwOf(w);if(z1<Math.min(...pts.map(q=>q[1]))||z0>tipH)return;lineYs(footprint(w),xm).forEach(([a,b])=>{
+      if(a<R.ya&&b>=R.ya-120&&b<=R.ya+30&&(fA===null||b>fA))fA=b;if(b>R.yb&&a<=R.yb+120&&a>=R.yb-30&&(fB===null||a<fB))fB=a;});});
+    if(fA!==null){ya=fA;cA=true;}if(fB!==null){yb=fB;cB=true;}
+    if(yb-ya<5)return;
+    const cuts=gutSplit(yb-ya,c,cA?c.tampa:0,cB?c.tampa:0);let y=ya;
+    cuts.forEach((L,i)=>{const eA=i===0&&cA?c.tampa:0,eB=i===cuts.length-1&&cB?c.tampa:0,cov=L-eA-eB,y2=Math.min(yb,y+cov);
+      out.push({view:'side',mat:rm.id,rot:false,x1:y,y1:-tipH,x2:y2,y2:-tipH,z:xm,z2:xm,bw,roof:key,
+        gut:{pts,capA:!!eA,capB:!!eB,cut:L,dev,prof:c.prof}});y=y2-c.rec;});
+    rep.push(`${fmm(yb-ya)} mm em ${cuts.length} peça${cuts.length>1?'s':''} (${cuts.map(v=>fmm(v)).join(' + ')})${cA||cB?` · tampa ${cA&&cB?'nas duas pontas':'em 1 ponta'}`:''}`);});
+  if(!out.length){msg('Não consegui lançar a calha nessa água.',6000);return;}
+  push();S.pieces=S.pieces.filter(p=>!(p.roof===key&&mat(p.mat).kind==='gutter'));out.forEach(q=>S.pieces.push({...q,id:S.nid++}));changed();
+  msg(`${c.nome}: ${rep.join(' · ')}. Chapa de ${fmm(dev)} mm de desenvolvimento, recobrimento ${fmm(c.rec)} mm. Na lista: comprimento de corte (com a tampa) × desenvolvimento.${warn.length?' Atenção: '+[...new Set(warn)].join('; ')+'.':''}`,15000);}
 // ---- ENGASTE: ponta da tesoura embutida na parede — a parede é cortada e o bolsão preenchido com concreto ----
 const engVol=p=>Math.max(0,Math.abs(polyArea(p.poly))*(p.th||0)-(p.vwood||0))/1e6; // m³ (cm³ → m³)
 function engMat(){let m=S.mats.find(x=>x.kind==='fill');if(!m){m={id:'conc_eng',name:'Concreto (engaste)',b:100,h:10,len:0,color:'#a7aaa6',kind:'fill'};S.mats.push(m);renderMats();}return m;}
@@ -1552,6 +1634,7 @@ function tileOutline(p){const A=[p.x1,-p.y1],B=[p.x2,-p.y2],L=Math.hypot(B[0]-A[
 function footprint(p){
   const m=mat(p.mat);if(p.poly)return p.poly.map(q=>[q[0],q[1]]);
   if(m.kind==='ridge'&&p.ap)return ridgeFp(p);
+  if(m.kind==='gutter'&&p.gut)return gutFp(p);
   if(p.post){const hb=(p.rot?m.h:m.b)/2,hh=(p.rot?m.b:m.h)/2;return[[p.x1-hb,p.y1-hh],[p.x1+hb,p.y1-hh],[p.x1+hb,p.y1+hh],[p.x1-hb,p.y1+hh]];}
   const w=dims(p).w/2,dx=p.x2-p.x1,dy=p.y2-p.y1,L=Math.hypot(dx,dy)||1,nx=-dy/L*w,ny=dx/L*w;
   let r=[[p.x1+nx,p.y1+ny],[p.x2+nx,p.y2+ny],[p.x2-nx,p.y2-ny],[p.x1-nx,p.y1-ny]];
@@ -1642,6 +1725,7 @@ function draw(){
     if(!joined||s||hv||lk){ctx.lineWidth=s||hv?2.2:lk?1.6:1;ctx.strokeStyle=s||hv?selC:lk?css('--accent'):'rgba(40,25,10,.75)';if((hv&&!s)||lk)ctx.setLineDash([5,3]);ctx.stroke();ctx.setLineDash([]);}ctx.globalAlpha=1;
     if(m.kind==='tile'||m.kind==='ridge'){if(VIEW==='top'){const fp=fp0,xs=fp.map(q=>q[0]),ys=fp.map(q=>q[1]),x0=Math.min(...xs),x1=Math.max(...xs),Wd=bwOf(p);ctx.save();poly(fp);ctx.clip();ctx.strokeStyle='rgba(70,78,84,.55)';ctx.lineWidth=1;ctx.beginPath();
         for(let k=0;k<Math.round(Wd/ONDA_P);k++){const y=p.z-Wd/2+ONDA_P*(k+.5);ctx.moveTo(...W2S(x0,y));ctx.lineTo(...W2S(x1,y));}ctx.stroke();ctx.restore();}}
+    else if(m.kind==='gutter'){}
     else if(isBuild(p)){const fp=fp0;ctx.save();poly(fp);ctx.clip();const wall=mat(p.mat).kind==='wall';ctx.strokeStyle=wall?'rgba(120,70,40,.45)':'rgba(70,80,90,.45)';ctx.fillStyle='rgba(70,80,90,.5)';ctx.lineWidth=1;
       const xs=fp.map(q=>W2S(...q)),x0=Math.min(...xs.map(q=>q[0])),x1=Math.max(...xs.map(q=>q[0])),y0=Math.min(...xs.map(q=>q[1])),y1=Math.max(...xs.map(q=>q[1]));
       const fam=st=>{ctx.beginPath();for(let k=Math.floor((x0+y0)/st)*st;k<=x1+y1;k+=st){ctx.moveTo(k-y1,y1);ctx.lineTo(k-y0,y0);}ctx.stroke();};
@@ -1852,6 +1936,8 @@ cv.addEventListener('pointerdown',e=>{
   else if(st==='sl1')placeSlab({x:raw.x,y:raw.y});
   else if(st==='tm1'){const h=hit(wx,wy);if(!h||h.view!=='front'||isPlate(h)||mat(h.mat).kind||Math.abs(h.x2-h.x1)<1||Math.abs(h.y2-h.y1)<.5){msg('Clique no BANZO SUPERIOR (peça inclinada) do pano.');return;}
     finish(false);askRoof(h,true);}
+  else if(st==='gt1'){const h=hit(wx,wy);if(!h||h.view!=='front'||isPlate(h)||mat(h.mat).kind||Math.abs(h.x2-h.x1)<1||Math.abs(h.y2-h.y1)<.5){msg('Clique no BANZO SUPERIOR (peça inclinada) da água que vai receber a calha.');return;}
+    finish(false);askGutter(h);}
   else if(st==='rf1'){const h=hit(wx,wy);if(!h||h.view!=='front'||isPlate(h)||mat(h.mat).kind||Math.abs(h.x2-h.x1)<1||Math.abs(h.y2-h.y1)<.5){msg('Clique no BANZO SUPERIOR (peça inclinada) da água que vai receber as telhas.');return;}
     finish(false);askRoof(h);}
   else if(st==='lh0'){const h=hit(wx,wy);if(!h||!isMontante(h)){msg('Clique num MONTANTE (peça vertical) da tesoura.');return;}
@@ -1991,6 +2077,7 @@ function prompt(){
     tm1:`${n} · Clique no BANZO SUPERIOR do pano (a parte baixa fica do lado da calha):`,
     tmL:(()=>{const t=cmd&&cmd.tm&&tmState();if(!t)return n;const k=cmd.seq.length+1;return `${n} · Telha ${k} (de baixo para cima): comprimento em mm${cmd.lastL?` [Enter = ${fmm(cmd.lastL)}]`:''} · coberto ${fmm(t.cov)} de ${fmm(t.need)} mm · ${t.rem>0.05?`falta ${fmm(t.rem)} mm até o cume`:t.rem<-.05?`PASSOU ${fmm(-t.rem)} mm do cume`:'fechou no cume'} · U desfaz · ${cmd.seq.length?'Enter sem número = terminar e replicar':''}:`;})(),
     rf1:`${n} · Clique no BANZO SUPERIOR da água (a parte baixa fica do lado da calha):`,
+    gt1:`${n} · Clique no BANZO SUPERIOR da água que recebe a calha (a calha fica na parte baixa):`,
     lh0:`${n} · Clique no MONTANTE que vai receber o linhal:`,
     lh1:`${n} ${m.name} ${fmm(m.b)}×${fmm(m.h)} · Clique no montante da PRIMEIRA tesoura, na altura do linhal${cmd&&cmd.lastLH?' · [R = repetir o último linhal ao longo da linha]':''} · Enter encerra:`,
     lh2:`${n} · Clique no montante da ÚLTIMA tesoura do linhal:`,
@@ -2130,7 +2217,7 @@ let cutText='',cutRows=[],cutPlates=[],cutBuilds=[],cutTot={ml:0,vol:0};
 function cutlist(){
   const g={},gp={};S.pieces.forEach(p=>{if(isPlate(p)){const m=mat(p.mat);(gp[m.id]=gp[m.id]||{m,q:0}).q++;}});
   cutPlates=Object.values(gp).sort((a,b)=>a.m.name.localeCompare(b.m.name));
-  const gb={};S.pieces.forEach(p=>{if(!isBuild(p))return;const m=mat(p.mat);if(m.kind==='ridge'){const k=m.id+'|R';(gb[k]=gb[k]||{m,L:0,bw:bwOf(p),q:0,un:1}).q++;return;}if(p.poly&&m.kind==='fill'){const v=engVol(p),k=m.id+'|V';const r=(gb[k]=gb[k]||{m,L:0,bw:0,vol:0,q:0});r.vol+=v;r.q++;return;}if(p.poly){const a=Math.abs(polyArea(p.poly))/1e4,k=m.id+'|A|'+Math.round(a*100);(gb[k]=gb[k]||{m,L:0,bw:0,area:a,q:0}).q++;return;}const L=Math.round(len3(p)),bw=bwOf(p),k=m.id+'|'+L+'|'+Math.round(bw*10);(gb[k]=gb[k]||{m,L,bw,q:0}).q++;});
+  const gb={};S.pieces.forEach(p=>{if(!isBuild(p))return;const m=mat(p.mat);if(m.kind==='gutter'&&p.gut){const L=Math.round(p.gut.cut*10)/10,k=m.id+'|G|'+L+'|'+Math.round(p.gut.dev*10);(gb[k]=gb[k]||{m,L,bw:p.gut.dev,q:0}).q++;return;}if(m.kind==='ridge'){const k=m.id+'|R';(gb[k]=gb[k]||{m,L:0,bw:bwOf(p),q:0,un:1}).q++;return;}if(p.poly&&m.kind==='fill'){const v=engVol(p),k=m.id+'|V';const r=(gb[k]=gb[k]||{m,L:0,bw:0,vol:0,q:0});r.vol+=v;r.q++;return;}if(p.poly){const a=Math.abs(polyArea(p.poly))/1e4,k=m.id+'|A|'+Math.round(a*100);(gb[k]=gb[k]||{m,L:0,bw:0,area:a,q:0}).q++;return;}const L=Math.round(len3(p)),bw=bwOf(p),k=m.id+'|'+L+'|'+Math.round(bw*10);(gb[k]=gb[k]||{m,L,bw,q:0}).q++;});
   cutBuilds=Object.values(gb).sort((a,b)=>a.m.name.localeCompare(b.m.name)||b.L-a.L);
   S.pieces.forEach(p=>{if(isPlate(p)||isBuild(p))return;const m=mat(p.mat),L=Math.round(len3(p));const enc=!!(p.cut1||p.cut2),k=m.id+'|'+L+'|'+enc;(g[k]=g[k]||{m,L,q:0,enc}).q++;});
   const rows=Object.values(g).sort((a,b)=>a.m.name.localeCompare(b.m.name)||b.L-a.L);
@@ -2139,10 +2226,10 @@ function cutlist(){
   cutRows=rows;cutTot={ml,vol};
   $('cut').innerHTML='<tr><th>Peça</th><th>Seção mm</th><th style="text-align:right">Compr. mm</th><th style="text-align:right">Qtd</th></tr>'+
     (rows.length?rows.map(r=>`<tr><td><span class="sw" style="display:inline-block;vertical-align:-2px;background:${r.m.color}"></span> ${r.m.name}${r.enc?' <small>(encaixe)</small>':''}</td><td class="n">${fmm(r.m.b)}×${fmm(r.m.h)}</td><td class="n">${fmm(r.L)}</td><td class="n">${r.q}</td></tr>`).join(''):'<tr><td colspan="4" class="empty">Nenhuma peça desenhada.</td></tr>')+
-    (cutBuilds.length?`<tr><th colspan="4" style="padding-top:10px">Paredes e lajes (fora da madeira) · esp. × larg./alt.</th></tr>`+cutBuilds.map(r=>`<tr><td><span class="sw" style="display:inline-block;vertical-align:-2px;background:${r.m.color}"></span> ${esc(r.m.name)}</td><td class="n">${r.vol!=null?'—':fmm(r.m.h)+(r.area!=null?'':'×'+fmm(r.bw))}</td><td class="n">${r.vol!=null?r.vol.toLocaleString('pt-BR',{minimumFractionDigits:3,maximumFractionDigits:3})+' m³':r.area!=null?r.area.toLocaleString('pt-BR',{maximumFractionDigits:2})+' m²':r.un?'peça':fmm(r.L)}</td><td class="n">${r.q}</td></tr>`).join(''):'')+
+    (cutBuilds.length?`<tr><th colspan="4" style="padding-top:10px">Paredes e lajes (fora da madeira) · esp. × larg./alt.</th></tr>`+cutBuilds.map(r=>`<tr><td><span class="sw" style="display:inline-block;vertical-align:-2px;background:${r.m.color}"></span> ${esc(r.m.name)}</td><td class="n">${r.vol!=null?'—':(r.m.kind==='gutter'?fmmT(r.m.h):fmm(r.m.h))+(r.area!=null?'':'×'+fmm(r.bw))}</td><td class="n">${r.vol!=null?r.vol.toLocaleString('pt-BR',{minimumFractionDigits:3,maximumFractionDigits:3})+' m³':r.area!=null?r.area.toLocaleString('pt-BR',{maximumFractionDigits:2})+' m²':r.un?'peça':fmm(r.L)}</td><td class="n">${r.q}</td></tr>`).join(''):'')+
     (cutPlates.length?`<tr><th colspan="4" style="padding-top:10px">Conectores Gang-Nail (largura × compr.)</th></tr>`+cutPlates.map(r=>`<tr><td><span class="sw" style="display:inline-block;vertical-align:-2px;background:${r.m.color}"></span> ${esc(r.m.name)}</td><td class="n">${fmm(r.m.h)}×${fmm(r.m.len)}</td><td class="n">aço ${fmmT(r.m.b)}</td><td class="n">${r.q}</td></tr>`).join(''):'');
   $('tot').innerHTML=`<span>Peças de madeira</span><b>${S.pieces.filter(p=>!isPlate(p)&&!isBuild(p)).length}</b>${cutPlates.length?`<span>Chapas Gang-Nail</span><b>${cutPlates.reduce((a,r)=>a+r.q,0)}</b>`:''}<span>Metro linear (cortadas)</span><b>${fmt(ml)} m</b><span>Volume de madeira</span><b>${vol.toLocaleString('pt-BR',{maximumFractionDigits:3})} m³</b>`;
-  cutText='Peça\tSeção (mm)\tComprimento (mm)\tQtd\n'+rows.map(r=>`${r.m.name}${r.enc?' (encaixe)':''}\t${fmm(r.m.b)}x${fmm(r.m.h)}\t${fmm(r.L)}\t${r.q}`).join('\n')+(cutBuilds.length?'\n\nParede/laje\tEsp. x Larg. (mm)\tComprimento (mm)\tQtd\n'+cutBuilds.map(r=>`${r.m.name}\t${fmm(r.m.h)}x${fmm(r.bw)}\t${r.un?'peça':fmm(r.L)}\t${r.q}`).join('\n'):'')+(cutPlates.length?'\n\nConector\tLargura x Compr. (mm)\tAço (mm)\tQtd\n'+cutPlates.map(r=>`${r.m.name}\t${fmm(r.m.h)}x${fmm(r.m.len)}\t${fmmT(r.m.b)}\t${r.q}`).join('\n'):'')+`\n\nVolume total\t${vol.toLocaleString('pt-BR',{maximumFractionDigits:3})} m³`;
+  cutText='Peça\tSeção (mm)\tComprimento (mm)\tQtd\n'+rows.map(r=>`${r.m.name}${r.enc?' (encaixe)':''}\t${fmm(r.m.b)}x${fmm(r.m.h)}\t${fmm(r.L)}\t${r.q}`).join('\n')+(cutBuilds.length?'\n\nParede/laje\tEsp. x Larg. (mm)\tComprimento (mm)\tQtd\n'+cutBuilds.map(r=>`${r.m.name}\t${r.m.kind==='gutter'?fmmT(r.m.h):fmm(r.m.h)}x${fmm(r.bw)}\t${r.un?'peça':fmm(r.L)}\t${r.q}`).join('\n'):'')+(cutPlates.length?'\n\nConector\tLargura x Compr. (mm)\tAço (mm)\tQtd\n'+cutPlates.map(r=>`${r.m.name}\t${fmm(r.m.h)}x${fmm(r.m.len)}\t${fmmT(r.m.b)}\t${r.q}`).join('\n'):'')+`\n\nVolume total\t${vol.toLocaleString('pt-BR',{maximumFractionDigits:3})} m³`;
 }
 $('copy').onclick=()=>{try{navigator.clipboard.writeText(cutText).then(()=>msg('Lista copiada. Cole no Excel ou na proposta.'),()=>msg('Não foi possível copiar neste navegador.'));}catch(e){msg('Não foi possível copiar neste navegador.');}};
 
@@ -2249,6 +2336,7 @@ function mesh(p){
     mt.side=THREE.DoubleSide;geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.computeVertexNormals();obj=new THREE.Mesh(geo,mt);
   }
   else if(mat(p.mat).kind==='ridge'&&p.ap){return ridgeMesh(p,mt);}
+  else if(mat(p.mat).kind==='gutter'&&p.gut){return gutMesh(p,mt);}
   else if(mat(p.mat).kind==='tile'&&p.view==='front'){
     // telha ondulada: ondas correndo no sentido da rampa; vale apoiado na terça, crista = altura da onda
     const m=mat(p.mat),H=m.h,es=m.esp||.6,Wd=bwOf(p),A=[p.x1,-p.y1],B=[p.x2,-p.y2],L=Math.hypot(B[0]-A[0],B[1]-A[1])||1,d=[(B[0]-A[0])/L,(B[1]-A[1])/L];let n=[-d[1],d[0]];if(n[1]<0)n=[-n[0],-n[1]];
