@@ -356,7 +356,7 @@ td.n{text-align:right;font-family:var(--font-num)}
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script>
 // versão do EcoCAD (muda a cada atualização publicada)
-const APP_VER='2026.11.30-27';
+const APP_VER='2026.11.30-28';
 // ================= dados =================
 // Cada peça pertence a uma vista: top (planta), front (frontal, plano XZ) ou side (lateral, plano YZ).
 // Coordenadas da peça (x1,y1,x2,y2) são as do desenho 2D da sua vista (y da tela para baixo).
@@ -3311,10 +3311,13 @@ async function buildDistPDF(){
     if(sub){doc.setFont('helvetica','normal');doc.setFontSize(6);doc.text(sub,x,y+4);}};
   doc.setDrawColor(30);doc.setLineWidth(.6);doc.rect(ML,M,PW-ML-M,PH-2*M);
   // ---------- dados ----------
-  const trs=new Map();fr.forEach(p=>{const k=Math.round(p.z*10);let t=trs.get(k);if(!t){t={y:p.z,ps:[],th:0};trs.set(k,t);}t.ps.push(p);t.th=Math.max(t.th,dims(p).t);});
+  // tesouras: peças da frontal no mesmo plano E encostadas umas nas outras (no mesmo plano pode haver mais de uma tesoura)
+  const pl=new Map();fr.forEach(p=>{const k=Math.round(p.z*10);(pl.get(k)||pl.set(k,[]).get(k)).push(p);});const trs=[];
+  pl.forEach(ps=>{const iv=ps.map(p=>{const f=footprint(p),xs_=f.map(q=>q[0]);return{p,a:Math.min(...xs_),b:Math.max(...xs_)};}).sort((u,v)=>u.a-v.a);let cur=null;
+    iv.forEach(o=>{if(cur&&o.a<=cur.b+2){cur.ps.push(o.p);cur.b=Math.max(cur.b,o.b);}else{cur={y:o.p.z,ps:[o.p],a:o.a,b:o.b,th:0};trs.push(cur);}cur.th=Math.max(cur.th,dims(o.p).t);});});
   // nome: da tesoura matriz; tesoura sem matriz recebe o nome da matriz de mesma geometria
   const sig=t=>{const x0=Math.min(...t.ps.map(p=>Math.min(p.x1,p.x2)));return t.ps.map(p=>[p.x1-x0,p.y1,p.x2-x0,p.y2].map(v=>Math.round(v)).join(',')).sort().join(';');};
-  const T=[...trs.values()].map(t=>{let a=1e9,b=-1e9;t.ps.forEach(p=>footprint(p).forEach(q=>{a=Math.min(a,q[0]);b=Math.max(b,q[0]);}));const g=t.ps.find(p=>p.gid&&S.groups[p.gid]);return{...t,x0:a,x1:b,name:g?S.groups[g.gid].name:'',sig:sig(t)};}).sort((a,b)=>a.y-b.y);
+  const T=trs.map(t=>{const g=t.ps.find(p=>p.gid&&S.groups[p.gid]);return{...t,x0:t.a,x1:t.b,name:g?S.groups[g.gid].name:'',sig:sig(t)};}).sort((a,b)=>a.y-b.y||a.x0-b.x0);
   const bySig=new Map();T.forEach(t=>{if(t.name&&!bySig.has(t.sig))bySig.set(t.sig,t.name);});let semNome=0;T.forEach(t=>{if(!t.name){t.name=bySig.get(t.sig)||'';if(!t.name)semNome++;}});
   const gut=S.pieces.filter(p=>p.gut);
   // contraventamento: peças marcadas ou tábuas inclinadas na vista lateral (lançadas antes da marcação)
@@ -3354,10 +3357,10 @@ async function buildDistPDF(){
   gut.forEach(g=>{const fp=shapeIn(g,'top').map(q=>P(...q));doc.setFillColor(232,243,250);doc.setDrawColor(90);doc.setLineWidth(.2);poly(fp,'FD');});
   const gl=new Map();gut.forEach(g=>{const R=g.gut.R;if(R&&!gl.has(R.id))gl.set(R.id,R);});
   gl.forEach(R=>{const a=P(R.xm,R.ya),b=P(R.xm,R.yb),cy=(a[1]+b[1])/2;doc.setFont('helvetica','bold');doc.setFontSize(6);doc.setTextColor(30);doc.text('CALHA',a[0]+1,cy+4,{angle:90});});
-  doc.setDrawColor(220,30,60);doc.setLineWidth(.22);ctv.forEach(p=>{const fp=shapeIn(p,'top');let a=null,b=null,dm=-1;fp.forEach(q=>fp.forEach(r=>{const d=Math.hypot(q[0]-r[0],q[1]-r[1]);if(d>dm){dm=d;a=q;b=r;}}));if(a){const A_=P(...a),B_=P(...b);doc.line(A_[0],A_[1],B_[0],B_[1]);}});
-  T.forEach(t=>{const a=P(t.x0,t.y-t.th/2),b=P(t.x1,t.y+t.th/2);doc.setFillColor(222,160,95);doc.setDrawColor(70,45,20);doc.setLineWidth(.15);poly([a,[b[0],a[1]],b,[a[0],b[1]]],'FD');
+  doc.setDrawColor(220,30,60);doc.setFillColor(250,215,220);doc.setLineWidth(.15);ctv.forEach(p=>poly(shapeIn(p,'top').map(q=>P(...q)),'FD'));
+  T.forEach(t=>{t.ps.forEach(p=>{doc.setFillColor(...soft(rgbH(mat(p.mat).color),.1));doc.setDrawColor(70,45,20);doc.setLineWidth(.12);poly(shapeIn(p,'top').map(q=>P(...q)),'FD');});const b=P(t.x1,t.y+t.th/2);
     doc.setFont('helvetica','bold');doc.setFontSize(N>=125?4.8:6);if(t.name){doc.setTextColor(20);doc.text(t.name.toUpperCase(),b[0]-.5,b[1]+2.2,{align:'right'});}else{doc.setTextColor(200,30,30);doc.text('SEM NOME',b[0]-.5,b[1]+2.2,{align:'right'});}});
-  if(cut){const hz=cut.axis==='front',e=10/k,l0=Math.max(cut.lo,(hz?bx0:by0)-e),l1=Math.min(cut.hi,(hz?bx1:by1)+e),a=hz?P(l0,cut.pos):P(cut.pos,l0),b=hz?P(l1,cut.pos):P(cut.pos,l1);doc.setDrawColor(20);doc.setLineWidth(.3);doc.setLineDashPattern([5,1.2,.8,1.2],0);doc.line(a[0],a[1],b[0],b[1]);doc.setLineDashPattern([],0);
+  if(cut){const hz=cut.axis==='front',e=34/k,l0=(hz?bx0:by0)-e,l1=(hz?bx1:by1)+e,a=hz?P(l0,cut.pos):P(cut.pos,l0),b=hz?P(l1,cut.pos):P(cut.pos,l1);doc.setDrawColor(20);doc.setLineWidth(.3);doc.setLineDashPattern([5,1.2,.8,1.2],0);doc.line(a[0],a[1],b[0],b[1]);doc.setLineDashPattern([],0);
     [a,b].forEach(q=>{doc.setLineWidth(.8);const dx=hz?0:(cut.dir>0?1:-1)*5,dy=hz?(cut.dir>0?1:-1)*5:0;doc.line(q[0]-(hz?3:0),q[1]-(hz?0:3),q[0]+(hz?3:0),q[1]+(hz?0:3));doc.setLineWidth(.3);doc.line(q[0],q[1],q[0]+dx,q[1]+dy);
       doc.setFont('helvetica','bold');doc.setFontSize(10);doc.text(cut.name,q[0]+dx*1.3+(hz?0:1),q[1]+dy*1.3+(hz?-1:1),{align:'center'});});}
   // cotas: espaçamentos iguais em sequência viram uma cota só ("10 x 1.200"); trechos curtos têm o texto deslocado para não encavalar
