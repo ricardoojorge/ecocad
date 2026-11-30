@@ -126,6 +126,17 @@ td.n{text-align:right;font-family:var(--font-num)}
 .osn .row2{display:flex;gap:6px;padding:4px 6px}
 .osn .row2 button{flex:1;display:block;text-align:center;font-size:12px;padding:5px;border:1px solid var(--line);border-radius:5px}
 .osn h4{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin:4px 8px}
+#layer-menu{min-width:340px;max-height:70vh;overflow:auto}
+.lyr{display:flex;align-items:center;gap:4px;padding:1px 4px;border-radius:5px}
+.lyr:hover{background:var(--grid)}
+.lyr label{flex:1;display:flex;align-items:center;gap:6px;padding:4px;cursor:pointer;font-size:13px;min-width:0}
+.lyr label .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lyr label small{color:var(--muted);font-size:11.5px}
+.lyr .tw{width:14px;text-align:center;color:var(--muted);cursor:pointer}
+.lyr.sub{padding-left:26px}
+.lyr.off .nm{color:var(--muted);text-decoration:line-through}
+.lyr button{display:block;border:1px solid var(--line);background:transparent;border-radius:4px;padding:2px 6px;font-size:11.5px;cursor:pointer}
+.lyr button:hover{background:var(--panel)}
 .menu-list hr{border:0;border-top:1px solid var(--line);margin:4px 0;width:100%}
 .dlg{position:fixed;inset:0;z-index:50;background:rgba(10,14,13,.45);display:grid;place-items:center;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 .dlg-box{background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:18px;width:min(460px,100%);display:flex;flex-direction:column;gap:12px;box-shadow:0 20px 50px rgba(0,0,0,.3)}
@@ -198,7 +209,9 @@ td.n{text-align:right;font-family:var(--font-num)}
     <button class="btn ib" data-cmd="erase" data-ic="erase" data-tip="Apagar (ERASE) · E"></button>
   </div>
   <div class="grp">
-    <button class="btn ib on" id="tiles" data-ic="roof" data-tip="Mostrar/ocultar telhas · TLH"></button>
+    <div class="menu"><button class="btn ib" id="layers" data-ic="layers" data-tip="Layers: mostrar/ocultar por tipo e material · LA"></button>
+      <div class="menu-list osn left" id="layer-menu" hidden></div></div>
+    <button class="btn ib on" id="tiles" data-ic="roof" data-tip="Mostrar/ocultar telhas e cumeeiras · TLH"></button>
     <button class="btn ib on" id="ortho" data-ic="ortho" data-tip="Orto · F8"></button>
     <div class="menu"><button class="btn ib wide" id="polar" data-ic="polar" data-tip="Polar · F10 (seta: ângulo)"></button>
       <div class="menu-list osn" id="polar-menu" hidden></div></div>
@@ -259,6 +272,7 @@ td.n{text-align:right;font-family:var(--font-num)}
       <code>TELHA</code><span>Paginação das telhas de fibrocimento na água clicada; gera as terças nos apoios (calha, recobrimentos, vão máximo)</span>
       <code>TLM</code><span>Telha a telha: digita o comprimento de cada telha da fiada (U desfaz) e depois replica as fiadas nos panos escolhidos</span>
       <code>CUM</code><span>Cumeeiras: acha os cumes onde duas águas de telha se encontram e lança as peças (normal, universal ou articulada) sobre as telhas</span>
+      <code>LA</code><span>Layers: liga/desliga por tipo (madeira, terças, contraventamento, paredes, telhas…) e por material; Sel. seleciona a layer inteira, Só mostra só ela</span>
       <code>TLH</code><span>Mostrar / ocultar as telhas e cumeeiras</span>
       <code>ENGASTE</code><span>Ponta da tesoura embutida na parede: bolsão cortado e preenchido com concreto (2D, 3D e volume em m³)</span>
       <code>LINHAL</code><span>Tábua de pé contínua nos montantes: clique o montante, a 1ª tesoura (na altura do linhal) e a última; emendas sobre montantes, peças de até 2,5 m</span>
@@ -330,7 +344,7 @@ td.n{text-align:right;font-family:var(--font-num)}
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script>
 // versão do EcoCAD (muda a cada atualização publicada)
-const APP_VER='2026.11.30-04';
+const APP_VER='2026.11.30-05';
 // ================= dados =================
 // Cada peça pertence a uma vista: top (planta), front (frontal, plano XZ) ou side (lateral, plano YZ).
 // Coordenadas da peça (x1,y1,x2,y2) são as do desenho 2D da sua vista (y da tela para baixo).
@@ -388,8 +402,17 @@ const fmmT=v=>(Math.round(v*1000)/100).toLocaleString('pt-BR',{maximumFractionDi
 const pairOf=p=>p&&p.pair?S.pieces.find(q=>q.pair===p.pair&&q.id!==p.id&&q.gid===p.gid&&q.gi===p.gi):null;
 // ---- visibilidade: plano ativo nas vistas Frontal/Lateral + isolar/ocultar ----
 let depthMode='faint',hiddenIds=new Set(),isoIds=null;const DEPTH_TOL=15; // ±150 mm em volta do plano ativo
-let showTiles=true;
-const shownHI=p=>!hiddenIds.has(p.id)&&(!isoIds||isoIds.has(p.id))&&(showTiles||(mat(p.mat).kind!=='tile'&&mat(p.mat).kind!=='ridge'));
+// ---- LAYERS: automáticas, por tipo de objeto (layer) e material (sub-layer); telhas também por comprimento ----
+const LAYERS=[['tes','Madeira (tesouras e outras peças)'],['terca','Terças e suportes'],['ctv','Contraventamento'],['lnh','Linhal'],['con','Conectores'],
+  ['par','Paredes'],['laj','Lajes'],['eng','Concreto do engaste'],['tel','Telhas'],['cum','Cumeeiras'],['out','Outros']];
+function layerOf(p){const m=mat(p.mat);let c='tes';
+  if(m.plate)c='con';else if(m.kind==='tile')c='tel';else if(m.kind==='ridge')c='cum';else if(m.kind==='wall')c='par';else if(m.kind==='slab')c='laj';else if(m.kind==='fill')c='eng';else if(m.kind)c='out';
+  else if(p.terca||p.suporte)c='terca';else if(p.ctv)c='ctv';else if(p.lnh)c='lnh';
+  let sub=m.id,nm=m.name;if(c==='tel'){const L=Math.round(len3(p)*10)/10;sub=m.id+'|'+L;nm=m.name.replace(/^Telha ondulada /i,'')+' · '+fmm(L)+' mm';}
+  return{c,sub:c+'|'+sub,nm};}
+const layOff=()=>S.layOff||(S.layOff={});
+const layHidden=p=>{const o=S.layOff;if(!o)return false;const L=layerOf(p);return!!(o[L.c]||o[L.sub]);};
+const shownHI=p=>!hiddenIds.has(p.id)&&(!isoIds||isoIds.has(p.id))&&!layHidden(p);
 function activePlane(){return toMod(parseFloat($('zbase').value)||0);}
 function inBand(p){if(VIEW==='top'||depthMode==='all')return true;const P=activePlane(),k=VIEW==='front'?1:0;let lo=1e9,hi=-1e9;corners3(p).forEach(W=>{if(W[k]<lo)lo=W[k];if(W[k]>hi)hi=W[k];});return hi>=P-DEPTH_TOL&&lo<=P+DEPTH_TOL;}
 function vis(p){if(!shownHI(p))return'off';
@@ -566,7 +589,7 @@ const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim
 const selPieces=()=>[...sel].map(byId).filter(Boolean);
 const same=p=>p.view===VIEW;
 
-const ALIAS={cum:'ridge',cumeeira:'ridge',cumeeiras:'ridge',tlm:'tilem',telha1:'tilem',telhaatelha:'tilem',telha:'roof',tl:'roof',telhas:'roof',pag:'roof',tlh:'tiles',engaste:'engaste',eng:'engaste',lh:'linhal',linhal:'linhal',ctv:'contrav',contrav:'contrav',contraventamento:'contrav',travamento:'contrav',corte:'section',section:'section',sec:'section',l:'line',line:'line',pl:'pline',pline:'pline',polyline:'pline',laje:'slab',lj:'slab',slab:'slab',pil:'post',post:'post',
+const ALIAS={la:'layers',layer:'layers',layers:'layers',camadas:'layers',cum:'ridge',cumeeira:'ridge',cumeeiras:'ridge',tlm:'tilem',telha1:'tilem',telhaatelha:'tilem',telha:'roof',tl:'roof',telhas:'roof',pag:'roof',tlh:'tiles',engaste:'engaste',eng:'engaste',lh:'linhal',linhal:'linhal',ctv:'contrav',contrav:'contrav',contraventamento:'contrav',travamento:'contrav',corte:'section',section:'section',sec:'section',l:'line',line:'line',pl:'pline',pline:'pline',polyline:'pline',laje:'slab',lj:'slab',slab:'slab',pil:'post',post:'post',
   m:'move',move:'move',co:'copy',cp:'copy',copy:'copy',ro:'rotate',rotate:'rotate',mi:'mirror',mirror:'mirror',
   ar:'array',array:'array',o:'offset',offset:'offset',tr:'trim',trim:'trim',ex:'extend',extend:'extend',
   f:'fillet',fillet:'fillet',ma:'matchprop',matchprop:'matchprop',di:'dist',dist:'dist',
@@ -574,7 +597,7 @@ const ALIAS={cum:'ridge',cumeeira:'ridge',cumeeiras:'ridge',tlm:'tilem',telha1:'
   novo:'newp',new:'newp',imp:'import',import:'import',exp:'export',export:'export',save:'save',qsave:'save',open:'open',
   iso:'isolate',isolar:'isolate',oc:'hide',ocultar:'hide',hide:'hide',mt:'showall',mostrar:'showall',unhide:'showall',unisolate:'showall',pp:'prodsheet',prancha:'prodsheet',em:'splice',emenda:'splice',br:'splice',ea:'autosplice',emendas:'autosplice',j:'weld',join:'weld',sd:'weld',soldar:'weld',rec:'rect',rectang:'rect',rect:'rect',cn:'plate',conector:'plate',g:'group',group:'group',xl:'grid',xline:'grid',grade:'grid',sc:'scale',scale:'scale',rm:'refmove',refmove:'refmove',rc:'refcal',refcal:'refcal',
   pla:'v-top',planta:'v-top',fr:'v-front',frontal:'v-front',la:'v-side',lateral:'v-side'};
-const NAME={newp:'NOVO',ridge:'CUMEEIRA',tilem:'TELHA A TELHA',roof:'TELHA',tiles:'TELHAS',engaste:'ENGASTE',linhal:'LINHAL',contrav:'CONTRAV',section:'CORTE',line:'LINE',pline:'PLINE',slab:'LAJE',post:'PILAR',move:'MOVE',copy:'COPY',rotate:'ROTATE',mirror:'MIRROR',array:'ARRAY',
+const NAME={layers:'LAYER',newp:'NOVO',ridge:'CUMEEIRA',tilem:'TELHA A TELHA',roof:'TELHA',tiles:'TELHAS',engaste:'ENGASTE',linhal:'LINHAL',contrav:'CONTRAV',section:'CORTE',line:'LINE',pline:'PLINE',slab:'LAJE',post:'PILAR',move:'MOVE',copy:'COPY',rotate:'ROTATE',mirror:'MIRROR',array:'ARRAY',
   offset:'OFFSET',trim:'TRIM',extend:'EXTEND',fillet:'FILLET',matchprop:'MATCHPROP',dist:'DIST',erase:'ERASE',fit:'ENCAIXE',scale:'SCALE',grid:'XLINE',group:'TESOURA MATRIZ',isolate:'ISOLAR',hide:'OCULTAR',plate:'CONECTOR',rect:'RECTANG',weld:'SOLDAR',splice:'EMENDA',autosplice:'EMENDAS AUTOMÁTICAS',refmove:'REFMOVE',refcal:'REFCAL'};
 const NEEDSEL=['move','copy','rotate','mirror','array','erase','scale','group','isolate','hide','autosplice'];
 const NUMSTEP=['tmL','lhL','cvL','p2','dest','angle','dist','count','calv','factor','rnew','cn2','rc2','em1'];
@@ -638,6 +661,7 @@ function run(name){
   lastCmd=name;cmd={name,step:null};
   if(name==='line'||name==='pline'){const m0=mat(S.mat);if(m0.post||m0.plate){const m=S.mats.find(x=>!x.post&&!x.plate);S.mat=m.id;renderMats();}cmd.step='p1';cmd.pts=[];cmd.ids=[];}
   else if(name==='tiles'){cmd=null;toggleTiles();return;}
+  else if(name==='layers'){cmd=null;refresh();toggleLayers(true);return;}
   else if(name==='ridge'){cmd=null;refresh();askRidge();return;}
   else if(name==='tilem'){if(VIEW!=='front'){leaveCut();setView('front');renderCutTabs();cmd={name:'tilem'};}cmd.step='tm1';}
   else if(name==='roof'){if(VIEW!=='front'){leaveCut();setView('front');renderCutTabs();cmd={name:'roof'};}cmd.step='rf1';}
@@ -882,7 +906,7 @@ function xGeom0(A,B,Lwant){const q={view:'side',mat:S.mat,rot:xRot()},d=dims(q),
   return{zlo:best.zlo,zhi:best.zhi,Lc,Ldef,Lcap,bw,bt};}
 function xPieces(A,B,L){const g=xGeom(A,B,L);if(!g||g.err)return[];L=Math.min(L||g.Ldef,g.Lcap);const xm=(A.xm+B.xm)/2,wm=Math.max(A.wm,B.wm),out=[];
   [[g.zlo,g.zhi,1],[g.zhi,g.zlo,-1]].forEach(([za,zb,sd])=>{const u1=A.yc,v1=-za,u2=B.yc,v2=-zb,mu=(u1+u2)/2,mv=(v1+v2)/2,l=Math.hypot(u2-u1,v2-v1)||1,du=(u2-u1)/l*L/2,dv=(v2-v1)/l*L/2;
-    out.push({view:'side',mat:S.mat,rot:xRot(),x1:mu-du,y1:mv-dv,x2:mu+du,y2:mv+dv,z:xm+sd*(wm/2+g.bt/2),z2:xm+sd*(wm/2+g.bt/2)});});
+    out.push({view:'side',mat:S.mat,rot:xRot(),ctv:1,x1:mu-du,y1:mv-dv,x2:mu+du,y2:mv+dv,z:xm+sd*(wm/2+g.bt/2),z2:xm+sd*(wm/2+g.bt/2)});});
   return out;}
 function placeX(A,B,L){const g=xGeom(A,B,L);if(!g||g.err){msg(g?g.err:'Não foi possível montar o X.',7000);return;}if(L>CV_LMAX+.01)msg(`Peça limitada a ${fmm(CV_LMAX)} mm.`,5000);
   L=Math.min(L||g.Ldef,g.Lcap);const P=xPieces(A,B,L);if(!P.length){msg('Não foi possível montar o X.');return;}push();P.forEach(q=>S.pieces.push({...q,id:S.nid++}));changed();
@@ -890,7 +914,29 @@ function placeX(A,B,L){const g=xGeom(A,B,L);if(!g||g.err){msg(g?g.err:'Não foi 
   msg(`X criado: 2 peças de ${fmm(L)} mm (inclinação ${ang}°), uma em cada face do montante, de ${fmm(g.zlo)} a ${fmm(g.zhi)} mm de altura. Próximo par de montantes ou Enter para sair.`,8000);
   cmd.lastX={A,B,L};cmd.A=cmd.B=null;cmd._xg=null;cmd.step='cv1';sel.clear();typed='';refresh();}
 // ---- TELHADO: paginação de telhas de fibrocimento → terças nos apoios → camada de telhas que liga/desliga ----
-function toggleTiles(){showTiles=!showTiles;const b=$('tiles');if(b)b.classList.toggle('on',showTiles);refresh();msg(showTiles?'Telhas visíveis':'Telhas ocultas (TLH mostra de novo)');}
+function toggleTiles(){const o=layOff(),on=!!(o.tel||o.cum);o.tel=o.cum=!on;layersChanged();msg(on?'Telhas e cumeeiras visíveis':'Telhas e cumeeiras ocultas (TLH mostra de novo)');}
+function layersChanged(){const o=layOff();Object.keys(o).forEach(k=>{if(!o[k])delete o[k];});[...sel].forEach(id=>{const p=byId(id);if(p&&layHidden(p))sel.delete(id);});
+  const b=$('tiles');if(b)b.classList.toggle('on',!(o.tel||o.cum));const lb=$('layers');if(lb)lb.classList.toggle('on',Object.keys(o).length>0);save();refresh();if(!$('layer-menu').hidden)renderLayers();}
+function renderLayers(){const m=$('layer-menu'),o=layOff(),G=new Map();
+  S.pieces.forEach(p=>{const L=layerOf(p);let g=G.get(L.c);if(!g){g={n:0,subs:new Map()};G.set(L.c,g);}g.n++;const sb=g.subs.get(L.sub)||{nm:L.nm,n:0};sb.n++;g.subs.set(L.sub,sb);});
+  const open=m._open||(m._open=new Set());
+  const row=(k,nm,n,lvl,par)=>`<div class="lyr${lvl?' sub':''}${o[k]||(par&&o[par])?' off':''}"><label><input type="checkbox" data-ly="${esc(k)}" ${o[k]?'':'checked'} ${par&&o[par]?'disabled':''}>${lvl?'':`<span class="tw" data-tw="${esc(k)}">${open.has(k)?'▾':'▸'}</span>`}<span class="nm">${esc(nm)}</span><small>${n}</small></label>`+
+    `<button type="button" data-sel="${esc(k)}" title="Selecionar os objetos desta layer (E apaga)">Sel.</button><button type="button" data-only="${esc(k)}" title="Mostrar só esta">Só</button></div>`;
+  let h='<h4>Layers · LA</h4>';
+  LAYERS.forEach(([k,nm])=>{const g=G.get(k);if(!g)return;h+=row(k,nm,g.n,0);if(open.has(k))[...g.subs].sort((a,b)=>a[1].nm.localeCompare(b[1].nm,'pt-BR',{numeric:true})).forEach(([sk,sb])=>h+=row(sk,sb.nm,sb.n,1,k));});
+  if(!G.size)h+='<p class="hint" style="margin:6px 8px">Nenhum objeto desenhado.</p>';
+  h+=`<div class="row2"><button type="button" data-lall="1">Mostrar todas</button><button type="button" data-lclose="1">Fechar</button></div>`;
+  m.innerHTML=h;
+  m.querySelectorAll('[data-tw]').forEach(t=>t.onclick=e=>{e.preventDefault();e.stopPropagation();const k=t.dataset.tw;open.has(k)?open.delete(k):open.add(k);renderLayers();});
+  m.querySelectorAll('input[data-ly]').forEach(i=>i.onchange=()=>{o[i.dataset.ly]=!i.checked;layersChanged();});
+  const match=(p,k)=>{const L=layerOf(p);return L.c===k||L.sub===k;};
+  m.querySelectorAll('[data-sel]').forEach(b=>b.onclick=()=>{const k=b.dataset.sel;if(o[k]){o[k]=false;}const c=k.split('|')[0];if(o[c]&&k!==c){o[c]=false;G.get(c).subs.forEach((_,sk)=>{if(sk!==k)o[sk]=true;});}
+    layersChanged();sel.clear();S.pieces.forEach(p=>{if(match(p,k)&&vis(p)!=='off')sel.add(p.id);});refresh();msg(`${sel.size} objeto${sel.size===1?'':'s'} selecionado${sel.size===1?'':'s'} (${b.closest('.lyr').querySelector('.nm').textContent}). E ou Delete apaga.`,7000);});
+  m.querySelectorAll('[data-only]').forEach(b=>b.onclick=()=>{const k=b.dataset.only,c=k.split('|')[0];Object.keys(o).forEach(x=>delete o[x]);
+    LAYERS.forEach(([x])=>{if(x!==c)o[x]=true;});if(k!==c)G.get(c).subs.forEach((_,sk)=>{if(sk!==k)o[sk]=true;});layersChanged();msg('Só a layer '+b.closest('.lyr').querySelector('.nm').textContent+' visível. LA › Mostrar todas volta.',6000);});
+  m.querySelector('[data-lall]').onclick=()=>{Object.keys(o).forEach(x=>delete o[x]);layersChanged();};
+  m.querySelector('[data-lclose]').onclick=()=>{m.hidden=true;};}
+function toggleLayers(on){const m=$('layer-menu');if(on===undefined)on=m.hidden;closeTrackMenus();m.hidden=!on;if(on)renderLayers();}
 const TILE_DEF={esp:6,util:85,total:110,lens:'1220, 1530, 1830, 2130, 2440, 3050, 3660',over:10,cal:30,top:0,lat:10,lmax:250};
 const ONDA_H=5.1,ONDA_P=17.7; // telha ondulada: altura da onda 51 mm, passo 177 mm (6 ondas em 1,10 m)
 function tileMat(esp){const id='telha_fc'+esp;let m=S.mats.find(x=>x.id===id);if(!m){m={id,name:`Telha ondulada fibrocimento ${esp} mm`,b:110,h:ONDA_H,esp:esp/10,len:0,color:'#a9b0b4',kind:'tile'};S.mats.push(m);renderMats();}
@@ -1197,7 +1243,7 @@ function lhGeom(A,B,zc0,Lmax){const ck='lh|'+A.p.id+'|'+B.p.id+'|'+zc0.toFixed(1
     let zc=null,sd=1;for(let dz=0;dz<=200&&zc==null;dz+=.5)for(const z of dz?[zc0+dz,zc0-dz]:[zc0])for(const s2 of[1,-1]){if(zc==null&&free(s2,z)){zc=z;sd=s2;}}
     if(zc==null)return{err:'Não há altura livre em todos os montantes para o linhal (diagonais, conectores ou X ocupam tudo).'};
     const plane=xm+sd*(wm/2+bt/2);
-    return{zc,sd,plane,seg,pieces:seg.map(([a,b],i)=>({view:'side',mat:S.mat,rot:xRot(),x1:a,y1:-(zc+zOf(i)),x2:b,y2:-(zc+zOf(i)),z:plane,z2:plane}))};})();
+    return{zc,sd,plane,seg,pieces:seg.map(([a,b],i)=>({view:'side',mat:S.mat,rot:xRot(),lnh:1,x1:a,y1:-(zc+zOf(i)),x2:b,y2:-(zc+zOf(i)),z:plane,z2:plane}))};})();
   if(cmd)(cmd._xg=cmd._xg||{})[ck]=r;return r;}
 function placeLinhal(A,B,zc0,Lmax){const g=lhGeom(A,B,zc0,Lmax);if(g.err){msg(g.err,7000);return;}push();g.pieces.forEach(q=>S.pieces.push({...q,id:S.nid++}));changed();
   const moved=Math.abs(g.zc-zc0)>.25;msg(`Linhal criado: ${g.seg.length} tábua${g.seg.length>1?'s':''} (${g.seg.map(([a,b])=>fmm(b-a)).join(' + ')} mm), de pé, na altura ${fmm(g.zc)} mm${moved?' (ajustada para fugir de diagonal, conector ou X)':''}. Próximo linhal ou Enter para sair.`,9000);
@@ -1449,7 +1495,8 @@ function renderPolarMenu(){const m=$('polar-menu');
 function setPolar(on){polar=on;if(on)ortho=false;saveOsn();syncTrackBtns();const pc=$('pol-on');if(pc)pc.checked=polar;msg(polar?`Polar ligado · ${String(polarInc).replace('.',',')}°`:'Polar desligado');draw();}
 $('polar').onclick=e=>{if(caretHit($('polar'),e)){const h=$('polar-menu').hidden;closeTrackMenus();if(h){renderPolarMenu();$('polar-menu').hidden=false;}return;}setPolar(!polar);};
 $('polar').oncontextmenu=e=>{e.preventDefault();closeTrackMenus();renderPolarMenu();$('polar-menu').hidden=false;};
-document.addEventListener('pointerdown',e=>{if(!e.target.closest||!e.target.closest('#osnap-menu,#polar-menu,#snap,#polar'))closeTrackMenus();});
+document.addEventListener('pointerdown',e=>{if(!e.target.closest||!e.target.closest('#osnap-menu,#polar-menu,#snap,#polar'))closeTrackMenus();if(e.target.closest&&!e.target.closest('#layer-menu,#layers')&&!e.target.closest('#plan,#view3d,canvas'))$('layer-menu').hidden=true;});
+$('layers').onclick=()=>toggleLayers();
 $('snap').onclick=e=>{if(e&&caretHit($('snap'),e)){const h=$('osnap-menu').hidden;closeTrackMenus();if(h){renderOsnMenu();$('osnap-menu').hidden=false;}return;}snap=!snap;syncTrackBtns();msg(snap?'Osnap ligado':'Osnap desligado');};
 $('snap').oncontextmenu=e=>{e.preventDefault();closeTrackMenus();renderOsnMenu();$('osnap-menu').hidden=false;};
 $('undo').onclick=undo;
@@ -2434,6 +2481,7 @@ function loadProject(o){
   const ex={...o};['app','formato','salvoEm'].forEach(k=>delete ex[k]);
   S={...ex,mats:Array.isArray(o.mats)&&o.mats.length?o.mats:DEF_MATS.slice(),pieces:o.pieces,mat:o.mat||'viga',nid:o.nid||(Math.max(0,...o.pieces.map(p=>p.id||0))+1),name:o.name||'',refs:o.refs,groups:o.groups&&typeof o.groups==='object'?o.groups:{},cuts:Array.isArray(o.cuts)?o.cuts:[]};
   ensureRefs();S.pieces.forEach(p=>{if(!p.view)p.view='top';});hist.length=0;sel.clear();selR.clear();cmd=null;typed='';refSig='';
+  {const lo=S.layOff||{},b=$('tiles');if(b)b.classList.toggle('on',!(lo.tel||lo.cum));const lb=$('layers');if(lb)lb.classList.toggle('on',Object.keys(lo).length>0);if(!$('layer-menu').hidden)renderLayers();}
   $('pname').value=S.name;activeCut=null;['front','side'].forEach(v=>VIEWS[v].mx=1);renderCutTabs();renderMats();VIEWS3.forEach(v=>VIEWS[v].init=false);VIEWS[VIEW].init=true;changed();fit2d();fit3d();
 }
 
@@ -3121,6 +3169,7 @@ const IC={
   grid:'<path d="M17 9v12M3 17h12" stroke-dasharray="4 2"/><circle cx="17" cy="5.5" r="3.2"/><circle cx="5.5" cy="7" r="3.2"/><path d="M5.5 10.2V17"/>',
   snap:'<rect x="7" y="7" width="10" height="10"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>',
   gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/><circle cx="12" cy="12" r="6.5"/>',
+  layers:'<path d="M12 3 3 8l9 5 9-5z"/><path d="m3 12 9 5 9-5"/><path d="m3 16 9 5 9-5"/>',
   roof:'<path d="M3 12 12 5l9 7"/><path d="M5 11v8h14v-8"/><path d="M8 14h8M8 17h8"/>',
   maxi:'<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
   mini:'<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>',
