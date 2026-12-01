@@ -378,7 +378,7 @@ td.n{text-align:right;font-family:var(--font-num)}
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script>
 // versão do EcoCAD (muda a cada atualização publicada)
-const APP_VER='2026.12.01-12';
+const APP_VER='2026.12.01-13';
 // ================= dados =================
 // Cada peça pertence a uma vista: top (planta), front (frontal, plano XZ) ou side (lateral, plano YZ).
 // Coordenadas da peça (x1,y1,x2,y2) são as do desenho 2D da sua vista (y da tela para baixo).
@@ -3744,10 +3744,14 @@ function ldrDraw(doc,u,F,fs){const p=F(...u.p),q=F(...u.q),dir=q[0]>=p[0]?1:-1,s
 // nome do elemento embaixo da seta (para já sugerir o texto)
 function elemNameAt(b,loc){let m,axis='top';try{m=lM(b,loc);}catch(_){return'';}
   if(DXS.ident){if(VIEW!=='top'||activeCut)axis=null;}else if(b==='corte')axis=null;else if(b.startsWith('vp:')){const v=layVP(b);if(!v||(v.src||'top')!=='top')axis=null;}
-  const shp=p=>axis?shapeIn(p,'top'):(DXS.ident?shape2(p):null);const f=DXS.ident?null:curSheet(DXS.L),hid=p=>{if(DXS.ident)return!isOn(p);const o=f&&b==='planta'?f.lay:S.layOff;if(!o)return false;const L=layerOf(p);return!!(o[L.c]||o[L.sub]);};
-  const cand=S.pieces.filter(p=>!hid(p)).map(p=>{const fp=shp(p);return fp&&fp.length>2&&inPoly(fp,m[0],m[1])?p:null;}).filter(Boolean);if(!cand.length)return'';
+  // só o que está aparecendo onde a seta foi posta (layers da folha, da janela ou do modelo)
+  const shp=p=>axis?shapeIn(p,'top'):(DXS.ident?shape2(p):null);const f=DXS.ident?null:curSheet(DXS.L),vpo=!DXS.ident&&b.startsWith('vp:')?layVP(b):null;
+  const hid=p=>{if(DXS.ident&&(!isOn(p)||layHidden(p)))return true;const o=DXS.ident?S.layOff:vpo?vpo.lay:f&&b==='planta'?f.lay:S.layOff;if(!o)return false;const L=layerOf(p);return!!(o[L.c]||o[L.sub]);};
+  // perto da seta (8 px), e entre os que estão perto vale o elemento mais "fino" (contraventamento antes de telha, etc.)
+  const tp=8/DXS.k(),m2=lM(b,[loc[0]+tp,loc[1]]),tol=Math.hypot(m2[0]-m[0],m2[1]-m[1]);
+  const cand=S.pieces.filter(p=>!hid(p)).map(p=>{const fp=shp(p);if(!fp||fp.length<2)return null;const d=fp.length>2?distPoly(fp,m[0],m[1]):tol*2;return d<=tol?(p._d=d,p):null;}).filter(Boolean);if(!cand.length)return'';
   const LC_=p=>layerOf(p).c,sec=p=>{const mt=mat(p.mat);return`${fmm(Math.min(mt.b,mt.h))}X${fmm(Math.max(mt.b,mt.h))}`;},pr=p=>LC_(p)==='ctv'?0:LC_(p)==='lnh'?1:LC_(p)==='terca'?2:mat(p.mat).kind==='gutter'?3:mat(p.mat).kind==='flash'?4:mat(p.mat).kind==='ridge'?5:!mat(p.mat).kind&&!p.suporte?6:mat(p.mat).kind==='tile'?7:8;
-  const p=cand.sort((a,c)=>pr(a)-pr(c))[0],mt=mat(p.mat);
+  const p=cand.sort((a,c)=>pr(a)-pr(c)||a._d-c._d)[0],mt=mat(p.mat);cand.forEach(q=>delete q._d);
   if(LC_(p)==='ctv')return`CONTRAVENTAMENTO ${sec(p)}MM`;if(LC_(p)==='lnh')return`LINHAL ${sec(p)}MM`;if(p.terca){const n=tercaNums().of(p);return`TERÇA${n?' '+String(n).padStart(2,'0'):''} ${sec(p)}MM`;}
   if(mt.kind==='gutter')return'CALHA';if(mt.kind==='flash')return p.sh&&p.sh.tipo==='ping'?'PINGADEIRA':'RUFO';if(mt.kind==='ridge')return'CUMEEIRA';
   if(mt.kind==='tile'){const it=tileLegend().get(tileKey(p));return`TELHA${it?' '+String(it.n).padStart(2,'0'):''} ${String(mt.name).toUpperCase()}`;}
