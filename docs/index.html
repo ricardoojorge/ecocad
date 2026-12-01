@@ -129,7 +129,7 @@ td.n{text-align:right;font-family:var(--font-num)}
 .osn .row2 button{flex:1;display:block;text-align:center;font-size:12px;padding:5px;border:1px solid var(--line);border-radius:5px}
 .osn h4{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin:4px 8px}
 .lay-ov{position:fixed;z-index:40;display:flex;background:var(--bg)}
-.lay-lyr{display:grid;gap:2px;margin:4px 0;font-size:12.5px}.lay-lyr label{display:flex;gap:6px;align-items:center}
+.lay-lyr{display:grid;gap:2px;margin:4px 0;font-size:12.5px}.lay-lyr label{display:flex;gap:6px;align-items:center}.lay-lyr label.on{font-weight:700}.lay-lyr .pbtn{padding:0 6px}
 .lay-ted{position:absolute;z-index:3;font:600 13px Helvetica,Arial,sans-serif;padding:2px 5px;border:2px solid #1e88e5;border-radius:3px;background:#fff;color:#111}
 .lay-zoom{position:absolute;right:10px;bottom:10px;display:flex;gap:4px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:3px 5px}
 .lay-zoom span{min-width:44px;text-align:center;font-size:12px;color:var(--muted)}
@@ -378,7 +378,7 @@ td.n{text-align:right;font-family:var(--font-num)}
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script>
 // versão do EcoCAD (muda a cada atualização publicada)
-const APP_VER='2026.12.01-01';
+const APP_VER='2026.12.01-02';
 // ================= dados =================
 // Cada peça pertence a uma vista: top (planta), front (frontal, plano XZ) ou side (lateral, plano YZ).
 // Coordenadas da peça (x1,y1,x2,y2) são as do desenho 2D da sua vista (y da tela para baixo).
@@ -3433,7 +3433,7 @@ async function buildProductionPDF(){
     const fld=(lbl,val,x,y,w)=>{doc.setFontSize(5.2);doc.setTextColor(110);doc.text(lbl,x,y);doc.setFontSize(7.2);doc.setTextColor(25);doc.text(doc.splitTextToSize(String(val||'—'),w)[0],x,y+3.2);};
     const bx=c3+3,bwid=cE-c3-6;doc.setDrawColor(150);doc.setLineWidth(.15);[fy+15,fy+23,fy+31,fy+39].forEach(y=>doc.line(c3,y,cE,y));
     fld('CLIENTE',sh.cli,bx,fy+18,bwid);fld('OBRA',sh.obra,bx,fy+26,bwid);fld('TÍTULO','TESOURAS PARA PRODUÇÃO',bx,fy+34,bwid*.62);fld('PROJETISTA',sh.proj,bx+bwid*.64,fy+34,bwid*.36);
-    const q4=bwid/5;[['ESCALA','SEM ESCALA'],['MEDIDAS','mm'],['DATA',sh.data],['REVISÃO',sh.rev],['FOLHA',`${String(gidx+1).padStart(2,'0')}/${String(G.length).padStart(2,'0')}`]].forEach(([l,v],i)=>fld(l,v,bx+i*q4,fy+42,q4-1));
+    const q4=bwid/5;[['ESCALA','SEM ESCALA'],['MEDIDAS','mm'],['DATA',sh.data],['REVISÃO',sh.rev],['FOLHA',(()=>{const D=S.layouts&&S.layouts.dist,off=D&&D.sheets?D.sheets.filter(f=>f.on).length:0;return`${String(off+gidx+1).padStart(2,'0')}/${String(off+G.length).padStart(2,'0')}`;})()]].forEach(([l,v],i)=>fld(l,v,bx+i*q4,fy+42,q4-1));
     doc.setFontSize(5.2);doc.setTextColor(110);doc.text((sh.revo||'').toUpperCase(),cE-3,PH-M-1.5,{align:'right'});doc.setTextColor(30);
   });
   msg(`${G.length} prancha(s) A4 geradas.`,5000);
@@ -3447,7 +3447,16 @@ async function buildDistPDF(){
   if(!fr.length&&!walls.length){msg('Não há tesouras nem paredes para a prancha.',6000);return null;}
   const sh=await askSheetInfo('dist');if(!sh)return null;openLayout('dist',sh);return null;}
 // desenha a prancha num "doc" (PDF de verdade ou o gravador do layout); ov = ajustes do layout (escala da planta/corte)
-function renderDist(doc,sh,ov){ov=ov||{};let coX=null;
+// legenda das telhas: número e cor fixos por comprimento (do menor para o maior; com recorte logo depois da mesma medida)
+const TILE_COL=[[170,225,180],[180,205,240],[245,185,200],[245,225,150],[215,185,240],[160,215,220],[240,200,160],[205,205,205]];
+const tileKey=p=>Math.round(Math.hypot(p.x2-p.x1,p.y2-p.y1))*10+(p.ntc&&p.ntc.length?'|r':'');
+function tileLegend(){const g=new Map();S.pieces.forEach(p=>{if(p.view!=='front'||mat(p.mat).kind!=='tile')return;const k=tileKey(p);g.set(k,(g.get(k)||0)+1);});
+  const ks=[...g.keys()].sort((a,b)=>parseInt(a)-parseInt(b)||(a.endsWith('|r')?1:-1)),out=new Map();ks.forEach((k,i)=>out.set(k,{n:i+1,L:parseInt(k),r:k.endsWith('|r'),q:g.get(k),col:TILE_COL[i%TILE_COL.length]}));return out;}
+// terças numeradas pelo comprimento (01 = a maior)
+function tercaNums(){const sec=m=>`${fmm(Math.min(m.b,m.h))}X${fmm(Math.max(m.b,m.h))}`,g=new Map();S.pieces.forEach(p=>{if(!p.terca)return;const m=mat(p.mat),L=Math.round(len3(p))*10,k=sec(m)+'|'+L;const o=g.get(k)||{sec:sec(m),L,q:0};o.q++;g.set(k,o);});
+  const rows=[...g.values()].sort((a,b)=>b.L-a.L||a.sec.localeCompare(b.sec));rows.forEach((r,i)=>r.n=i+1);const by=new Map(rows.map(r=>[r.sec+'|'+r.L,r.n]));
+  return{rows,of:p=>p.terca?by.get(sec(mat(p.mat))+'|'+Math.round(len3(p))*10):null};}
+function renderDist(doc,sh,ov){ov=ov||{};let coX=null;const UD=(ov.udims||[]).filter(u=>!u.sh||u.sh===ov.sheetId),TIT=ov.titulo||'DISTRIBUIÇÃO DE ESTRUTURAS';
   const walls=S.pieces.filter(p=>wallInPlan(p)&&!p.poly),fr=S.pieces.filter(p=>p.view==='front'&&!p.post&&!isPlate(p)&&!mat(p.mat).kind&&!p.suporte);
   const LAND=ov.ori==='paisagem',PW=LAND?420:297,PH=LAND?297:420,ML=22,M=8;const B_=n=>doc.block&&doc.block(n);
   doc.setLineJoin&&doc.setLineJoin('round');
@@ -3484,13 +3493,13 @@ function renderDist(doc,sh,ov){ov=ov||{};let coX=null;
   const tq=new Map();T.forEach(t=>{const n=t.name||'SEM NOME';tq.set(n,(tq.get(n)||0)+1);});
   TB.push(['QUANTITATIVO DE TESOURAS',[...tq].sort((a,b)=>a[0].localeCompare(b[0],'pt-BR',{numeric:true})).map(([n,q])=>[n.toUpperCase(),un(q)]),[.3,.7]]);
   const sec_=m=>`${fmm(Math.min(m.b,m.h))}X${fmm(Math.max(m.b,m.h))}`,grp=(list,lbl)=>{const g=new Map();list.forEach(p=>{const m=mat(p.mat),L=Math.round(len3(p))*10,key=lbl+' - '+sec_(m)+'X'+L+'MM';g.set(key,(g.get(key)||0)+1);});return[...g].sort((a,b)=>b[0].localeCompare(a[0],'pt-BR',{numeric:true}));};
-  const mc=[...grp(S.pieces.filter(p=>p.terca),'TERÇA'),...grp(ctv,'CONTRAV.'),...grp(S.pieces.filter(p=>p.lnh),'LINHAL')],nsup=S.pieces.filter(p=>p.suporte&&!p.ponta).length,nsp=S.pieces.filter(p=>p.ponta).length;
+  const TNq=tercaNums(),mc=[...TNq.rows.map(r=>[`TERÇA ${String(r.n).padStart(2,'0')} - ${r.sec}X${r.L}MM`,r.q]),...grp(ctv,'CONTRAV.'),...grp(S.pieces.filter(p=>p.lnh),'LINHAL')],nsup=S.pieces.filter(p=>p.suporte&&!p.ponta).length,nsp=S.pieces.filter(p=>p.ponta).length;
   if(mc.length||nsup){const rows=mc.map(([k_,q])=>[k_,un(q)]);if(nsup)rows.push(['SUPORTE 45° (CHAPUZ) DA TERÇA',un(nsup)]);if(nsp)rows.push(['SUPORTE DE MADEIRA NA PAREDE',un(nsp)]);TB.push(['MADEIRA COMPLEMENTAR',rows,[.75,.25]]);}
-  if(tiles.length){const g=new Map();tiles.forEach(p=>{const L=Math.round(Math.hypot(p.x2-p.x1,p.y2-p.y1))*10,key=L+(p.ntc?'|r':'');g.set(key,(g.get(key)||0)+1);});
-    const pal=[[245,170,170],[180,180,240],[170,225,180],[230,170,230],[240,210,150],[160,210,220]];let i=0;
-    TB.push(['QUANTITATIVO DE TELHAS',[...g].sort((a,b)=>parseInt(b[0])-parseInt(a[0])).map(([key,q])=>{const L=parseInt(key);return[{sw:pal[(i++)%pal.length]},String(i).padStart(2,'0'),`TELHA ${L}MM${key.endsWith('|r')?' COM RECORTE':''}`,un(q)];}),[.12,.1,.5,.28]]);}
+  if(tiles.length){const TL=tileLegend(),rows=[...TL.values()].sort((a,b)=>a.n-b.n).map(it=>[{sw:it.col},String(it.n).padStart(2,'0'),`TELHA ${it.L}MM${it.r?' COM RECORTE':''}`,un(it.q)]);
+    const rg=new Map();S.pieces.filter(p=>mat(p.mat).kind==='ridge').forEach(p=>rg.set(p.mat,(rg.get(p.mat)||0)+1));rg.forEach((q,id)=>rows.push(['','',String(mat(id).name).toUpperCase(),un(q)]));
+    TB.push(['QUANTITATIVO DE TELHAS',rows,[.12,.1,.5,.28]]);}
   const PL=prodLens(),flash=new Map();S.pieces.forEach(p=>{const it=p.gut?['CALHA',PL.get(p.id)??p.gut.cut,p.gut.dev]:p.sh&&!p.sh.part?[p.sh.tipo==='rufo'?'RUFO':'PINGADEIRA',PL.get(p.id)??p.sh.cut,p.sh.dev]:null;if(!it)return;const key=`${it[0]} DES. ${Math.round(it[2]*10)}MM X ${Math.round(it[1]*10)}MM`;flash.set(key,(flash.get(key)||0)+1);});
-  if(flash.size)TB.push(['CALHAS, RUFOS E PINGADEIRAS',[...flash].sort().map(([k_,q])=>[k_,un(q)]),[.72,.28]]);
+  if(flash.size&&ov.cal!==false)TB.push(['CALHAS, RUFOS E PINGADEIRAS',[...flash].sort().map(([k_,q])=>[k_,un(q)]),[.72,.28]]);
   // espaço: as tabelas ocupam o pé da folha em duas colunas (a da direita para no carimbo); o resto fica para planta e corte
   const tH=r=>5.4+4.6*r.length+4,sumH=TB.reduce((a,t)=>a+tH(t[1]),0),CH=40;
   // retrato: tabelas no pé da folha; paisagem: tabelas numa coluna à direita (duas se não couber), carimbo no canto de baixo
@@ -3498,24 +3507,42 @@ function renderDist(doc,sh,ov){ov=ov||{};let coX=null;
   const xR=LAND?PW-M-ncol*(RW+3)-3:PW-M,yT=LAND?PH-M-2:Math.min(PH-M-92,(2*(PH-M)-CH-8-sumH)/2-12);
   const cut=(ov.corte&&ov.corte.cut&&(S.cuts||[]).find(c=>c.id===ov.corte.cut))||(S.cuts||[])[0],corteH=cut&&!(ov.corte&&ov.corte.off)?(LAND?70:58):0;
   // layers por bloco (planta/corte): o que a janela mostra; sem escolha própria, vale a do modelo
-  const hidB=(b,p)=>{const o=(ov[b]&&ov[b].lay)||S.layOff;if(!o)return false;const L=layerOf(p);return!!(o[L.c]||o[L.sub]);};
+  const hidB=(b,p)=>{const o=(b==='corte'&&ov.clay)||(ov[b]&&ov[b].lay)||S.layOff;if(!o)return false;const L=layerOf(p);return!!(o[L.c]||o[L.sub]);};
   // ---------- planta ----------
   let bx0=1e9,by0=1e9,bx1=-1e9,by1=-1e9;const grow=(x,y)=>{bx0=Math.min(bx0,x);by0=Math.min(by0,y);bx1=Math.max(bx1,x);by1=Math.max(by1,y);};
-  walls.forEach(w=>footprint(w).forEach(q=>grow(q[0],q[1])));T.forEach(t=>{grow(t.x0,t.y-t.th/2);grow(t.x1,t.y+t.th/2);});
+  walls.forEach(w=>footprint(w).forEach(q=>grow(q[0],q[1])));T.forEach(t=>{grow(t.x0,t.y-t.th/2);grow(t.x1,t.y+t.th/2);});[...tiles,...gut].forEach(p=>shapeIn(p,'top').forEach(q=>grow(q[0],q[1])));
   const A={x:ML+40,y:M+26,w:xR-ML-80,h:yT-(cut?corteH+16:0)-M-26-24};
   const SC=[25,50,75,100,125,150,200,250,300,400,500],wR=bx1-bx0,hR=by1-by0;const N=(ov.planta&&ov.planta.N)||SC.find(n=>wR*10/n<=A.w&&hR*10/n<=A.h)||500,k=10/N;
   const ox=A.x+(A.w-wR*k)/2-bx0*k,oy=A.y+(A.h-hR*k)/2-by0*k,P=(x,y)=>[ox+x*k,oy+y*k];
   PDIM_FS=N>=125?6.5:N>=75?7.5:8.5;
-  const wD=walls.filter(p=>!hidB('planta',p)),gD=gut.filter(p=>!hidB('planta',p)),cD=ctv.filter(p=>!hidB('planta',p));
+  // a planta mostra o que a FOLHA liga (estado de layers da folha); as etiquetas saem dos próprios objetos
+  const PLY=ov.lay||S.layOff||{},hidP=p=>{const L=layerOf(p);return!!(PLY[L.c]||PLY[L.sub]);},onC=c=>!PLY[c],LB=ov.lbl||{tes:true,cal:true},LBL=[];
+  const wD=walls.filter(p=>!hidP(p)),gD=gut.filter(p=>!hidP(p)),cD=onC('ctv')?ctv.filter(p=>!hidP(p)):[],fpP=p=>shapeIn(p,'top').map(q=>P(...q));
+  // etiqueta ao longo da peça (acima dela; na vertical, à esquerda)
+  const along=(fp,t,col,fs)=>{const xs_=fp.map(q=>q[0]),ys_=fp.map(q=>q[1]),x0=Math.min(...xs_),x1=Math.max(...xs_),y0=Math.min(...ys_),y1=Math.max(...ys_);LBL.push({t,col,fs,hz:x1-x0>=y1-y0,cx:(x0+x1)/2,cy:(y0+y1)/2,w:x1-x0,h:y1-y0});};
   B_('planta');doc.setDrawColor(25);doc.setLineWidth(.7);wD.forEach(w=>poly(footprint(w).map(q=>P(...q)),'D'));
   doc.setFillColor(238,236,230);wD.forEach(w=>poly(footprint(w).map(q=>P(...q)),'F'));
   doc.setDrawColor(150,120,100);doc.setLineWidth(.08);wD.forEach(w=>hatch(footprint(w).map(q=>P(...q)),1.2,45));
-  gD.forEach(g=>{const fp=shapeIn(g,'top').map(q=>P(...q));doc.setFillColor(232,243,250);doc.setDrawColor(90);doc.setLineWidth(.2);poly(fp,'FD');});
-  const gl=new Map();gD.forEach(g=>{const R=g.gut.R;if(R&&!gl.has(R.id))gl.set(R.id,R);});
-  gl.forEach(R=>{const a=P(R.xm,R.ya),b=P(R.xm,R.yb),cy=(a[1]+b[1])/2;doc.setFont('helvetica','bold');doc.setFontSize(6);doc.setTextColor(30);doc.text('CALHA',a[0]+1,cy+4,{angle:90});});
-  doc.setDrawColor(220,30,60);doc.setFillColor(250,215,220);doc.setLineWidth(.15);cD.forEach(p=>poly(shapeIn(p,'top').map(q=>P(...q)),'FD'));
-  T.forEach(t=>{if(t.ps.every(p=>hidB('planta',p)))return;t.ps.forEach(p=>{doc.setFillColor(...soft(rgbH(mat(p.mat).color),.1));doc.setDrawColor(70,45,20);doc.setLineWidth(.12);poly(shapeIn(p,'top').map(q=>P(...q)),'FD');});const b=P(t.x1,t.y+t.th/2);
+  // telhas: cor e número fixos por comprimento (legenda da tabela)
+  const TLG=tileLegend(),tlD=onC('tel')?tiles.filter(p=>!hidP(p)):[];
+  tlD.forEach(p=>{const it=TLG.get(tileKey(p)),fp=fpP(p);doc.setFillColor(...(it?soft(it.col,.2):[230,230,230]));doc.setDrawColor(60);doc.setLineWidth(.1);poly(fp,'FD');
+    if(LB.tel&&it){const cx=fp.reduce((a,q)=>a+q[0],0)/fp.length,cy=fp.reduce((a,q)=>a+q[1],0)/fp.length;LBL.push({circ:it.n,cx,cy});}});
+  if(onC('cum'))S.pieces.filter(p=>mat(p.mat).kind==='ridge'&&!hidP(p)).forEach(p=>{doc.setFillColor(215,215,212);doc.setDrawColor(90);doc.setLineWidth(.1);poly(fpP(p),'FD');});
+  gD.forEach(g=>{const fp=fpP(g);doc.setFillColor(232,243,250);doc.setDrawColor(90);doc.setLineWidth(.2);poly(fp,'FD');});
+  if(LB.cal){const gl=new Map();gD.forEach(g=>{const R=g.gut.R;if(R&&!gl.has(R.id))gl.set(R.id,R);});
+    gl.forEach(R=>{const a=P(R.xm,R.ya),b=P(R.xm,R.yb),cy=(a[1]+b[1])/2;doc.setFont('helvetica','bold');doc.setFontSize(6);doc.setTextColor(30);doc.text('CALHA',a[0]+1,cy+4,{angle:90});});}
+  S.pieces.filter(p=>p.sh&&!p.sh.part&&!hidP(p)).forEach(p=>{doc.setFillColor(226,234,240);doc.setDrawColor(80,95,110);doc.setLineWidth(.12);poly(fpP(p),'FD');});
+  doc.setDrawColor(220,30,60);doc.setFillColor(250,215,220);doc.setLineWidth(.15);cD.forEach(p=>poly(fpP(p),'FD'));
+  if(onC('tes'))T.forEach(t=>{if(t.ps.every(p=>hidP(p)))return;t.ps.forEach(p=>{doc.setFillColor(...soft(rgbH(mat(p.mat).color),.1));doc.setDrawColor(70,45,20);doc.setLineWidth(.12);poly(fpP(p),'FD');});if(!LB.tes)return;const b=P(t.x1,t.y+t.th/2);
     doc.setFont('helvetica','bold');doc.setFontSize(N>=125?4.8:6);doc.txTag&&doc.txTag('tr:'+(t.gid||'')+':'+t.ps[0].id);if(t.name){doc.setTextColor(20);doc.text(t.name.toUpperCase(),b[0]-.5,b[1]+2.2,{align:'right'});}else{doc.setTextColor(200,30,30);doc.text('SEM NOME',b[0]-.5,b[1]+2.2,{align:'right'});}doc.txTag&&doc.txTag(null);});
+  if(onC('lnh'))S.pieces.filter(p=>p.lnh&&!hidP(p)).forEach(p=>{const fp=fpP(p);doc.setFillColor(240,205,155);doc.setDrawColor(120,80,40);doc.setLineWidth(.1);poly(fp,'FD');if(LB.lnh)along(fp,'LINHAL '+sec_(mat(p.mat))+'MM',[20,20,20],N>=125?4.6:5.5);});
+  const TN=tercaNums();if(onC('terca'))S.pieces.filter(p=>p.terca&&!hidP(p)).forEach(p=>{const fp=fpP(p);doc.setFillColor(222,190,140);doc.setDrawColor(110,80,40);doc.setLineWidth(.1);poly(fp,'FD');
+    const n=TN.of(p);if(LB.terca&&n)along(fp,'TERÇA '+String(n).padStart(2,'0'),n===1?[20,20,20]:[215,120,10],N>=125?4.6:5.5);});
+  // etiquetas por último (por cima dos desenhos)
+  LBL.forEach(l=>{if(l.circ){const r=N>=125?1.3:1.7,pts=[];for(let i=0;i<20;i++){const a=i/20*2*Math.PI;pts.push([l.cx+Math.cos(a)*r,l.cy+Math.sin(a)*r]);}doc.setFillColor(255,255,255);doc.setDrawColor(40);doc.setLineWidth(.12);poly(pts,'FD');
+      const t=String(l.circ).padStart(2,'0');doc.setFont('helvetica','bold');doc.setFontSize(N>=125?4.2:5.2);doc.setTextColor(20);doc.text(t,l.cx,l.cy+r*.42,{align:'center'});return;}
+    doc.setFont('helvetica','bold');doc.setFontSize(l.fs);doc.setTextColor(...l.col);const tw=doc.getTextWidth?doc.getTextWidth(l.t):l.t.length*1.5;
+    if(l.hz)doc.text(l.t,l.cx-tw/2,l.cy-l.h/2-.6);else doc.text(l.t,l.cx-l.w/2-.6,l.cy+tw/2,{angle:90});});
   if(cut){const hz=cut.axis==='front',e=34/k,l0=(hz?bx0:by0)-e,l1=(hz?bx1:by1)+e,a=hz?P(l0,cut.pos):P(cut.pos,l0),b=hz?P(l1,cut.pos):P(cut.pos,l1);doc.setDrawColor(20);doc.setLineWidth(.3);doc.setLineDashPattern([5,1.2,.8,1.2],0);doc.line(a[0],a[1],b[0],b[1]);doc.setLineDashPattern([],0);
     [a,b].forEach(q=>{doc.setLineWidth(.8);const dx=hz?0:(cut.dir>0?1:-1)*5,dy=hz?(cut.dir>0?1:-1)*5:0;doc.line(q[0]-(hz?3:0),q[1]-(hz?0:3),q[0]+(hz?3:0),q[1]+(hz?0:3));doc.setLineWidth(.3);doc.line(q[0],q[1],q[0]+dx,q[1]+dy);
       doc.setFont('helvetica','bold');doc.setFontSize(10);doc.text(cut.name,q[0]+dx*1.3+(hz?0:1),q[1]+dy*1.3+(hz?-1:1),{align:'center'});});}
@@ -3532,15 +3559,15 @@ function renderDist(doc,sh,ov){ov=ov||{};let coX=null;
     if(Lp<tw+1.5){alt++;DIM(nm+i,A_,B_,off,t,(alt%2?1:-1)*(tw/2+Lp/2+1));}else{alt=0;DIM(nm+i,A_,B_,off,t);}});};
   const xs=uniq(ex.length?ex.filter(x=>x>=bx0-.5&&x<=bx1+.5):[bx0,bx1],.5),ys=uniq(ey.length?ey:[by0,by1],.5),ty=uniq([by0,by1,...T.map(t=>t.y)],.5);
   chain(xs,(u,v)=>[P(v,by0),P(u,by0)],-8,'pl:cima:');DIM('pl:cima:total',P(bx1,by0),P(bx0,by0),-16,mmTxt(bx1-bx0));chain(xs,(u,v)=>[P(v,by1),P(u,by1)],8,'pl:baixo:');DIM('pl:baixo:total',P(bx1,by1),P(bx0,by1),16,mmTxt(bx1-bx0));
-  chain(ty,(u,v)=>[P(bx0,u),P(bx0,v)],-9,'pl:esq:tes:');chain(ys,(u,v)=>[P(bx0,u),P(bx0,v)],-19,'pl:esq:par:');DIM('pl:esq:total',P(bx0,by0),P(bx0,by1),-28,mmTxt(by1-by0));chain(ty,(u,v)=>[P(bx1,u),P(bx1,v)],9,'pl:dir:tes:');
+  if(onC('tes'))chain(ty,(u,v)=>[P(bx0,u),P(bx0,v)],-9,'pl:esq:tes:');chain(ys,(u,v)=>[P(bx0,u),P(bx0,v)],-19,'pl:esq:par:');DIM('pl:esq:total',P(bx0,by0),P(bx0,by1),-28,mmTxt(by1-by0));if(onC('tes'))chain(ty,(u,v)=>[P(bx1,u),P(bx1,v)],9,'pl:dir:tes:');
   // cotas acrescentadas no layout (pontos no desenho real, em cm)
   const udim=(u,F)=>{const f0=PDIM_FS;PDIM_FS=FS();if(u.kind==='ang'){doc.dimTag&&doc.dimTag('u:'+u.id,F(...u.l1[0]),F(...u.l1[1]),0,0,'');adim(u,F);PDIM_FS=f0;doc.dimTag&&doc.dimTag(null);return;}
     const a=F(...u.a),b0=F(...u.b),b=u.mode==='h'?[b0[0],a[1]]:u.mode==='v'?[a[0],b0[1]]:b0,len=u.mode==='h'?Math.abs(u.b[0]-u.a[0]):u.mode==='v'?Math.abs(u.b[1]-u.a[1]):Math.hypot(u.b[0]-u.a[0],u.b[1]-u.a[1]);
     doc.dimTag&&doc.dimTag('u:'+u.id,a,b,u.off,u.off,mmTxt(len));PDIM_MIN=.02;pdim(doc,a,b,u.off,dtx(u,mmTxt(len)),u.tsh||0,.8,.8,u.tof||0);PDIM_MIN=1.2;PDIM_FS=f0;doc.dimTag&&doc.dimTag(null);};
   // cota angular (DIMANGULAR): duas linhas do desenho e o ponto do arco
   const adim=(u,F)=>adimR(doc,u,F,dtx);
-  (ov.udims||[]).filter(u=>u.blk==='planta').forEach(u=>udim(u,P));
-  const ty2=A.y+A.h+14;B_('tit:planta');title('DISTRIBUIÇÃO DE ESTRUTURAS',ML+6,ty2,'ESCALA 1:'+N);
+  UD.filter(u=>u.blk==='planta').forEach(u=>udim(u,P));
+  const ty2=A.y+A.h+14;B_('tit:planta');title(TIT,ML+6,ty2,'ESCALA 1:'+N);
   // ---------- corte ----------
   if(cut&&corteH){const hz=cut.axis==='front',mx=cutMirror(cut),kk=hz?1:0,hh=hz?0:1,on=[],far=[];
     S.pieces.forEach(p=>{if(hidB('corte',p))return;let lo=1e9,hi=-1e9,l2=1e9,h2=-1e9;corners3(p).forEach(W=>{lo=Math.min(lo,W[kk]);hi=Math.max(hi,W[kk]);l2=Math.min(l2,W[hh]);h2=Math.max(h2,W[hh]);});
@@ -3559,7 +3586,7 @@ function renderDist(doc,sh,ov){ov=ov||{};let coX=null;
         doc.setFillColor(...(m.kind==='wall'?[235,232,225]:soft(rgbH(m.color),m.kind?.25:.15)));doc.setDrawColor(95,83,71);doc.setLineWidth(clw);poly(pts,'FD');
         if(m.kind==='wall'){doc.setDrawColor(150,120,100);doc.setLineWidth(.06);hatch(pts,1,45);}});
       PDIM_FS=n2>=125?6.5:7.5;DIM('co:larg',Q(u1,v1),Q(u0,v1),8,mmTxt(u1-u0));DIM('co:alt',Q(u0,v1),Q(u0,v0),8,mmTxt(v1-v0));
-      (ov.udims||[]).filter(u=>u.blk==='corte').forEach(u=>udim(u,Q));coX={cx,cy,k:k2,N:n2};
+      UD.filter(u=>u.blk==='corte').forEach(u=>udim(u,Q));coX={cx,cy,k:k2,N:n2};
       B_('tit:corte');title('CORTE '+cut.name+'.'+cut.name,ML+6,B.y+B.h+8,'ESCALA 1:'+n2);}}
   // ---------- janelas (viewports): vistas e cortes do modelo, ao vivo ----------
   const VPI={};
@@ -3585,7 +3612,7 @@ function renderDist(doc,sh,ov){ov=ov||{};let coX=null;
           PDIM_FS=f0;PDIM_MIN=1.2;});doc.txTag&&doc.txTag(null);}}
     finally{doc=d0;}
     // cotas da prancha nesta janela (presas ao desenho)
-    PDIM_FS=vp.N>=125?6.5:7.5;(ov.udims||[]).filter(u=>u.blk===bk).forEach(u=>udim(u,P));
+    PDIM_FS=vp.N>=125?6.5:7.5;UD.filter(u=>u.blk===bk).forEach(u=>udim(u,P));
     if(vp.title!==false){B_('tit:'+bk);title(vpName(vp),vp.x+2,vp.y+vp.h+7,'ESCALA 1:'+(vp.N||50));}});
   PDIM_FS=9.5;
   // ---------- tabelas ----------
@@ -3607,8 +3634,8 @@ function renderDist(doc,sh,ov){ov=ov||{};let coX=null;
   const fld=(lbl,val,x,y)=>{doc.setFont('helvetica','bold');doc.setFontSize(5);doc.setTextColor(90);doc.text(lbl,x,y);doc.setFont('helvetica','normal');doc.setFontSize(7.5);doc.setTextColor(20);doc.text(String(val||'—'),x+1.5,y+3.6);};
   const bx=cx0+lw+2,bw=cw-lw-4;doc.setFont('helvetica','bold');doc.setFontSize(9.5);doc.setTextColor(20);doc.text(sh.emp||'',bx+1,cy0+6);
   doc.setLineWidth(.2);[9,16,23,30].forEach(d=>doc.line(cx0+lw,cy0+d,cx0+cw,cy0+d));
-  fld('CLIENTE:',sh.cli,bx,cy0+11.2);fld('OBRA:',sh.obra,bx,cy0+18.2);fld('TÍTULO:','DISTRIBUIÇÃO DE ESTRUTURAS',bx,cy0+25.2);fld('PROJETO:',sh.proj,bx+bw*.75,cy0+25.2);doc.line(bx+bw*.73,cy0+23,bx+bw*.73,cy0+30);
-  const q5=bw/5;[['ESCALA:','INDICADA'],['MEDIDAS:','mm'],['DATA:',sh.data],['REVISÃO:',sh.rev],['FOLHA:',sh.folha||'01']].forEach(([l,v],i)=>{fld(l,v,bx+i*q5-.5,cy0+32.2);if(i)doc.line(bx+i*q5-1,cy0+30,bx+i*q5-1,cy0+CH);});
+  fld('CLIENTE:',sh.cli,bx,cy0+11.2);fld('OBRA:',sh.obra,bx,cy0+18.2);fld('TÍTULO:',TIT,bx,cy0+25.2);fld('PROJETO:',sh.proj,bx+bw*.75,cy0+25.2);doc.line(bx+bw*.73,cy0+23,bx+bw*.73,cy0+30);
+  const q5=bw/5;[['ESCALA:','INDICADA'],['MEDIDAS:','mm'],['DATA:',sh.data],['REVISÃO:',sh.rev],['FOLHA:',ov.folha||sh.folha||'01']].forEach(([l,v],i)=>{fld(l,v,bx+i*q5-.5,cy0+32.2);if(i)doc.line(bx+i*q5-1,cy0+30,bx+i*q5-1,cy0+CH);});
   doc.setFont('helvetica','normal');doc.setFontSize(6);doc.setTextColor(90);doc.text((sh.revo||'').toUpperCase(),cx0+lw/2,cy0+CH-3,{align:'center'});
   return{vp:VPI,N,semNome,over:LAND?(y1>PH-M-2||y2>PH-M-CH-1):y1>PH-M-2,pl:{ox,oy,k},co:coX,PW,PH};}
 // ================= JANELAS (viewports) DA PRANCHA — o modelo ao vivo, como no layout do AutoCAD =================
@@ -3703,12 +3730,59 @@ function replaySheet(rec,L,tg,boxes,skipHidden=true){let lw=.2,fs=16;const X={};
       if(a>90.5&&a<=270.5){const r=a*Math.PI/180,w=(o.a.w||0)*T.s,h=(o.a.h||0)*T.s;q=[q[0]+Math.cos(r)*w-Math.sin(r)*h,q[1]-Math.sin(r)*w-Math.cos(r)*h];a=(a+180)%360;}
       if(T.s!==1)tg.setFontSize(fs*T.s);tg.text(o.a.t,q[0],q[1],{angle:a||undefined});if(T.s!==1)tg.setFontSize(fs);}
     else if(o.m==='img'){const q=T.P(o.a.x,o.a.y);try{tg.addImage(o.a.img,o.a.fmt,q[0],q[1],o.a.w*T.s,o.a.h*T.s,undefined,undefined,T.rot||undefined);}catch(_){}}});}
+// ================= JOGO DE PRANCHAS: a mesma prancha-base, cada folha com o seu estado de layers =================
+const SHEET_TEMAS={galv:{nome:'Galvanizados',titulo:'DISTRIBUIÇÃO DE GALVANIZADOS',on:['par','cal','ruf','png'],lbl:['cal'],cal:true},
+  estr:{nome:'Estruturas',titulo:'DISTRIBUIÇÃO DE ESTRUTURAS',on:['par','tes','ctv','lnh'],lbl:['tes','lnh']},
+  terc:{nome:'Terças',titulo:'DISTRIBUIÇÃO DE TERÇAS',on:['par','tes','terca'],lbl:['terca']},
+  telh:{nome:'Telhas',titulo:'PAGINAÇÃO DE TELHAS',on:['par','tel','cum'],lbl:['tel']},
+  livre:{nome:'Folha',titulo:'PLANTA',on:['par','tes','terca','ctv','lnh','tel','cum','cal','ruf','png'],lbl:['tes']}};
+const SHEET_LBL=[['tes','Nomes das tesouras'],['terca','TERÇA 01, 02…'],['lnh','LINHAL'],['tel','Números das telhas'],['cal','CALHA']];
+const sheetLay=on=>{const o={};LAYERS.forEach(([k])=>{if(!on.includes(k))o[k]=true;});return o;};
+function newSheet(tema){const t=SHEET_TEMAS[tema]||SHEET_TEMAS.livre;return{id:'f'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),tema,nome:t.nome,titulo:t.titulo,lay:sheetLay(t.on),lbl:Object.fromEntries(t.lbl.map(k=>[k,true])),cal:!!t.cal,on:true};}
+function ensureSheets(L){if(!Array.isArray(L.sheets)||!L.sheets.length){const g=S.pieces.some(p=>p.gut||(p.sh&&!p.sh.part));L.sheets=[...(g?['galv']:[]),'estr','terc','telh'].map(newSheet);}
+  if(!L.sheets.some(f=>f.id===L.cur))L.cur=(L.sheets.find(f=>f.on)||L.sheets[0]).id;}
+const curSheet=L=>L.sheets.find(f=>f.id===L.cur)||L.sheets[0];
+// numeração: folhas do jogo + uma folha de produção por tesoura matriz
+const nTrussSheets=()=>Object.keys(S.groups||{}).length;
+function sheetNo(L,f){const on=L.sheets.filter(x=>x.on),i=on.indexOf(f),N=on.length+nTrussSheets(),pad=v=>String(v).padStart(2,'0');return i<0?'—':pad(i+1)+'/'+pad(N);}
+function sheetOv(L,f){return{vps:L.vps,ori:L.ori,style:L.style,planta:L.blocks.planta,corte:L.blocks.corte,dims:L.dims,udims:L.udims,lay:f.lay,lbl:f.lbl,cal:!!f.cal,clay:f.clay||null,titulo:f.titulo,folha:sheetNo(L,f),sheetId:f.id};}
+function goSheet(id){const L=LAYOUT?LAYOUT.L:layoutState('dist');L.cur=id;save();if(!LAYOUT){openLayout('dist',S.sheet||{});return;}LAYOUT.sel=LAYOUT.dim=null;LAYOUT.inVP=null;layoutBuild();layoutUI();layoutDraw();renderLTabs();lprompt();}
+// painel da folha atual + lista do jogo
+function sheetPanelHTML(){const L=LAYOUT.L,f=curSheet(L),G=new Set(S.pieces.map(p=>layerOf(p).c));
+  return`<div class="lay-blk"><b>Folha ${sheetNo(L,f)}</b>
+    <label class="drow"><span>Nome na aba</span><input id="sh-nome" value="${esc(f.nome)}" style="width:150px"></label>
+    <label class="drow"><span>Título (carimbo)</span><input id="sh-tit" value="${esc(f.titulo)}" style="width:190px"></label>
+    <label class="drow"><span>Tabela de calhas e rufos</span><input id="sh-cal" type="checkbox" ${f.cal?'checked':''}></label>
+    <h4>Layers da planta nesta folha</h4><div class="lay-lyr">${LAYERS.filter(([k])=>G.has(k)).map(([k,nm])=>`<label><input type="checkbox" data-sl="${k}" ${f.lay[k]?'':'checked'}> ${esc(nm)}</label>`).join('')}</div>
+    <h4>Etiquetas automáticas</h4><div class="lay-lyr">${SHEET_LBL.map(([k,nm])=>`<label><input type="checkbox" data-sb="${k}" ${f.lbl[k]?'checked':''}> ${esc(nm)}</label>`).join('')}</div>
+    <h4>Layers do corte nesta folha</h4><label class="drow"><span>Iguais ao modelo</span><input id="sh-cm" type="checkbox" ${f.clay?'':'checked'}></label>
+    ${f.clay?`<div class="lay-lyr">${LAYERS.filter(([k])=>G.has(k)).map(([k,nm])=>`<label><input type="checkbox" data-sc="${k}" ${f.clay[k]?'':'checked'}> ${esc(nm)}</label>`).join('')}</div>`:''}
+    <h4>Jogo de pranchas</h4><div class="lay-lyr">${L.sheets.map((x,i)=>`<label class="${x.id===f.id?'on':''}"><input type="checkbox" data-son="${x.id}" ${x.on?'checked':''}> <span data-sgo="${x.id}" style="cursor:pointer;flex:1">${esc(sheetNo(L,x))} · ${esc(x.nome)}</span>
+      <button class="pbtn" data-sup="${x.id}" ${i?'':'disabled'} title="Subir">↑</button><button class="pbtn" data-sdel="${x.id}" title="Tirar do jogo">×</button></label>`).join('')}</div>
+    <div class="lay-act"><select id="sh-new">${Object.entries(SHEET_TEMAS).map(([k,t])=>`<option value="${k}">${esc(t.nome)}</option>`).join('')}</select><button class="pbtn" id="sh-add">+ Folha</button></div>
+    <p class="hint">As folhas usam a mesma prancha: mover um bloco, uma janela ou uma cota muda todas. Cada folha muda só as layers, as etiquetas e o título.</p></div>`;}
+function bindSheetPanel(){const L=LAYOUT.L,f=curSheet(L),re=()=>{save();layoutBuild();layoutUI();layoutDraw();renderLTabs();},q=s=>$('lay-sheet').querySelectorAll(s);
+  $('sh-nome').onchange=e=>{f.nome=e.target.value.trim()||f.nome;re();};$('sh-tit').onchange=e=>{f.titulo=e.target.value.trim().toUpperCase();re();};$('sh-cal').onchange=e=>{f.cal=e.target.checked;re();};
+  q('[data-sl]').forEach(i=>i.onchange=()=>{f.lay[i.dataset.sl]=!i.checked;if(i.checked)delete f.lay[i.dataset.sl];re();});
+  q('[data-sb]').forEach(i=>i.onchange=()=>{if(i.checked)f.lbl[i.dataset.sb]=true;else delete f.lbl[i.dataset.sb];re();});
+  $('sh-cm').onchange=e=>{if(e.target.checked)delete f.clay;else f.clay={...(S.layOff||{})};re();};q('[data-sc]').forEach(i=>i.onchange=()=>{f.clay[i.dataset.sc]=!i.checked;re();});
+  q('[data-son]').forEach(i=>i.onchange=()=>{const x=L.sheets.find(y=>y.id===i.dataset.son);x.on=i.checked;if(!x.on&&x.id===L.cur){const nx=L.sheets.find(y=>y.on);if(nx)L.cur=nx.id;}re();});
+  q('[data-sgo]').forEach(sp=>sp.onclick=e=>{e.preventDefault();goSheet(sp.dataset.sgo);});
+  q('[data-sup]').forEach(b=>b.onclick=e=>{e.preventDefault();const i=L.sheets.findIndex(y=>y.id===b.dataset.sup);if(i>0){const t=L.sheets[i];L.sheets[i]=L.sheets[i-1];L.sheets[i-1]=t;}re();});
+  q('[data-sdel]').forEach(b=>b.onclick=e=>{e.preventDefault();if(L.sheets.length<2){msg('O jogo precisa de pelo menos uma folha.');return;}L.sheets=L.sheets.filter(y=>y.id!==b.dataset.sdel);L.udims=L.udims.filter(u=>u.sh!==b.dataset.sdel);if(!L.sheets.some(y=>y.id===L.cur))L.cur=L.sheets[0].id;re();});
+  $('sh-add').onclick=()=>{const nf=newSheet($('sh-new').value);L.sheets.push(nf);L.cur=nf.id;re();lprompt();};}
+// PDF do jogo inteiro: uma página por folha ligada
+async function exportSheetSet(){const L=LAYOUT.L,on=L.sheets.filter(f=>f.on);if(!on.length){msg('Nenhuma folha ligada no jogo.');return;}
+  const jsPDF=await getJsPDF(),doc=new jsPDF({orientation:L.ori==='paisagem'?'landscape':'portrait',unit:'mm',format:'a3'});doc.setLineJoin&&doc.setLineJoin('round');
+  on.forEach((f,i)=>{const rec=new SheetRec();rec._ip=LAYOUT.ip;renderDist(rec,LAYOUT.sh,sheetOv(L,f));if(i)doc.addPage('a3',L.ori==='paisagem'?'landscape':'portrait');replaySheet(rec,L,doc,recBoxes(rec));});
+  await offer(fileBase()+'-pranchas.pdf',doc.output('blob'));msg(`${on.length} folha(s) no PDF. As folhas de produção das tesouras saem pelo PP (numeração continua delas).`,7000);}
 var LAYOUT=null;
-function layoutState(kind){S.layouts=S.layouts||{};const L=S.layouts[kind]||(S.layouts[kind]={blocks:{}});L.blocks=L.blocks||{};L.dims=L.dims||{};L.udims=L.udims||[];L.vps=L.vps||[];return L;}
+function layoutState(kind){S.layouts=S.layouts||{};const L=S.layouts[kind]||(S.layouts[kind]={blocks:{}});L.blocks=L.blocks||{};L.dims=L.dims||{};L.udims=L.udims||[];L.vps=L.vps||[];ensureSheets(L);return L;}
 // abas embaixo (Modelo / Prancha 01), como no AutoCAD
 function renderLTabs(){const bar=$('ltabs');if(!bar)return;const has=S.layouts&&S.layouts.dist;
-  bar.innerHTML=`<button class="ltab${LAYOUT?'':' on'}" data-lt="model">Modelo</button>`+(has||LAYOUT?`<button class="ltab${LAYOUT?' on':''}" data-lt="dist">Prancha 01 · Distribuição</button>`:'');
-  bar.querySelectorAll('[data-lt]').forEach(b=>b.onclick=()=>{if(b.dataset.lt==='model')closeLayout();else if(!LAYOUT)openLayout('dist',S.sheet||{});});}
+  const L=has?layoutState('dist'):null;
+  bar.innerHTML=`<button class="ltab${LAYOUT?'':' on'}" data-lt="model">Modelo</button>`+(L?L.sheets.filter(f=>f.on).map(f=>`<button class="ltab${LAYOUT&&L.cur===f.id?' on':''}" data-lt="${f.id}">${esc(sheetNo(L,f).slice(0,2))} · ${esc(f.nome)}</button>`).join(''):'');
+  bar.querySelectorAll('[data-lt]').forEach(b=>b.onclick=()=>{if(b.dataset.lt==='model')closeLayout();else goSheet(b.dataset.lt);});}
 function placeLayoutOv(){const ov=$('lay-ov'),m=document.querySelector('main');if(!ov||!m)return;const r=m.getBoundingClientRect();Object.assign(ov.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px'});}
 function openLayout(kind,sh){const L=layoutState(kind);LAYOUT={kind,sh,L,sel:null,dim:null,c:null,buf:'',undo:[],redo:[],snapS:null,z:1,vp:[0,0],ident:false,ss:1,
     k:()=>layoutView().k,org:()=>{const v=layoutView();return[v.ox,v.oy];},host:()=>$('lay-cv').parentElement,fs:b=>b==='planta'?(LAYOUT.info.N>=125?6.5:LAYOUT.info.N>=75?7.5:8.5):7.5,
@@ -3718,8 +3792,8 @@ function openLayout(kind,sh){const L=layoutState(kind);LAYOUT={kind,sh,L,sel:nul
   ov.innerHTML=`<div class="lay-page"><canvas id="lay-cv"></canvas><div class="lay-zoom"><button class="pbtn" id="lay-zo" title="Afastar">−</button><span id="lay-zl">100%</span><button class="pbtn" id="lay-zi" title="Aproximar">+</button><button class="pbtn" id="lay-zf" title="Folha inteira (duplo clique no botão do meio)">Ajustar</button></div></div><div class="lay-side"><h3>Prancha 01 · layout</h3><p class="hint">Clique num bloco ou numa cota; arraste para mover (cota: arraste para afastar ou aproximar). Setas: 1 mm (Shift 10), Delete apaga. Roda do mouse: zoom; arraste o fundo ou use o botão do meio para mover a folha. Duplo clique num texto (cota ou nome da tesoura) para editar.</p><p class="hint">Comandos (digite na linha de comando): MVIEW (MV) cria uma janela do modelo; DIMLINEAR (DLI), DIMH, DIMV, DIMALIGNED (DAL), DIMCONTINUE (DCO), DIMBASELINE (DBA), DIMANGULAR (DAN), DIMTEDIT, DIMEDIT (DED), DIMSPACE, DIMSTYLE (D), TEXTEDIT (ED), ERASE (E), MOVE (M), ROTATE (RO), SCALE (SC), ZOOM (Z), U / Ctrl+Z, REDO / Ctrl+Y, REGEN, MODEL.</p>
     <label class="drow"><span>Folha A3</span><select id="lay-ori"><option value="retrato">Retrato</option><option value="paisagem">Paisagem</option></select></label>
     <div class="lay-act"><button class="pbtn" id="lay-mview">+ Janela (MVIEW)</button><button class="pbtn" id="lay-dimadd">+ Cota</button><button class="pbtn" id="lay-dimrst">Restaurar cotas</button></div>
-    <div id="lay-sel"></div><h4>Blocos</h4><div id="lay-list" class="lay-list"></div>
-    <div class="lay-act"><button class="pbtn" id="lay-reset">Voltar tudo ao automático</button><button class="pbtn" id="lay-data">Dados do carimbo</button><button class="pbtn acc" id="lay-pdf">Exportar PDF</button></div></div>`;
+    <div id="lay-sel"></div><div id="lay-sheet"></div><h4>Blocos</h4><div id="lay-list" class="lay-list"></div>
+    <div class="lay-act"><button class="pbtn" id="lay-reset">Voltar tudo ao automático</button><button class="pbtn" id="lay-data">Dados do carimbo</button><button class="pbtn" id="lay-pdf">PDF desta folha</button><button class="pbtn acc" id="lay-pdfall">PDF do jogo</button></div></div>`;
   ov.hidden=false;document.body.classList.add('lay-on');placeLayoutOv();layoutBuild();LAYOUT.snapS=lsnap();layoutUI();layoutDraw();renderLTabs();lprompt();
   const cv=$('lay-cv');let drag=null;
   cv.onwheel=e=>{e.preventDefault();const r=cv.getBoundingClientRect();if(LAYOUT.inVP&&!LAYOUT.c){const v=layVP(LAYOUT.inVP),q=layoutPt(e),P=layoutBoxPoly(LAYOUT.inVP);if(v&&P&&inPoly(P,q[0],q[1])){vpWheel(v,q,e.deltaY);return;}}layoutZoom(Math.pow(1.0015,-e.deltaY),e.clientX-r.left,e.clientY-r.top);};
@@ -3749,8 +3823,9 @@ function openLayout(kind,sh){const L=layoutState(kind);LAYOUT={kind,sh,L,sel:nul
   $('lay-mview').onclick=()=>{LAYOUT.sel=null;LAYOUT.dim=null;layoutUI();lstart('mview');};
   $('lay-dimadd').onclick=()=>{LAYOUT.sel=null;LAYOUT.dim=null;layoutUI();lstart('dimlinear');};
   $('lay-data').onclick=async()=>{const sh2=await askSheetInfo('dist');if(sh2&&LAYOUT){LAYOUT.sh=sh2;layoutBuild();layoutDraw();}};
+  $('lay-pdfall').onclick=()=>exportSheetSet().catch(e=>msg('Erro ao gerar o PDF: '+((e&&e.message)||e),8000));
   $('lay-pdf').onclick=async()=>{try{const jsPDF=await getJsPDF(),doc=new jsPDF({orientation:LAYOUT.L.ori==='paisagem'?'landscape':'portrait',unit:'mm',format:'a3'});doc.setLineJoin&&doc.setLineJoin('round');replaySheet(LAYOUT.rec,LAYOUT.L,doc,LAYOUT.boxes);
-      await offer(fileBase()+'-01-distribuicao.pdf',doc.output('blob'));}catch(e){msg('Erro ao gerar o PDF: '+((e&&e.message)||e),8000);}};
+      await offer(fileBase()+'-'+sheetNo(LAYOUT.L,curSheet(LAYOUT.L)).slice(0,2)+'-'+curSheet(LAYOUT.L).nome.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g,'-')+'.pdf',doc.output('blob'));}catch(e){msg('Erro ao gerar o PDF: '+((e&&e.message)||e),8000);}};
   window.addEventListener('resize',layoutResize);}
 function layoutResize(){placeLayoutOv();layoutDraw();}
 function closeLayout(){const ov=$('lay-ov');if(ov)ov.hidden=true;document.body.classList.remove('lay-on');if(LAYOUT){$('lay-cv')?.parentElement.querySelector('.lay-ted')?.remove();}document.removeEventListener('keydown',layoutKey,true);window.removeEventListener('resize',layoutResize);LAYOUT=null;DXS=MSPACE;renderLTabs();refreshLite();}
@@ -3771,10 +3846,10 @@ function layoutKey(e){if(!LAYOUT)return;if(e.target&&/INPUT|SELECT|TEXTAREA/.tes
   if(mv&&!c&&L.sel){stop();const t=(L.L.blocks[L.sel]=L.L.blocks[L.sel]||{}),st=e.shiftKey?10:1;t.dx=(t.dx||0)+mv[0]*st;t.dy=(t.dy||0)+mv[1]*st;save();layoutUI();layoutDraw();return;}
   if(e.key.length===1){stop();L.buf+=txtMode?e.key:e.key.toLowerCase();lprompt();return;}
   stop();}
-function layoutBuild(quiet){const rec=new SheetRec();rec._ip=LAYOUT.ip;const L=LAYOUT.L,info=renderDist(rec,LAYOUT.sh,{vps:L.vps,ori:L.ori,style:L.style,planta:L.blocks.planta,corte:L.blocks.corte,dims:L.dims,udims:L.udims});
+function layoutBuild(quiet){const rec=new SheetRec();rec._ip=LAYOUT.ip;const L=LAYOUT.L,info=renderDist(rec,LAYOUT.sh,sheetOv(L,curSheet(L)));
   // as caixas dos blocos ficam as da 1ª montagem enquanto se arrasta uma cota (o bloco não "pula")
   LAYOUT.rec=rec;LAYOUT.info=info;const nb=recBoxes(rec);LAYOUT.boxes=quiet&&LAYOUT.boxes?Object.assign(nb,Object.fromEntries(Object.keys(nb).filter(k=>LAYOUT.boxes[k]).map(k=>[k,LAYOUT.boxes[k]]))):nb;
-  if(info&&!quiet)msg(`Prancha 01 (planta 1:${info.N}).${info.semNome?` ${info.semNome} tesoura(s) "SEM NOME".`:''}${info.over?' Os quantitativos não couberam inteiros: mova ou reduza as tabelas.':''}`,7000);}
+  if(info&&!quiet)msg(`Folha ${sheetNo(L,curSheet(L))} · ${curSheet(L).nome} (planta 1:${info.N}).${info.semNome?` ${info.semNome} tesoura(s) "SEM NOME".`:''}${info.over?' Os quantitativos não couberam inteiros: mova ou reduza as tabelas.':''}`,7000);}
 function layoutView(){const cv=$('lay-cv'),box=cv.parentElement.getBoundingClientRect(),z=LAYOUT.z||1,vp=LAYOUT.vp||[0,0],PW=LAYOUT.L.ori==='paisagem'?420:297,PH=LAYOUT.L.ori==='paisagem'?297:420,k=Math.min((box.width-20)/PW,(box.height-20)/PH)*z;return{cv,k,ox:(box.width-PW*k)/2+vp[0],oy:(box.height-PH*k)/2+vp[1],box,PW,PH};}
 // zoom com a roda do mouse (no ponto do cursor) e arrastar com o botão do meio ou com o botão esquerdo no fundo
 function layoutZoom(f,mx,my){const v=layoutView(),q=[(mx-v.ox)/v.k,(my-v.oy)/v.k],z=Math.min(40,Math.max(.3,(LAYOUT.z||1)*f));LAYOUT.z=z;const v2=layoutView();
@@ -3813,9 +3888,9 @@ const LCMD={dim:'dimlinear',dimlinear:'dimlinear',dli:'dimlinear',dimlin:'dimlin
   model:'model',ms:'model',mspace:'model',tilemode:'model',mview:'mview',mv:'mview',vports:'mview',vport:'mview'};
 const LNAME={mview:'MVIEW',dimlinear:'DIMLINEAR',dimh:'DIMLINEAR (H)',dimv:'DIMLINEAR (V)',dimaligned:'DIMALIGNED',dimcontinue:'DIMCONTINUE',dimbaseline:'DIMBASELINE',dimangular:'DIMANGULAR',dimtedit:'DIMTEDIT',dimedit:'DIMEDIT',
   dimspace:'DIMSPACE',dimstyle:'DIMSTYLE',textedit:'TEXTEDIT',erase:'ERASE',move:'MOVE',rotate:'ROTATE',scale:'SCALE',zoom:'ZOOM'};
-const lsnap=()=>{const L=DXS.L;return JSON.stringify({blocks:L.blocks,dims:L.dims,udims:L.udims,vps:L.vps,ori:L.ori,byOri:L.byOri,style:L.style});};
+const lsnap=()=>{const L=DXS.L;return JSON.stringify({sheets:L.sheets,cur:L.cur,blocks:L.blocks,dims:L.dims,udims:L.udims,vps:L.vps,ori:L.ori,byOri:L.byOri,style:L.style});};
 function lmark(){if(!DXS||DXS.dragging||DXS.c)return;const now=lsnap();if(DXS.snapS!=null&&now!==DXS.snapS){DXS.undo.push(DXS.snapS);if(DXS.undo.length>200)DXS.undo.shift();DXS.redo=[];}DXS.snapS=now;}
-function lrestore(js){const o=JSON.parse(js),L=DXS.L;L.blocks=o.blocks||{};L.dims=o.dims||{};L.udims=o.udims||[];L.vps=o.vps||[];L.ori=o.ori;L.byOri=o.byOri;L.style=o.style;DXS.snapS=js;DXS.sel=DXS.dim=null;
+function lrestore(js){const o=JSON.parse(js),L=DXS.L;if(o.sheets)L.sheets=o.sheets;if(o.cur)L.cur=o.cur;L.blocks=o.blocks||{};L.dims=o.dims||{};L.udims=o.udims||[];L.vps=o.vps||[];L.ori=o.ori;L.byOri=o.byOri;L.style=o.style;DXS.snapS=js;DXS.sel=DXS.dim=null;
   if($('lay-ori'))$('lay-ori').value=L.ori==='paisagem'?'paisagem':'retrato';save();layoutBuild(true);layoutBuild();layoutUI();DXS.draw();}
 function lundo(redo){const A=redo?DXS.redo:DXS.undo,B=redo?DXS.undo:DXS.redo;lmark();if(!A.length){msg(redo?'Nada para refazer.':'Nada para desfazer na prancha.');return;}B.push(DXS.snapS);lrestore(A.pop());msg(redo?'REDO':'UNDO');}
 function lcommitL(){save();layoutBuild(true);layoutUI();DXS.draw();lprompt();}
@@ -4006,10 +4081,9 @@ function vpExtraUI(id,box){const L=LAYOUT.L,re=()=>{save();layoutBuild();layoutU
     $('vp-t').onchange=e=>{v.title=e.target.checked;re();};$('vp-d').onchange=e=>{v.dims=e.target.checked;re();};
     $('vp-fit').onclick=()=>{vpFit(v);re();};$('vp-in').onclick=()=>vpEnter(id);$('vp-del').onclick=()=>{L.vps=L.vps.filter(x=>x!==v);L.udims=L.udims.filter(u=>u.blk!==id);LAYOUT.sel=null;re();};
     box.querySelectorAll('[data-vl]').forEach(i=>i.onchange=()=>{v.lay=v.lay||{};v.lay[i.dataset.vl]=!i.checked;re();});$('vp-lm').onclick=()=>{v.lay={...(S.layOff||{})};re();};return;}
-  if(id==='planta'||id==='corte'){const lay=t.lay||S.layOff||{};box.insertAdjacentHTML('beforeend',`<div class="lay-blk">${id==='corte'&&(S.cuts||[]).length?`<label class="drow"><span>Corte mostrado</span><select id="vp-cut">${(S.cuts||[]).map(c=>`<option value="${c.id}" ${(t.cut||(S.cuts[0]||{}).id)===c.id?'selected':''}>Corte ${esc(c.name)}</option>`).join('')}</select></label>`:''}
-    <h4>Layers neste desenho${t.lay?'':' (iguais ao modelo)'}</h4>${layLayersHTML(lay)}${t.lay?'<div class="lay-act"><button class="pbtn" id="vp-lm">Igual ao modelo</button></div>':''}</div>`);
-    if($('vp-cut'))$('vp-cut').onchange=e=>{t.cut=e.target.value;re();};
-    box.querySelectorAll('[data-vl]').forEach(i=>i.onchange=()=>{t.lay=t.lay||{...(S.layOff||{})};t.lay[i.dataset.vl]=!i.checked;re();});if($('vp-lm'))$('vp-lm').onclick=()=>{delete t.lay;re();};}}
+  if(id==='planta'||id==='corte'){box.insertAdjacentHTML('beforeend',`<div class="lay-blk">${id==='corte'&&(S.cuts||[]).length?`<label class="drow"><span>Corte mostrado</span><select id="vp-cut">${(S.cuts||[]).map(c=>`<option value="${c.id}" ${(t.cut||(S.cuts[0]||{}).id)===c.id?'selected':''}>Corte ${esc(c.name)}</option>`).join('')}</select></label>`:''}
+    <p class="hint">As layers ${id==='planta'?'da planta':'do corte'} são escolhidas por folha, no painel "Folha" abaixo.</p></div>`);
+    if($('vp-cut'))$('vp-cut').onchange=e=>{t.cut=e.target.value;re();};}}
 // "dentro da janela" (como o MSPACE do AutoCAD): arrastar move o desenho, a roda troca a escala
 function vpEnter(id){const v=layVP(id);if(!v)return;LAYOUT.inVP=id;LAYOUT.sel=id;layoutUI();layoutDraw();msg(`Dentro da janela ${vpName(v)}: arraste para mover o desenho, roda do mouse troca a escala. Esc ou duplo clique fora sai.`,9000);}
 function vpLeave(){if(!LAYOUT.inVP)return;LAYOUT.inVP=null;save();layoutBuild();layoutUI();layoutDraw();msg('Fora da janela.');}
@@ -4026,11 +4100,13 @@ function layoutUI(){if(!LAYOUT)return;const id=LAYOUT.sel,box=$('lay-sel'),t=id?
   const vp=id==='planta'||id==='corte',SCL=[25,50,75,100,125,150,200,250,300,400,500];
   if(LAYOUT.dim){const dm=LAYOUT.dim,u=dm.startsWith('u:')?LAYOUT.L.udims.find(x=>'u:'+x.id===dm):null;
     box.innerHTML=`<div class="lay-blk"><b>Cota${u?' acrescentada':''}</b><div class="lay-act"><button class="pbtn" data-o="2">Afastar 2 mm</button><button class="pbtn" data-o="-2">Aproximar 2 mm</button></div>
+      ${u?`<label class="drow"><span>Só nesta folha</span><input id="lay-dsh" type="checkbox" ${u.sh?'checked':''}></label>`:''}
       ${u?`<label class="drow"><span>Tipo</span><select id="lay-dm"><option value="al" ${u.mode==='al'?'selected':''}>Alinhada</option><option value="h" ${u.mode==='h'?'selected':''}>Horizontal</option><option value="v" ${u.mode==='v'?'selected':''}>Vertical</option></select></label>`:''}
       <div class="lay-act"><button class="pbtn" id="lay-ddel">Excluir cota</button>${u?'':'<button class="pbtn" id="lay-d0">Posição automática</button>'}</div></div>`;
     box.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{setDimExtra(dm,dimExtra(dm)+ +b.dataset.o);save();layoutBuild(true);layoutDraw();});
     $('lay-ddel').onclick=layoutDimDel;if($('lay-d0'))$('lay-d0').onclick=()=>{delete LAYOUT.L.dims[dm];save();layoutBuild(true);layoutDraw();};
-    if($('lay-dm'))$('lay-dm').onchange=e=>{u.mode=e.target.value;save();layoutBuild(true);layoutDraw();};}
+    if($('lay-dm'))$('lay-dm').onchange=e=>{u.mode=e.target.value;save();layoutBuild(true);layoutDraw();};
+    if($('lay-dsh'))$('lay-dsh').onchange=e=>{if(e.target.checked)u.sh=LAYOUT.L.cur;else delete u.sh;save();layoutBuild(true);layoutDraw();};}
   else box.innerHTML=id?`<div class="lay-blk"><b>${esc(blockName(id))}</b>
     <label class="drow"><span>Girar (graus)</span><span><button class="pbtn" data-r="-90">⟲ 90°</button> <input id="lay-rot" type="number" step="1" value="${t.rot||0}" style="width:64px"> <button class="pbtn" data-r="90">⟳ 90°</button></span></label>
     ${vp?`<label class="drow"><span>Escala do desenho</span><select id="lay-n"><option value="">Automática${LAYOUT.info&&id==='planta'?' (1:'+LAYOUT.info.N+')':''}</option>${SCL.map(n=>`<option value="${n}" ${t.N==n?'selected':''}>1:${n}</option>`).join('')}</select></label>`:''}
@@ -4043,6 +4119,7 @@ function layoutUI(){if(!LAYOUT)return;const id=LAYOUT.sel,box=$('lay-sel'),t=id?
     $('lay-dx').onchange=e=>{t.dx=+e.target.value||0;up();};$('lay-dy').onchange=e=>{t.dy=+e.target.value||0;up();};
     $('lay-hide').onclick=()=>{t.hide=!t.hide;up();};$('lay-r0').onclick=()=>{delete LAYOUT.L.blocks[id];save();layoutBuild();layoutDraw();layoutUI();};
     if($('lay-n'))$('lay-n').onchange=e=>{if(e.target.value)t.N=+e.target.value;else delete t.N;save();layoutBuild();layoutDraw();layoutUI();};}
+  if($('lay-sheet')){$('lay-sheet').innerHTML=sheetPanelHTML();bindSheetPanel();}
   $('lay-list').innerHTML=Object.keys(LAYOUT.boxes).filter(k=>k!=='moldura').map(k=>{const h=(LAYOUT.L.blocks[k]||{}).hide;return`<label class="lay-li${k===id?' on':''}"><input type="checkbox" data-v="${esc(k)}" ${h?'':'checked'}><span data-s="${esc(k)}">${esc(blockName(k))}</span></label>`;}).join('');
   $('lay-list').querySelectorAll('[data-v]').forEach(i=>i.onchange=()=>{const t2=(LAYOUT.L.blocks[i.dataset.v]=LAYOUT.L.blocks[i.dataset.v]||{});t2.hide=!i.checked;save();layoutDraw();layoutUI();});
   $('lay-list').querySelectorAll('[data-s]').forEach(sp=>sp.onclick=e=>{e.preventDefault();LAYOUT.sel=sp.dataset.s;LAYOUT.dim=null;layoutUI();layoutDraw();});}
