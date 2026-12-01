@@ -115,7 +115,7 @@ td.n{text-align:right;font-family:var(--font-num)}
 #vis-chip{position:absolute;left:8px;bottom:8px;z-index:5;background:var(--accent);color:var(--accent-fg);font-size:12px;padding:5px 10px;border-radius:6px;border:0;cursor:pointer}
 .pname{width:128px;padding:4px 6px;border:1px solid var(--line);border-radius:4px;background:var(--plan);font-weight:600}
 .menu{position:relative}
-.menu-list{position:absolute;top:calc(100% + 4px);right:0;z-index:30;min-width:270px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:4px;box-shadow:0 10px 30px rgba(0,0,0,.18);display:flex;flex-direction:column}
+.menu-list{position:absolute;top:calc(100% + 4px);right:0;z-index:45;min-width:270px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:4px;box-shadow:0 10px 30px rgba(0,0,0,.18);display:flex;flex-direction:column}
 .menu-list button{display:grid;gap:1px;text-align:left;border:0;background:transparent;padding:7px 10px;border-radius:5px;cursor:pointer}
 .menu-list button:hover,.menu-list button:focus-visible{background:var(--grid)}
 .menu-list b{font-weight:600}
@@ -143,7 +143,7 @@ td.n{text-align:right;font-family:var(--font-num)}
 .lay-side{width:300px;max-width:42vw;padding:12px;border-left:1px solid var(--line);background:var(--panel);overflow:auto;display:flex;flex-direction:column;gap:8px;font-size:13px}
 .lay-side h3{margin:0;font-size:15px}.lay-side h4{margin:6px 0 0;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
 .lay-blk{display:flex;flex-direction:column;gap:6px;padding:8px;border:1px solid var(--line);border-radius:6px}
-.lay-act{display:flex;gap:6px;flex-wrap:wrap}
+.lay-act{display:flex;gap:6px;flex-wrap:wrap}.lay-act .pbtn{flex:1 1 auto;white-space:normal}
 .lay-list{display:flex;flex-direction:column;gap:2px}.lay-li{display:flex;gap:6px;align-items:center;padding:3px 4px;border-radius:4px;cursor:pointer}.lay-li.on{background:var(--grid)}
 .gut-ed{display:flex;flex-direction:column;gap:3px;margin:4px 0}
 .gut-ed .gr{display:flex;align-items:center;gap:4px;font-size:12.5px}
@@ -197,7 +197,7 @@ td.n{text-align:right;font-family:var(--font-num)}
         <button data-exp="ifc"><b>IFC · BIM</b><small>Revit, ArchiCAD, Tekla, BIMcollab (.zip com .ifc)</small></button>
         <button data-exp="pdf"><b>PDF · prancha A3</b><small>Vistas em escala, perspectiva e lista de corte</small></button>
         <hr>
-        <button data-exp="dist"><b>Prancha 01 · Distribuição de estruturas (A3)</b><small>Planta com tesouras, calhas e contraventamento, corte A, quantitativos e carimbo</small></button>
+        <button data-exp="dist"><b>Pranchas A3 · jogo de folhas (PDF)</b><small>Todas as folhas ligadas do layout (galvanizados, estruturas, terças, telhas…) num PDF só</small></button>
         <button data-exp="prod"><b>Pranchas de produção · A4</b><small>Uma folha por tesoura matriz, com cotas, conectores e lista de peças</small></button>
         <hr>
         <button data-exp="all"><b>Tudo em um .zip</b><small>Projeto, DXF 3D, DXF 2D, IFC e PDF</small></button>
@@ -378,7 +378,7 @@ td.n{text-align:right;font-family:var(--font-num)}
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script>
 // versão do EcoCAD (muda a cada atualização publicada)
-const APP_VER='2026.12.01-14';
+const APP_VER='2026.12.01-15';
 // ================= dados =================
 // Cada peça pertence a uma vista: top (planta), front (frontal, plano XZ) ou side (lateral, plano YZ).
 // Coordenadas da peça (x1,y1,x2,y2) são as do desenho 2D da sua vista (y da tela para baixo).
@@ -735,7 +735,7 @@ function run(name){
   if(name.startsWith('v-')){setView(name.slice(2));return;}
   if(name==='import'){openPicker(IMPORT_ACCEPT);return;}
   if(name==='prodsheet'){finish(false);doExport('prod');return;}
-  if(name==='distsheet'){finish(false);doExport('dist');return;}
+  if(name==='distsheet'){finish(false);if(!S.pieces.length){msg('Não há peças para a prancha.');return;}buildDistPDF(false).catch(e=>msg('Erro: '+((e&&e.message)||e),8000));return;}
   if(name==='relink'){finish(false);relinkTrusses();return;}
   if(name==='groups'){finish(false);manageGroups();return;}
   if(name==='export'){toggleExp(true);return;}
@@ -3238,7 +3238,7 @@ async function importIFC(txt,name){
 // ---- PDF: prancha A3 ----
 // ================= PRANCHAS DE PRODUÇÃO (A4, sem escala, uma por tesoura matriz) =================
 const SHEET_NOTES_DEF='MADEIRA: PINUS / EUCALIPTO - TRATADO\nCLASSE DE RESISTÊNCIA: C25 OU SUPERIOR\nCLASSE DE UMIDADE: CLASSE 2 - ATÉ 18%';
-async function askSheetInfo(kind){
+async function askSheetInfo(kind,btn){
   const sh=S.sheet||{},today=new Date().toLocaleDateString('pt-BR');
   const f=await ask(kind==='dist'?'Prancha 01 · Distribuição de estruturas':'Pranchas de produção',`<p>${kind==='dist'?'Folha A3 em pé com a planta de distribuição, o corte da 1ª linha de corte (CORTE) e os quantitativos.':`Uma folha A4 por tesoura matriz (${Object.keys(S.groups||{}).length}).`} Estes dados vão no carimbo e ficam salvos no projeto.</p>${kind==='dist'?`<label class="drow"><span>Folha</span><input name="folha" value="${esc(sh.folha||'01')}"></label>`:''}
     <label class="drow"><span>Empresa</span><input name="emp" value="${esc(sh.emp??'ECO-TETO MADEIRAS E ESTRUTURAS')}"></label>
@@ -3250,7 +3250,7 @@ async function askSheetInfo(kind){
     <label class="drow"><span>Obs. da revisão</span><input name="revo" value="${esc(sh.revo||'EMISSÃO INICIAL')}"></label>
     <label style="display:flex;flex-direction:column;gap:4px;font-size:13px"><span>Observações de material (uma por linha)</span><textarea name="notes" rows="4" style="font:inherit;font-size:12px;padding:6px;border:1px solid var(--line);border-radius:4px;background:var(--plan);color:var(--fg);resize:vertical">${esc(sh.notes??SHEET_NOTES_DEF)}</textarea></label>
     <label class="drow"><span>Logo (PNG/JPG, opcional)${sh.logo?' · já tem':''}</span><input name="logo" type="file" accept="image/png,image/jpeg"></label>
-    ${sh.logo?'<label class="dopt"><input type="checkbox" name="nologo" value="1"><span>Remover o logo</span></label>':''}`,'Gerar PDF');
+    ${sh.logo?'<label class="dopt"><input type="checkbox" name="nologo" value="1"><span>Remover o logo</span></label>':''}`,btn||'Gerar PDF');
   if(!f)return null;
   const nsh={emp:f.emp,cli:f.cli,obra:f.obra,proj:f.proj,data:f.data,rev:f.rev,revo:f.revo,notes:f.notes,logo:f.nologo?null:sh.logo||null,folha:f.folha||sh.folha};
   if(f.logo&&f.logo.size){nsh.logo=await new Promise(res=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>res(null);r.readAsDataURL(f.logo);});}
@@ -3501,10 +3501,13 @@ async function buildProductionPDF(){
 
 // ================= PRANCHA 01 · DISTRIBUIÇÃO DE ESTRUTURAS (A3 em pé) =================
 // planta com paredes, tesouras (nome), calhas e contraventamento + cotas; corte da linha de corte A; quantitativos; carimbo
-async function buildDistPDF(){
+async function buildDistPDF(pdf){
   const walls=S.pieces.filter(p=>wallInPlan(p)&&!p.poly),fr=S.pieces.filter(p=>p.view==='front'&&!p.post&&!isPlate(p)&&!mat(p.mat).kind&&!p.suporte);
   if(!fr.length&&!walls.length){msg('Não há tesouras nem paredes para a prancha.',6000);return null;}
-  const sh=await askSheetInfo('dist');if(!sh)return null;openLayout('dist',sh);return null;}
+  // PD (comando) só abre o layout; pelo menu Exportar gera o PDF do jogo de folhas (e mostra o layout)
+  if(LAYOUT){if(pdf)await exportSheetSet();return null;}
+  const sh=(!pdf&&S.sheet)?S.sheet:await askSheetInfo('dist',pdf?'Gerar PDF':'Abrir prancha');if(!sh)return null;openLayout('dist',sh);
+  if(pdf){msg('Gerando o PDF…',15000);await exportSheetSet();}return null;}
 // desenha a prancha num "doc" (PDF de verdade ou o gravador do layout); ov = ajustes do layout (escala da planta/corte)
 // legenda das telhas: número e cor fixos por comprimento (do menor para o maior; com recorte logo depois da mesma medida)
 const TILE_COL=[[170,225,180],[180,205,240],[245,185,200],[245,225,150],[215,185,240],[160,215,220],[240,200,160],[205,205,205]];
@@ -4571,7 +4574,7 @@ async function doExport(kind){
     if(kind==='dxf2d')return await(DESK?offer(b+'-vistas.dxf',exportDXF2D()):offer(b+'-dxf-vistas.zip',makeZip([{name:b+'-vistas.dxf',data:exportDXF2D()}])));
     if(kind==='ifc')return await(DESK?offer(b+'.ifc',exportIFC()):offer(b+'-ifc.zip',makeZip([{name:b+'.ifc',data:exportIFC()}])));
     if(kind==='pdf'){msg('Gerando PDF…',15000);return await offer(b+'.pdf',await buildPDF());}
-    if(kind==='dist'){const blob=await buildDistPDF();if(blob)return await offer(b+'-01-distribuicao.pdf',blob);return;}
+    if(kind==='dist'){await buildDistPDF(true);return;}
     if(kind==='prod'){const blob=await buildProductionPDF();if(blob)return await offer(b+'-producao.pdf',blob);return;}
     if(kind==='all'){msg('Gerando arquivos…',15000);const files=[{name:b+'.ecocad.json',data:projectJSON()},{name:b+'-3d.dxf',data:exportDXF3D()},{name:b+'-vistas.dxf',data:exportDXF2D()},{name:b+'.ifc',data:exportIFC()}];
       try{files.push({name:b+'.pdf',data:new Uint8Array(await (await buildPDF()).arrayBuffer())});}catch(e){msg('PDF ficou de fora: '+e.message,8000);}
