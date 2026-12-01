@@ -378,7 +378,7 @@ td.n{text-align:right;font-family:var(--font-num)}
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script>
 // versão do EcoCAD (muda a cada atualização publicada)
-const APP_VER='2026.12.01-18';
+const APP_VER='2026.12.01-19';
 // ================= dados =================
 // Cada peça pertence a uma vista: top (planta), front (frontal, plano XZ) ou side (lateral, plano YZ).
 // Coordenadas da peça (x1,y1,x2,y2) são as do desenho 2D da sua vista (y da tela para baixo).
@@ -3563,9 +3563,19 @@ function renderDist(doc,sh,ov){ov=ov||{};let coX=null;const LCO=ov.lcol||{},LCf=
   const PL=prodLens(),flash=new Map();S.pieces.forEach(p=>{const it=p.gut?['CALHA',PL.get(p.id)??p.gut.cut,p.gut.dev]:p.sh&&!p.sh.part?[p.sh.tipo==='rufo'?'RUFO':'PINGADEIRA',PL.get(p.id)??p.sh.cut,p.sh.dev]:null;if(!it)return;const key=`${it[0]} DES. ${Math.round(it[2]*10)}MM X ${Math.round(it[1]*10)}MM`;flash.set(key,(flash.get(key)||0)+1);});
   if(flash.size&&ov.cal!==false)TB.push(['CALHAS, RUFOS E PINGADEIRAS',[...flash].sort().map(([k_,q])=>[k_,un(q)]),[.72,.28]]);
   // espaço: as tabelas ocupam o pé da folha em duas colunas (a da direita para no carimbo); o resto fica para planta e corte
-  const tH=r=>5.4+4.6*r.length+4,sumH=TB.reduce((a,t)=>a+tH(t[1]),0),CH=40;
+  // tabela: células vazias à esquerda se juntam à seguinte (texto encosta à esquerda); texto que não cabe quebra em linhas
+  const TBL_LH=2.6,TABW=ov.tabw||{},TWD={};
+  const gTW=t=>doc.getTextWidth?doc.getTextWidth(t):String(t).length*1.5,wrapT=(t,w)=>{t=String(t);if(gTW(t)<=w)return[t];const out=[];let cur='';t.split(' ').forEach(wd=>{const nx=cur?cur+' '+wd:wd;if(!cur||gTW(nx)<=w)cur=nx;else{out.push(cur);cur=wd;}});if(cur)out.push(cur);return out;};
+  const tbLay=(w,head,rows,cw)=>{doc.setFont('helvetica','bold');doc.setFontSize(7.5);const hl=wrapT(head,w-3),hh=Math.max(5.4,hl.length*3.1+2.3);doc.setFontSize(6.6);
+    // larguras das colunas: as proporções padrão; se alguma coluna não couber, as outras ficam no tamanho do texto e a maior (descrição) cede e quebra linha
+    const nC=Math.max(...rows.map(r=>r.length),1),pr=cw||Array(nC).fill(1/nC),nat=Array(nC).fill(0);rows.forEach(r=>{let pd=false;r.forEach((c,i)=>{if(c===''&&i<r.length-1){pd=true;return;}if(!pd)nat[i]=Math.max(nat[i],c&&typeof c==='object'?6:gTW(String(c)));pd=false;});});
+    let CW=pr.map(f=>w*f);if(CW.some((x,i)=>x<nat[i]+3)){const D=pr.indexOf(Math.max(...pr)),fx=nat.reduce((a,x,i)=>i===D?a:a+x+3,0);if(w-fx>=12)CW=nat.map((x,i)=>i===D?w-fx:x+3);}
+    const R_=rows.map(r=>{const cells=[];let pend=0;r.forEach((c,i)=>{const f=CW[i]||0;if(c===''&&i<r.length-1){pend+=f;return;}cells.push({c,w:f+pend,last:i===r.length-1&&r.length>1});pend=0;});
+      cells.forEach(x=>{x.l=x.c&&typeof x.c==='object'?null:wrapT(x.c,x.w-3);});const h=Math.max(4.6,...cells.map(x=>x.l?x.l.length*TBL_LH+2:0));return{cells,h};});
+    return{hl,hh,R:R_,h:hh+R_.reduce((a,r)=>a+r.h,0)};};
+  const tH=(r,t,w0)=>tbLay(TABW[t[0]]||w0,t[0],r,t[2]).h+4,CH=40;
   // retrato: tabelas no pé da folha; paisagem: tabelas numa coluna à direita (duas se não couber), carimbo no canto de baixo
-  const RW=118,yTL=M+14;let ncol=1;if(LAND){let h=yTL;TB.forEach(t=>{const hh=tH(t[1]);if(h+hh<=PH-M-CH-3)h+=hh;else ncol=2;});}
+  const RW=118,yTL=M+14,sumH=TB.reduce((a,t)=>a+tH(t[1],t,(PW-ML-M-20)/2),0);let ncol=1;if(LAND){let h=yTL;TB.forEach(t=>{const hh=tH(t[1],t,RW-6);if(h+hh<=PH-M-CH-3)h+=hh;else ncol=2;});}
   const xR=LAND?PW-M-ncol*(RW+3)-3:PW-M,yT=LAND?PH-M-2:Math.min(PH-M-92,(2*(PH-M)-CH-8-sumH)/2-12);
   const cut=(ov.corte&&ov.corte.cut&&(S.cuts||[]).find(c=>c.id===ov.corte.cut))||(S.cuts||[])[0],corteH=cut&&!(ov.corte&&ov.corte.off)?(LAND?70:58):0;
   // layers por bloco (planta/corte): o que a janela mostra; sem escolha própria, vale a do modelo
@@ -3685,17 +3695,19 @@ function renderDist(doc,sh,ov){ov=ov||{};let coX=null;const LCO=ov.lcol||{},LCf=
     if(vp.title!==false){B_('tit:'+bk);title(vpName(vp),vp.x+2,vp.y+vp.h+7,escTxt(vp.N||50,vp.free));}});
   PDIM_FS=9.5;
   // ---------- tabelas ----------
-  const tb=(x,y,w,head,rows,cw)=>{doc.setDrawColor(40);doc.setLineWidth(.2);doc.setFillColor(236,234,226);doc.rect(x,y,w,5.4,'FD');doc.setFont('helvetica','bold');doc.setFontSize(7.5);doc.setTextColor(20);doc.text(head,x+w/2,y+3.9,{align:'center'});
-    let yy=y+5.4;rows.forEach(r=>{doc.rect(x,yy,w,4.6,'D');let xx=x;r.forEach((c,i)=>{const ww=w*(cw?cw[i]:1/r.length);if(i)doc.line(xx,yy,xx,yy+4.6);
-      if(c&&typeof c==='object'&&c.sw){doc.setFillColor(...c.sw);doc.rect(xx+1,yy+.9,ww-2,2.8,'F');}else{doc.setFont('helvetica','bold');doc.setFontSize(6.6);doc.text(String(c),i===r.length-1&&r.length>1?xx+ww-1.5:xx+1.5,yy+3.3,{align:i===r.length-1&&r.length>1?'right':'left'});}xx+=ww;});yy+=4.6;});return yy;};
+  const tb=(x,y,w,head,rows,cw)=>{const T_=tbLay(w,head,rows,cw);TWD[head]=w;doc.setDrawColor(40);doc.setLineWidth(.2);doc.setFillColor(236,234,226);doc.rect(x,y,w,T_.hh,'FD');doc.setFont('helvetica','bold');doc.setFontSize(7.5);doc.setTextColor(20);
+    T_.hl.forEach((t,j)=>doc.text(t,x+w/2,y+(T_.hh-T_.hl.length*3.1)/2+3.1*j+2.55,{align:'center'}));
+    let yy=y+T_.hh;T_.R.forEach(r=>{doc.rect(x,yy,w,r.h,'D');let xx=x;r.cells.forEach((c,i)=>{const ww=c.w;if(i)doc.line(xx,yy,xx,yy+r.h);
+      if(!c.l){doc.setFillColor(...c.c.sw);doc.rect(xx+1,yy+(r.h-2.8)/2,ww-2,2.8,'F');}else{doc.setFont('helvetica','bold');doc.setFontSize(6.6);const y0=yy+(r.h-c.l.length*TBL_LH)/2;
+        c.l.forEach((t,j)=>doc.text(t,c.last?xx+ww-1.5:xx+1.5,y0+TBL_LH*j+TBL_LH*.85,{align:c.last?'right':'left'}));}xx+=ww;});yy+=r.h;});return yy;};
   let cA,wA,cB,wB,y1,y2;
   if(LAND){wA=wB=RW-6;cB=PW-M-RW+3;cA=ncol>1?cB-RW-3:cB;y1=y2=yTL;B_('tit:quant');doc.setFont('helvetica','bold');doc.setFontSize(12);doc.setTextColor(20);doc.text('INFORMAÇÕES / QUANTITATIVO',cA,M+9);
     if(ov.div!==false){B_('moldura');doc.setDrawColor(30);doc.setLineWidth(.3);doc.line(xR,M,xR,PH-M);}
     // coluna da direita até o carimbo; o que não couber vai para a coluna da esquerda
-    TB.forEach(([head,rows,cw])=>{B_('tab:'+head);const h=tH(rows);if(y2+h<=PH-M-CH-3||ncol<2)y2=tb(cB,y2,wB,head,rows,cw)+4;else y1=tb(cA,y1,wA,head,rows,cw)+4;});if(ncol<2)y1=y2;}
+    TB.forEach(t=>{const[head,rows,cw]=t;B_('tab:'+head);const h=tH(rows,t,wB);if(y2+h<=PH-M-CH-3||ncol<2)y2=tb(cB,y2,TABW[head]||wB,head,rows,cw)+4;else y1=tb(cA,y1,TABW[head]||wA,head,rows,cw)+4;});if(ncol<2)y1=y2;}
   else{doc.setFont('helvetica','bold');doc.setFontSize(12);doc.setTextColor(20);B_('tit:quant');doc.text('INFORMAÇÕES / QUANTITATIVO',ML+6,yT);
   cA=ML+6;wA=(PW-ML-M-20)/2;cB=cA+wA+8;wB=PW-M-6-cB;y1=yT+4;y2=yT+4;
-  TB.forEach(([head,rows,cw])=>{B_('tab:'+head);const h=tH(rows),fitsR=y2+h<=PH-M-CH-3;if(fitsR&&(y2<y1||y1+h>PH-M-3))y2=tb(cB,y2,wB,head,rows,cw)+4;else y1=tb(cA,y1,wA,head,rows,cw)+4;});}
+  TB.forEach(t=>{const[head,rows,cw]=t;B_('tab:'+head);const h=tH(rows,t,wA),fitsR=y2+h<=PH-M-CH-3;if(fitsR&&(y2<y1||y1+h>PH-M-3))y2=tb(cB,y2,TABW[head]||wB,head,rows,cw)+4;else y1=tb(cA,y1,TABW[head]||wA,head,rows,cw)+4;});}
   // ---------- carimbo ----------
   B_('carimbo');const cx0=LAND?(ncol>1?PW-M-RW:xR):cB-1,cw=LAND?PW-M-cx0:wB+6,cy0=PH-M-CH;doc.setDrawColor(30);doc.setLineWidth(.4);doc.setFillColor(255,255,255);doc.rect(cx0,cy0,cw,CH,'FD');
   const lw=38;doc.line(cx0+lw,cy0,cx0+lw,cy0+CH);
@@ -3707,7 +3719,7 @@ function renderDist(doc,sh,ov){ov=ov||{};let coX=null;const LCO=ov.lcol||{},LCf=
   const q5=bw/5;[['ESCALA:','INDICADA'],['MEDIDAS:','mm'],['DATA:',sh.data],['REVISÃO:',sh.rev],['FOLHA:',ov.folha||sh.folha||'01']].forEach(([l,v],i)=>{fld(l,v,bx+i*q5-.5,cy0+32.2);if(i)doc.line(bx+i*q5-1,cy0+30,bx+i*q5-1,cy0+CH);});
   doc.setFont('helvetica','normal');doc.setFontSize(6);doc.setTextColor(90);doc.text((sh.revo||'').toUpperCase(),cx0+lw/2,cy0+CH-3,{align:'center'});
   PDIM_ST=ST0;
-  return{pa:[A.x,A.y,A.x+A.w,A.y+A.h],free:FREE,vp:VPI,N:FREE?Math.round(N):N,semNome,over:LAND?(y1>PH-M-2||y2>PH-M-CH-1):y1>PH-M-2,pl:{ox,oy,k},co:coX,PW,PH};}
+  return{tabw:TWD,pa:[A.x,A.y,A.x+A.w,A.y+A.h],free:FREE,vp:VPI,N:FREE?Math.round(N):N,semNome,over:LAND?(y1>PH-M-2||y2>PH-M-CH-1):y1>PH-M-2,pl:{ox,oy,k},co:coX,PW,PH};}
 // ================= JANELAS (viewports) DA PRANCHA — o modelo ao vivo, como no layout do AutoCAD =================
 // recorte retangular: polígono (Sutherland–Hodgman) e segmento (Liang–Barsky)
 function clipPolyR(pts,R){let out=pts;const E=[[p=>p[0]>=R[0],(a,b)=>{const t=(R[0]-a[0])/(b[0]-a[0]);return[R[0],a[1]+(b[1]-a[1])*t];}],[p=>p[0]<=R[2],(a,b)=>{const t=(R[2]-a[0])/(b[0]-a[0]);return[R[2],a[1]+(b[1]-a[1])*t];}],
@@ -3844,7 +3856,7 @@ const curSheet=L=>L.sheets.find(f=>f.id===L.cur)||L.sheets[0];
 // numeração: folhas do jogo + uma folha de produção por tesoura matriz
 const nTrussSheets=()=>Object.keys(S.groups||{}).length;
 function sheetNo(L,f){const on=L.sheets.filter(x=>x.on),i=on.indexOf(f),N=on.length+nTrussSheets(),pad=v=>String(v).padStart(2,'0');return i<0?'—':pad(i+1)+'/'+pad(N);}
-function sheetOv(L,f){return{div:L.div,lcol:L.lcol,vps:L.vps,ori:L.ori,style:L.style,planta:L.blocks.planta,corte:L.blocks.corte,dims:L.dims,udims:L.udims,lay:f.lay,lbl:f.lbl,cal:!!f.cal,clay:f.clay||null,titulo:f.titulo,folha:sheetNo(L,f),sheetId:f.id};}
+function sheetOv(L,f){return{tabw:Object.fromEntries(Object.entries(L.blocks).filter(([k,v])=>k.startsWith('tab:')&&v&&v.w).map(([k,v])=>[k.slice(4),v.w])),div:L.div,lcol:L.lcol,vps:L.vps,ori:L.ori,style:L.style,planta:L.blocks.planta,corte:L.blocks.corte,dims:L.dims,udims:L.udims,lay:f.lay,lbl:f.lbl,cal:!!f.cal,clay:f.clay||null,titulo:f.titulo,folha:sheetNo(L,f),sheetId:f.id};}
 function goSheet(id){const L=LAYOUT?LAYOUT.L:layoutState('dist');L.cur=id;save();if(!LAYOUT){openLayout('dist',S.sheet||{});return;}LAYOUT.sel=LAYOUT.dim=null;LAYOUT.inVP=null;layoutBuild();layoutUI();layoutDraw();renderLTabs();lprompt();}
 // painel da folha atual + lista do jogo
 function sheetPanelHTML(){const L=LAYOUT.L,f=curSheet(L),G=new Set(S.pieces.map(p=>layerOf(p).c));
@@ -3912,6 +3924,8 @@ function openLayout(kind,sh){const L=layoutState(kind);LAYOUT={kind,sh,L,sel:nul
     {const ai=plantaAreaHit(q);if(ai>=0){LAYOUT.ahot={i:ai,pa:LAYOUT.info.pa.slice()};drag={ahot:1,x:e.clientX,y:e.clientY,moved:false};LAYOUT.dragging=true;cv.setPointerCapture(e.pointerId);layoutDraw();return;}}
     // grip de uma cota escolhida (fica quente; clique-clique ou arrastar)
     const gh=gselGripAt(q);if(gh){LAYOUT.hot={...gh,loc:null};drag={hot:1,x:e.clientX,y:e.clientY,moved:false};LAYOUT.dragging=true;cv.setPointerCapture(e.pointerId);layoutDraw();return;}
+    {const tg=tabWGrip();if(tg&&Math.hypot(tg.P[0]-q[0],tg.P[1]-q[1])<8/layoutView().k){LAYOUT.whot={id:tg.id,x0:tg.x0,w:tg.w};drag={whot:1,x:e.clientX,y:e.clientY,moved:false};LAYOUT.dragging=true;cv.setPointerCapture(e.pointerId);layoutDraw();return;}}
+    if(LAYOUT.whot){tabWPlace();return;}
     // grip do bloco escolhido (centro): move o bloco
     if(LAYOUT.sel){const c=blockGrip(LAYOUT.sel);if(c&&Math.hypot(c[0]-q[0],c[1]-q[1])<8/layoutView().k){const t=(LAYOUT.L.blocks[LAYOUT.sel]=LAYOUT.L.blocks[LAYOUT.sel]||{});LAYOUT.bhot={id:LAYOUT.sel,q,dx:t.dx||0,dy:t.dy||0};drag={bhot:1,x:e.clientX,y:e.clientY,moved:false};LAYOUT.dragging=true;cv.setPointerCapture(e.pointerId);layoutDraw();return;}}
     // clique numa cota: soma à seleção (Shift tira)
@@ -3922,6 +3936,7 @@ function openLayout(kind,sh){const L=layoutState(kind);LAYOUT={kind,sh,L,sel:nul
   cv.onpointermove=e=>{if(drag&&drag.pan){LAYOUT.vp=[drag.vp[0]+e.clientX-drag.x,drag.vp[1]+e.clientY-drag.y];layoutDraw();return;}const q=layoutPt(e);LAYOUT.mouse=q;if(LAYOUT.c){layoutDraw();return;}
     const mv=drag&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>4;if(mv)drag.moved=true;
     if(LAYOUT.hot){const r=gselResolve(q);LAYOUT.hot.loc=r.loc;LAYOUT.hot.kind=r.kind;layoutDraw();return;}
+    if(LAYOUT.whot){const H=LAYOUT.whot,l=lT(H.id).Pi(...q);H.w=Math.max(30,Math.round((l[0]-H.x0)*2)/2);layoutDraw();return;}
     if(LAYOUT.ahot){const H=LAYOUT.ahot,l=lT('planta').Pi(...q);if(H.i===0||H.i===3)H.pa[0]=l[0];else H.pa[2]=l[0];if(H.i<2)H.pa[1]=l[1];else H.pa[3]=l[1];layoutDraw();return;}
     if(LAYOUT.bhot){const B=LAYOUT.bhot,t=LAYOUT.L.blocks[B.id];t.dx=Math.round((B.dx+q[0]-B.q[0])*2)/2;t.dy=Math.round((B.dy+q[1]-B.q[1])*2)/2;layoutDraw();return;}
     if(drag&&drag.win){drag.p1=q;layoutDraw();return;}
@@ -3930,6 +3945,7 @@ function openLayout(kind,sh){const L=layoutState(kind);LAYOUT={kind,sh,L,sel:nul
   cv.onpointerup=()=>{const d=drag;drag=null;
     if(d&&d.hot){if(d.moved){LAYOUT.dragging=false;gselPlace();}return;}   // sem arrastar: continua quente até o próximo clique
     if(d&&d.ahot){if(d.moved)plantaAreaPlace();return;}
+    if(d&&d.whot){if(d.moved)tabWPlace();return;}
     if(d&&d.bhot){if(d.moved){LAYOUT.bhot=null;LAYOUT.dragging=false;save();layoutUI();layoutDraw();}return;}
     if(d&&d.win){LAYOUT.wsel=null;if(d.moved){const n=gselWindow(d.p0,d.p1,d.shift);LAYOUT.sel=null;msg(n?`${n} cota(s) escolhida(s).`:'Nenhuma cota na janela.');}
       else{const b=layoutHit(d.p0);if(!d.shift){LAYOUT.dim=null;LAYOUT.dsel=[];LAYOUT.sel=b||null;}}layoutUI();layoutDraw();return;}
@@ -3957,6 +3973,11 @@ function setDimExtra(id,v){if(id.startsWith('u:')){const u=LAYOUT.L.udims.find(u
 function plantaArea(){const a=(LAYOUT.ahot&&LAYOUT.ahot.pa)||(LAYOUT.info&&LAYOUT.info.pa);if(!a)return null;const T=lT('planta');return[[a[0],a[1]],[a[2],a[1]],[a[2],a[3]],[a[0],a[3]]].map(p=>T.P(...p));}
 function plantaAreaHit(q){if(LAYOUT.sel!=='planta')return -1;const P=plantaArea();if(!P)return -1;const tol=8/layoutView().k;return P.findIndex(p=>Math.hypot(p[0]-q[0],p[1]-q[1])<tol);}
 function plantaAreaPlace(){const H=LAYOUT.ahot;LAYOUT.ahot=null;LAYOUT.dragging=false;if(!H)return;const a=H.pa,t=(LAYOUT.L.blocks.planta=LAYOUT.L.blocks.planta||{});t.area=[Math.min(a[0],a[2]),Math.min(a[1],a[3]),Math.max(a[0],a[2]),Math.max(a[1],a[3])].map(v=>Math.round(v*2)/2);save();layoutBuild();layoutUI();layoutDraw();msg('Área da planta ajustada. A escala acompanha (ou fica a que você escolheu); "Área automática" desfaz.',6000);}
+// largura da tabela: grip na borda direita do bloco escolhido
+function tabWGrip(){const id=LAYOUT.sel;if(!id||!id.startsWith('tab:')||!LAYOUT.boxes[id])return null;const b=LAYOUT.boxes[id],w=(LAYOUT.whot&&LAYOUT.whot.w)||((LAYOUT.info.tabw||{})[id.slice(4)]),x0=b.x0;if(!w)return null;
+  const T=lT(id),y=(b.y0+b.y1)/2;return{id,x0,w,P:T.P(x0+w,y),R:[T.P(x0,b.y0),T.P(x0+w,b.y0),T.P(x0+w,b.y1),T.P(x0,b.y1)]};}
+function tabWPlace(){const H=LAYOUT.whot;LAYOUT.whot=null;LAYOUT.dragging=false;if(!H)return;(LAYOUT.L.blocks[H.id]=LAYOUT.L.blocks[H.id]||{}).w=H.w;tabWReb(H.id);msg(`Largura da tabela: ${H.w} mm.`);}
+function tabWReb(id){save();layoutBuild(true);const nb=recBoxes(LAYOUT.rec);if(nb[id])LAYOUT.boxes[id]=nb[id];layoutUI();layoutDraw();}
 function blockGrip(id){const P=layoutBoxPoly(id);if(!P)return null;return[(P[0][0]+P[2][0])/2,(P[0][1]+P[2][1])/2];}
 function layoutKey(e){if(!LAYOUT)return;if(e.target&&/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;if(!$('dlg').hidden)return;
   const L=LAYOUT,c=L.c,stop=()=>{e.preventDefault();e.stopPropagation();},txtMode=c&&c.st==='txt';
@@ -4009,6 +4030,9 @@ function layoutDraw(){if(!LAYOUT)return;placeLayoutOv();const{cv,k,ox,oy,box,PW,
     g.setLineDash(id===LAYOUT.sel?[]:[4,4]);g.strokeStyle=id===LAYOUT.sel?'#1e88e5':'rgba(30,136,229,.25)';g.lineWidth=id===LAYOUT.sel?2:1;g.stroke();g.setLineDash([]);});
   // cota escolhida em destaque
   if(!LAYOUT.c)gselDraw(g,k);
+  {const tg=!LAYOUT.c&&tabWGrip();if(tg){g.save();if(LAYOUT.whot){g.strokeStyle='#e08a1e';g.lineWidth=1.2;g.setLineDash([6,4]);g.beginPath();tg.R.forEach((q,i)=>i?g.lineTo(q[0]*k,q[1]*k):g.moveTo(q[0]*k,q[1]*k));g.closePath();g.stroke();g.setLineDash([]);
+      g.font='600 11px "JetBrains Mono",monospace';const s_=tg.w+' mm',tw=g.measureText(s_).width;g.fillStyle='rgba(30,40,50,.85)';g.fillRect(tg.P[0]*k+10,tg.P[1]*k-8,tw+8,16);g.fillStyle='#fff';g.fillText(s_,tg.P[0]*k+14,tg.P[1]*k+4);}
+    g.fillStyle=LAYOUT.whot?'#e0283c':'#e08a1e';g.fillRect(tg.P[0]*k-4,tg.P[1]*k-4,8,8);g.strokeStyle='#fff';g.lineWidth=1;g.strokeRect(tg.P[0]*k-4,tg.P[1]*k-4,8,8);g.restore();}}
   if(LAYOUT.sel==='planta'&&!LAYOUT.c){const P=plantaArea();if(P){g.save();g.strokeStyle='#e08a1e';g.lineWidth=1.2;g.setLineDash([6,4]);g.beginPath();P.forEach((q,i)=>i?g.lineTo(q[0]*k,q[1]*k):g.moveTo(q[0]*k,q[1]*k));g.closePath();g.stroke();g.setLineDash([]);P.forEach((q,i)=>{g.fillStyle=LAYOUT.ahot&&LAYOUT.ahot.i===i?'#e0283c':'#e08a1e';g.fillRect(q[0]*k-4,q[1]*k-4,8,8);g.strokeStyle='#fff';g.strokeRect(q[0]*k-4,q[1]*k-4,8,8);});g.restore();}}
   if(LAYOUT.sel&&!LAYOUT.c){const c=blockGrip(LAYOUT.sel);if(c){g.save();g.fillStyle=LAYOUT.bhot?'#e0283c':'#1e88e5';g.fillRect(c[0]*k-5,c[1]*k-5,10,10);g.strokeStyle='#fff';g.strokeRect(c[0]*k-5,c[1]*k-5,10,10);g.restore();}}
   if(false){const X={};g.strokeStyle='#1e88e5';g.lineWidth=2.5;LAYOUT.rec.ops.forEach(o=>{if(o.d!==LAYOUT.dim||o.m!=='poly')return;const T=X[o.b]||(X[o.b]=blockXf(LAYOUT.L,o.b,LAYOUT.boxes[o.b]));g.beginPath();o.a.pts.forEach((p,i)=>{const q=T.P(...p);i?g.lineTo(q[0]*k,q[1]*k):g.moveTo(q[0]*k,q[1]*k);});g.stroke();});}
@@ -4399,12 +4423,14 @@ function layoutUI(){if(!LAYOUT)return;const id=LAYOUT.sel,box=$('lay-sel'),t=id?
     <label class="drow"><span>Girar (graus)</span><span><button class="pbtn" data-r="-90">⟲ 90°</button> <input id="lay-rot" type="number" step="1" value="${t.rot||0}" style="width:64px"> <button class="pbtn" data-r="90">⟳ 90°</button></span></label>
     ${vp?`<label class="drow"><span>Escala do desenho</span><select id="lay-n"><option value="">Automática${LAYOUT.info&&id==='planta'&&!LAYOUT.info.free?' (1:'+LAYOUT.info.N+')':''}</option>${id==='planta'?`<option value="livre" ${t.N==='livre'?'selected':''}>Sem escala (ocupa a área)</option>`:''}${SCL.map(n=>`<option value="${n}" ${t.N==n?'selected':''}>1:${n}</option>`).join('')}</select></label>`:''}
     ${vp?'':`<label class="drow"><span>Tamanho (%)</span><input id="lay-s" type="number" step="5" min="20" value="${Math.round((t.s||1)*100)}" style="width:70px"></label>`}
+    ${id.startsWith('tab:')?`<label class="drow"><span>Largura da tabela (mm)</span><span><input id="lay-tw" type="number" step="1" min="30" value="${Math.round(((LAYOUT.info&&LAYOUT.info.tabw)||{})[id.slice(4)]||0)}" style="width:70px">${t.w?' <button class="pbtn" id="lay-tw0" title="Largura automática">auto</button>':''}</span></label><p class="hint">Ou puxe o grip laranja da borda direita. Texto que não couber quebra em duas linhas.</p>`:''}
     <label class="drow"><span>Posição (mm)</span><span>x <input id="lay-dx" type="number" step="1" value="${t.dx||0}" style="width:60px"> y <input id="lay-dy" type="number" step="1" value="${t.dy||0}" style="width:60px"></span></label>
     <div class="lay-act"><button class="pbtn" id="lay-hide">${t.hide?'Mostrar':'Ocultar'}</button><button class="pbtn" id="lay-r0">Voltar ao automático</button></div></div>`:'<p class="hint">Nenhum bloco ou cota escolhido.</p>';
   if(id&&!LAYOUT.dim)vpExtraUI(id,box);
   if(id&&!LAYOUT.dim){const up=()=>{save();layoutDraw();layoutUI();};box.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{t.rot=(((t.rot||0)+ +b.dataset.r)%360+360)%360;up();});
     $('lay-rot').onchange=e=>{t.rot=((+e.target.value||0)%360+360)%360;up();};if($('lay-s'))$('lay-s').onchange=e=>{t.s=Math.max(.2,(+e.target.value||100)/100);up();};
-    $('lay-dx').onchange=e=>{t.dx=+e.target.value||0;up();};$('lay-dy').onchange=e=>{t.dy=+e.target.value||0;up();};
+    $('lay-dx').onchange=e=>{t.dx=+e.target.value||0;up();};
+    if($('lay-tw'))$('lay-tw').onchange=e=>{const v=+e.target.value;if(v>=30)t.w=Math.round(v*2)/2;else delete t.w;tabWReb(id);};if($('lay-tw0'))$('lay-tw0').onclick=()=>{delete t.w;tabWReb(id);};$('lay-dy').onchange=e=>{t.dy=+e.target.value||0;up();};
     $('lay-hide').onclick=()=>{t.hide=!t.hide;up();};$('lay-r0').onclick=()=>{delete LAYOUT.L.blocks[id];save();layoutBuild();layoutDraw();layoutUI();};
     if($('lay-n'))$('lay-n').onchange=e=>{if(e.target.value==='livre')t.N='livre';else if(e.target.value)t.N=+e.target.value;else delete t.N;save();layoutBuild();layoutDraw();layoutUI();};}
   if($('lay-sheet')){$('lay-sheet').innerHTML=sheetPanelHTML();bindSheetPanel();}
