@@ -378,7 +378,7 @@ td.n{text-align:right;font-family:var(--font-num)}
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script>
 // versão do EcoCAD (muda a cada atualização publicada)
-const APP_VER='2026.12.01-17';
+const APP_VER='2026.12.01-18';
 // ================= dados =================
 // Cada peça pertence a uma vista: top (planta), front (frontal, plano XZ) ou side (lateral, plano YZ).
 // Coordenadas da peça (x1,y1,x2,y2) são as do desenho 2D da sua vista (y da tela para baixo).
@@ -3635,7 +3635,7 @@ function renderDist(doc,sh,ov){ov=ov||{};let coX=null;const LCO=ov.lcol||{},LCf=
   // cota angular (DIMANGULAR): duas linhas do desenho e o ponto do arco
   const adim=(u,F)=>adimR(doc,u,F,dtx);
   UD.filter(u=>u.blk==='planta').forEach(u=>udim(u,P));
-  const ty2=A.y+A.h+14;B_('tit:planta');title(TIT,AO?A.x:ML+6,ty2,FREE?'SEM ESCALA':'ESCALA 1:'+N);
+  const ty2=A.y+A.h+14;B_('tit:planta');title(TIT,AO?A.x:ML+6,ty2,escTxt(N,FREE));
   // ---------- corte ----------
   if(cut&&corteH){const hz=cut.axis==='front',mx=cutMirror(cut),kk=hz?1:0,hh=hz?0:1,on=[],far=[];
     S.pieces.forEach(p=>{if(hidB('corte',p))return;let lo=1e9,hi=-1e9,l2=1e9,h2=-1e9;corners3(p).forEach(W=>{lo=Math.min(lo,W[kk]);hi=Math.max(hi,W[kk]);l2=Math.min(l2,W[hh]);h2=Math.max(h2,W[hh]);});
@@ -3655,7 +3655,7 @@ function renderDist(doc,sh,ov){ov=ov||{};let coX=null;const LCO=ov.lcol||{},LCf=
         if(m.kind==='wall'){doc.setDrawColor(150,120,100);doc.setLineWidth(.06);hatch(pts,1,45);}});
       PDIM_FS=n2>=125?6.5:7.5;DIM('co:larg',Q(u1,v1),Q(u0,v1),8,mmTxt(u1-u0));DIM('co:alt',Q(u0,v1),Q(u0,v0),8,mmTxt(v1-v0));
       UD.filter(u=>u.blk==='corte').forEach(u=>udim(u,Q));coX={cx,cy,k:k2,N:n2};
-      B_('tit:corte');title('CORTE '+cut.name+'.'+cut.name,ML+6,B.y+B.h+8,'ESCALA 1:'+n2);}}
+      B_('tit:corte');title('CORTE '+cut.name+'.'+cut.name,ML+6,B.y+B.h+8,escTxt(n2));}}
   // ---------- janelas (viewports): vistas e cortes do modelo, ao vivo ----------
   const VPI={};
   (ov.vps||[]).forEach(vp=>{const r=vpPieces(vp),bk='vp:'+vp.id;if(!r)return;const k=10/(vp.N||50),X0=vp.x+vp.w/2,Y0=vp.y+vp.h/2,c=vp.c||[0,0],mx=r.mx,P=(u,v)=>[X0+(u*mx-c[0])*k,Y0+(v-c[1])*k];
@@ -3682,7 +3682,7 @@ function renderDist(doc,sh,ov){ov=ov||{};let coX=null;const LCO=ov.lcol||{},LCf=
     finally{doc=d0;}
     // cotas da prancha nesta janela (presas ao desenho)
     PDIM_FS=vp.N>=125?6.5:7.5;UD.filter(u=>u.blk===bk).forEach(u=>udim(u,P));
-    if(vp.title!==false){B_('tit:'+bk);title(vpName(vp),vp.x+2,vp.y+vp.h+7,vp.free?'SEM ESCALA':'ESCALA 1:'+(vp.N||50));}});
+    if(vp.title!==false){B_('tit:'+bk);title(vpName(vp),vp.x+2,vp.y+vp.h+7,escTxt(vp.N||50,vp.free));}});
   PDIM_FS=9.5;
   // ---------- tabelas ----------
   const tb=(x,y,w,head,rows,cw)=>{doc.setDrawColor(40);doc.setLineWidth(.2);doc.setFillColor(236,234,226);doc.rect(x,y,w,5.4,'FD');doc.setFont('helvetica','bold');doc.setFontSize(7.5);doc.setTextColor(20);doc.text(head,x+w/2,y+3.9,{align:'center'});
@@ -3727,6 +3727,8 @@ class ClipDoc{constructor(d,R){this.d=d;this.R=R;}
   rect(x,y,w,h,st){this.lines([[w,0],[0,h],[-w,0]],x,y,[1,1],st||'D',true);}
   text(t,x,y,o){if(x>=this.R[0]&&x<=this.R[2]&&y>=this.R[1]&&y<=this.R[3])this.d.text(t,x,y,o);}}
 const VP_SC=[10,20,25,50,75,100,125,150,200,250,300,400,500];
+// título do desenho: só escala oficial; qualquer outra (ou zoom livre) sai "SEM ESCALA"
+function escTxt(N,free){const n=Math.round(+N*1000)/1000;return free||![1,2,5,10,20,25,50,75,100,125,150,200,250,300,400,500].includes(n)?'SEM ESCALA':'ESCALA 1:'+n;}
 const vpCut=vp=>vp.src&&vp.src.startsWith('cut:')?(S.cuts||[]).find(c=>c.id===vp.src.slice(4))||null:null;
 function vpName(vp){const c=vpCut(vp);if(c)return'CORTE '+c.name+'.'+c.name;if(vp.src==='front')return'VISTA FRONTAL · Y = '+fmm(vp.pl||0);if(vp.src==='side')return'VISTA LATERAL · X = '+fmm(vp.pl||0);return'PLANTA';}
 // peças que a janela mostra: as do plano/corte "cheias", as de trás apagadas (como na vista do programa)
