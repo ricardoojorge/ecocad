@@ -378,7 +378,7 @@ td.n{text-align:right;font-family:var(--font-num)}
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script>
 // versão do EcoCAD (muda a cada atualização publicada)
-const APP_VER='2026.12.01-05';
+const APP_VER='2026.12.01-06';
 // ================= dados =================
 // Cada peça pertence a uma vista: top (planta), front (frontal, plano XZ) ou side (lateral, plano YZ).
 // Coordenadas da peça (x1,y1,x2,y2) são as do desenho 2D da sua vista (y da tela para baixo).
@@ -691,7 +691,7 @@ var MSPACE={ident:true,ss:10/MF0,boxes:{},c:null,buf:'',dim:null,last:null,lastD
   L:{blocks:{},dims:{},get udims(){return S.mdims||(S.mdims=[]);},set udims(v){S.mdims=v;},get style(){return S.mdimStyle;},set style(v){S.mdimStyle=v;}},
   k:()=>view.s/MF0,org:()=>{const r=cv.getBoundingClientRect(),h=$('planWrap').getBoundingClientRect();return[view.ox+r.left-h.left,view.oy+r.top-h.top];},host:()=>$('planWrap'),
   fs:()=>8,
-  snap(q){const w=lM('m',q),p=snapPt(w[0],w[1]);if(!mouse.snapped)return null;const pg=lF('m',[p.x,p.y]);return{b:'m',loc:pg,pg,kind:mouse.snapKind==='mid'?'mid':'end'};},
+  snap(q){const w=lM('m',q),p=snapPt(w[0],w[1]);if(!mouse.snapped)return null;const pg=lF('m',[p.x,p.y]);return{b:'m',loc:pg,pg,kind:mouse.snapKind};},
   blockAt:()=>'m',hitBlock:()=>null,hitDim:q=>ldimHit(q),
   seg(q){const w=lM('m',q),tol=8/view.s;let best=null,bd=tol;S.pieces.forEach(p=>{if(!isOn(p))return;const f=shape2(p);for(let i=0;i<f.length;i++){const a=f[i],b=f[(i+1)%f.length],dx=b[0]-a[0],dy=b[1]-a[1],L2=dx*dx+dy*dy;if(L2<1e-9)continue;
       const t=Math.max(0,Math.min(1,((w[0]-a[0])*dx+(w[1]-a[1])*dy)/L2)),d=Math.hypot(a[0]+dx*t-w[0],a[1]+dy*t-w[1]);if(d<bd){bd=d;best={b:'m',p:lF('m',a),q:lF('m',b)};}}});return best;},
@@ -2127,7 +2127,7 @@ function dim(x1,y1,x2,y2,txt){
   const mx=(a+c)/2+nx,my=(b+d)/2+ny;ctx.fillStyle=css('--plan');ctx.fillRect(mx-tw/2-3,my-9,tw+6,16);ctx.fillStyle=css('--fg');ctx.textAlign='center';ctx.fillText(txt,mx,my+4);
 }
 // OSNAP: ponto final / meio / interseção (prioridade), perpendicular a partir do ponto base, e "mais próximo" na linha
-function snapBase(){if(!cmd){mouse.acq=null;return null;}const st=cmd.step;
+function snapBase(){if(typeof MSPACE!=='undefined'&&MSPACE.c&&!LAYOUT){const prev=DXS;DXS=MSPACE;const b=lBase();DXS=prev;if(!b)return null;const w=lM('m',b.loc);return{x:w[0],y:w[1]};}if(!cmd){mouse.acq=null;return null;}const st=cmd.step;
   if(st==='p2')return cmd.start||null;if(st==='r2')return cmd.r1||null;if(st==='d2')return cmd.p1||null;if(st==='dest'||st==='angle'||st==='mir2')return cmd.base||null;return cmd.start&&st&&/2$/.test(st)?cmd.start:null;}
 let arcSeq=Math.floor(Date.now()/1000)%1e6*1000;
 const circum=(a,b,c)=>{const d=2*(a[0]*(b[1]-c[1])+b[0]*(c[1]-a[1])+c[0]*(a[1]-b[1]));if(Math.abs(d)<1e-9)return null;const A=a[0]*a[0]+a[1]*a[1],B=b[0]*b[0]+b[1]*b[1],C=c[0]*c[0]+c[1]*c[1];
@@ -3835,7 +3835,7 @@ function renderLTabs(){const bar=$('ltabs');if(!bar)return;const has=S.layouts&&
 function placeLayoutOv(){const ov=$('lay-ov'),m=document.querySelector('main');if(!ov||!m)return;const r=m.getBoundingClientRect();Object.assign(ov.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px'});}
 function openLayout(kind,sh){const L=layoutState(kind);LAYOUT={kind,sh,L,sel:null,dim:null,c:null,buf:'',undo:[],redo:[],snapS:null,z:1,vp:[0,0],ident:false,ss:1,
     k:()=>layoutView().k,org:()=>{const v=layoutView();return[v.ox,v.oy];},host:()=>$('lay-cv').parentElement,fs:b=>b==='planta'?(LAYOUT.info.N>=125?6.5:LAYOUT.info.N>=75?7.5:8.5):7.5,
-    snap:q=>lsnapL(q),seg:q=>lsegL(q),blockAt:q=>lblockAtL(q),hitBlock:q=>layoutHit(q),hitDim:q=>ldimHit(q),commit:()=>lcommitL(),draw:()=>layoutDraw()};DXS=LAYOUT;MSPACE.c=null;MSPACE.dim=null;const ip={};
+    snap:(q,b)=>lsnapL(q,b),seg:q=>lsegL(q),blockAt:q=>lblockAtL(q),hitBlock:q=>layoutHit(q),hitDim:q=>ldimHit(q),commit:()=>lcommitL(),draw:()=>layoutDraw()};DXS=LAYOUT;MSPACE.c=null;MSPACE.dim=null;const ip={};
   if(sh.logo){const im=new Image();im.onload=()=>{ip[sh.logo]={width:im.naturalWidth,height:im.naturalHeight};if(LAYOUT){layoutBuild();layoutDraw();}};im.src=sh.logo;}LAYOUT.ip=ip;
   let ov=$('lay-ov');if(!ov){ov=document.createElement('div');ov.id='lay-ov';ov.className='lay-ov';document.body.appendChild(ov);}
   ov.innerHTML=`<div class="lay-page"><canvas id="lay-cv"></canvas><div class="lay-zoom"><button class="pbtn" id="lay-zo" title="Afastar">−</button><span id="lay-zl">100%</span><button class="pbtn" id="lay-zi" title="Aproximar">+</button><button class="pbtn" id="lay-zf" title="Folha inteira (duplo clique no botão do meio)">Ajustar</button></div></div><div class="lay-side"><h3>Prancha 01 · layout</h3><p class="hint">Clique num bloco ou numa cota; arraste para mover (cota: arraste para afastar ou aproximar). Setas: 1 mm (Shift 10), Delete apaga. Roda do mouse: zoom; arraste o fundo ou use o botão do meio para mover a folha. Duplo clique num texto (cota ou nome da tesoura) para editar.</p><p class="hint">Comandos (digite na linha de comando): MVIEW (MV) cria uma janela do modelo; DIMLINEAR (DLI), DIMH, DIMV, DIMALIGNED (DAL), DIMCONTINUE (DIMCON, DCO), DIMBASELINE (DBA), DIMTESOURAS (DTS) cota todas as tesouras de uma vez, DIMANGULAR (DAN), DIMTEDIT, DIMEDIT (DED), DIMSPACE, DIMSTYLE (D), TEXTEDIT (ED), ERASE (E), MOVE (M), ROTATE (RO), SCALE (SC), ZOOM (Z), U / Ctrl+Z, REDO / Ctrl+Y, REGEN, MODEL.</p>
@@ -3888,6 +3888,9 @@ function layoutKey(e){if(!LAYOUT)return;if(e.target&&/INPUT|SELECT|TEXTAREA/.tes
   const L=LAYOUT,c=L.c,stop=()=>{e.preventDefault();e.stopPropagation();},txtMode=c&&c.st==='txt';
   if((e.ctrlKey||e.metaKey)&&!e.altKey){const k=e.key.toLowerCase();if(k==='z'){stop();lundo(e.shiftKey);return;}if(k==='y'){stop();lundo(true);return;}return;}
   if(e.altKey)return;
+  if(e.key==='F3'){stop();snap=!snap;syncTrackBtns();msg(snap?'Osnap ligado':'Osnap desligado');layoutDraw();return;}
+  if(e.key==='F8'){stop();$('ortho').click();layoutDraw();return;}
+  if(e.key==='F10'){stop();setPolar(!polar);layoutDraw();return;}
   if(e.key==='Escape'){stop();if(L.buf){L.buf='';lprompt();return;}if(c){lend('*Cancel*');return;}if(L.inVP){vpLeave();return;}if(L.sel||L.dim){L.sel=L.dim=null;layoutUI();layoutDraw();}return;}
   if(e.key==='Enter'||(e.key===' '&&!txtMode)){stop();const v=L.buf;L.buf='';
     if(c){linput(v);lprompt();return;}const k=v.trim().toLowerCase();if(!k){if(L.last)lstart(L.last);return;}
@@ -3956,11 +3959,32 @@ const IDT={s:1,rot:0,hide:false,P:(x,y)=>[x,y],Pi:(x,y)=>[x,y]},lT=b=>DXS.ident?
 const isDB=b=>b==='planta'||b==='corte'||b.startsWith('vp:');
 function lblockAtL(q){return Object.keys(DXS.boxes).filter(isDB).sort((a,b)=>a.startsWith('vp:')?-1:1).find(id=>{const P=layoutBoxPoly(id);return P&&!((DXS.L.blocks[id]||{}).hide)&&inPoly(P,q[0],q[1]);});}
 // OSNAP: ponto final (quadrado) e ponto médio (triângulo) das linhas da planta e do corte
-function lsnapL(q){let best=null,bd=Math.min(2.5,12/DXS.k());const X={};DXS.rec.ops.forEach(o=>{if(o.m!=='poly'||o.d||o.tg||!isDB(o.b))return;const T=X[o.b]||(X[o.b]=lT(o.b));if(T.hide)return;
-    const ps=o.a.pts,n=ps.length,segs=[];for(let i=0;i+1<n;i++)segs.push([ps[i],ps[i+1]]);if(o.a.cl&&n>2)segs.push([ps[n-1],ps[0]]);
-    const tryP=(p,kind,bonus)=>{const P=T.P(...p),d=Math.hypot(P[0]-q[0],P[1]-q[1])*bonus;if(d<bd){bd=d;best={b:o.b,loc:p,pg:P,kind};}};
-    ps.forEach(p=>tryP(p,'end',.8));segs.forEach(([a,b])=>tryP([(a[0]+b[0])/2,(a[1]+b[1])/2],'mid',1));});return best;}
-function lpick(q){const sn=DXS.snap(q);if(sn)return sn;const b=DXS.blockAt(q);if(!b){msg('Clique dentro da planta ou do corte.');return null;}return{b,loc:lT(b).Pi(...q),pg:q};}
+// OSNAP na prancha: os mesmos modos ligados no programa (Endpoint, Midpoint, Intersection, Geometric Center, Perpendicular, Nearest), sobre o desenho de cada bloco
+function lsnapL(q,base){if(!snap)return null;const O=OSN,tol=Math.min(2.5,12/DXS.k()),X={},segs=[];let best=null,bd=tol;const PRI={int:3,gcen:2,end:1};
+  const tryP=(P,k,b,T)=>{if(!O[k])return;const d=Math.hypot(P[0]-q[0],P[1]-q[1]);if(d<bd-1e-9||(best&&d<=bd+1e-9&&(PRI[k]||0)>(PRI[best.kind]||0))){bd=Math.min(d,bd);best={b,loc:T.Pi(...P),pg:P,kind:k};}};
+  const onSeg=(a,c)=>{const dx=c[0]-a[0],dy=c[1]-a[1],l2=dx*dx+dy*dy;if(l2<1e-12)return 1e9;const t=Math.max(0,Math.min(1,((q[0]-a[0])*dx+(q[1]-a[1])*dy)/l2));return Math.hypot(a[0]+dx*t-q[0],a[1]+dy*t-q[1]);};
+  DXS.rec.ops.forEach(o=>{if(o.m!=='poly'||o.d||o.tg||!isDB(o.b))return;const T=X[o.b]||(X[o.b]=lT(o.b));if(T.hide)return;const P=o.a.pts.map(p=>T.P(...p)),n=P.length;
+    if(!P.some(p=>Math.abs(p[0]-q[0])<40&&Math.abs(p[1]-q[1])<40)&&n<3){const a=P[0],c=P[n-1];if(onSeg(a,c)>tol)return;}
+    P.forEach(p=>tryP(p,'end',o.b,T));for(let i=0;i<(o.a.cl?n:n-1);i++){const a=P[i],c=P[(i+1)%n];tryP([(a[0]+c[0])/2,(a[1]+c[1])/2],'mid',o.b,T);if(onSeg(a,c)<tol)segs.push({a,c,b:o.b,T});}
+    if(O.gcen&&o.a.cl&&n>2){let A=0,cx=0,cy=0;for(let i=0;i<n;i++){const u=P[i],v=P[(i+1)%n],cr=u[0]*v[1]-v[0]*u[1];A+=cr;cx+=(u[0]+v[0])*cr;cy+=(u[1]+v[1])*cr;}if(Math.abs(A)>1e-9)tryP([cx/(3*A),cy/(3*A)],'gcen',o.b,T);}});
+  if(O.int&&segs.length<400)for(let i=0;i<segs.length;i++)for(let j=i+1;j<segs.length;j++){const s1=segs[i],s2=segs[j];if(s1.b!==s2.b)continue;const r=segX(s1.a,s1.c,s2.a,s2.c);if(r)tryP(r.pt,'int',s1.b,s1.T);}
+  if(best)return best;
+  // PERPENDICULAR (a partir do ponto anterior) e NEAREST
+  if(base&&O.perp){const B=lT(base.b).P(...base.loc);let tb=null,td=tol;segs.forEach(s=>{if(s.b!==base.b)return;const dx=s.c[0]-s.a[0],dy=s.c[1]-s.a[1],l2=dx*dx+dy*dy;if(l2<1e-12)return;const t=((B[0]-s.a[0])*dx+(B[1]-s.a[1])*dy)/l2;if(t<0||t>1)return;const P=[s.a[0]+dx*t,s.a[1]+dy*t],d=Math.hypot(P[0]-q[0],P[1]-q[1]);if(d<td){td=d;tb={b:s.b,loc:s.T.Pi(...P),pg:P,kind:'perp'};}});if(tb)return tb;}
+  if(O.near){let nb=null,nd=tol*.7;segs.forEach(s=>{const dx=s.c[0]-s.a[0],dy=s.c[1]-s.a[1],l2=dx*dx+dy*dy;if(l2<1e-12)return;const t=Math.max(0,Math.min(1,((q[0]-s.a[0])*dx+(q[1]-s.a[1])*dy)/l2)),P=[s.a[0]+dx*t,s.a[1]+dy*t],d=Math.hypot(P[0]-q[0],P[1]-q[1]);if(d<nd){nd=d;nb={b:s.b,loc:s.T.Pi(...P),pg:P,kind:'near'};}});if(nb)return nb;}
+  return null;}
+// ponto anterior do comando (base para ORTHO, POLAR e PERPENDICULAR)
+function lBase(){const c=DXS&&DXS.c;if(!c)return null;
+  if((c.n==='dimlinear'||c.n==='dimh'||c.n==='dimv'||c.n==='dimaligned')&&c.st==='p2'&&c.a)return c.a;
+  if((c.n==='dimcontinue'||c.n==='dimbaseline')&&c.st==='p'&&c.base){const g=ldimGeo(c.base);if(g&&!g.ang)return{b:g.b,loc:c.n==='dimcontinue'?g.rb:g.ra};}
+  if(c.n==='dimtes'&&c.st==='f2'&&c.f1)return c.f1;return null;}
+// ponto escolhido: OSNAP primeiro; sem OSNAP, ORTHO (F8) ou POLAR (F10) a partir do ponto anterior
+function lresolve(q){const base=lBase(),r=DXS.snap(q,base);if(r)return r;const b=DXS.blockAt(q);if(!b)return null;let loc=lT(b).Pi(...q);
+  if(base&&base.b===b){const dx=loc[0]-base.loc[0],dy=loc[1]-base.loc[1],L=Math.hypot(dx,dy);
+    if(ortho)loc=Math.abs(dx)>=Math.abs(dy)?[loc[0],base.loc[1]]:[base.loc[0],loc[1]];
+    else if(polar&&L>1e-9){const inc=polarInc*Math.PI/180,a=Math.atan2(dy,dx),as=Math.round(a/inc)*inc;if(Math.abs(a-as)<4*Math.PI/180)loc=[base.loc[0]+Math.cos(as)*L*Math.cos(a-as),base.loc[1]+Math.sin(as)*L*Math.cos(a-as)];}}
+  return{b,loc,pg:lT(b).P(...loc)};}
+function lpick(q){const r=lresolve(q);if(!r)msg(DXS.ident?'Ponto fora do desenho.':'Clique dentro da planta, do corte ou de uma janela.');return r;}
 // linha do desenho mais próxima (para "select object" e DIMANGULAR)
 function lsegL(q){let best=null,bd=Math.min(1.6,8/DXS.k());const X={};DXS.rec.ops.forEach(o=>{if(o.m!=='poly'||o.d||o.tg||!isDB(o.b))return;const T=X[o.b]||(X[o.b]=lT(o.b));if(T.hide)return;
     const ps=o.a.pts,n=ps.length;for(let i=0;i<(o.a.cl?n:n-1);i++){const a0=ps[i],b0=ps[(i+1)%n],a=T.P(...a0),b=T.P(...b0),dx=b[0]-a[0],dy=b[1]-a[1],L2=dx*dx+dy*dy;if(L2<1e-6)continue;
@@ -4030,7 +4054,7 @@ function lclick(q){const L=DXS,c=L.c,lin=c.n==='dimlinear'||c.n==='dimh'||c.n===
       const sp=ldimSpec(g.b,st,p.loc,g.mode,lp);if(!sp){msg('Ponto coincide com a origem.');return;}const id=ladd(sp);c.base=id;lcommit();}}
   else if(c.n==='dimtes'){
     if(c.st==='f1'){const b=DXS.blockAt(q);if(!b||!dtesOK(b)){msg(DXS.ident?'DIMTESOURAS funciona na Planta.':'Clique na planta (ou numa janela de planta).');return;}c.f1={b,loc:lT(b).Pi(...q)};c.st='f2';}
-    else if(c.st==='f2'){const loc=lT(c.f1.b).Pi(...q);c.f2={b:c.f1.b,loc};const n=dtesPoints(lM(c.f1.b,c.f1.loc),lM(c.f1.b,loc),c.walls).length;if(n<2){msg('A linha não atravessa tesouras suficientes. Clique o 2º ponto do outro lado delas.');c.f2=null;return;}c.st='loc';}
+    else if(c.st==='f2'){const rr=lresolve(q),loc=rr&&rr.b===c.f1.b?rr.loc:lT(c.f1.b).Pi(...q);c.f2={b:c.f1.b,loc};const n=dtesPoints(lM(c.f1.b,c.f1.loc),lM(c.f1.b,loc),c.walls).length;if(n<2){msg('A linha não atravessa tesouras suficientes. Clique o 2º ponto do outro lado delas.');c.f2=null;return;}c.st='loc';}
     else{const lp=lT(c.f1.b).Pi(...q),sps=dtesSpecs(c,lp);if(!sps.length){msg('Nada para cotar.');return;}sps.forEach(sp=>ladd(sp));lend();lcommit();msg(`DIMTESOURAS: ${sps.length} cota(s) entre tesouras${c.walls!==false?' e paredes':''}.`,6000);return;}}
   else if(c.n==='dimangular'){const s=DXS.seg(q);
     if(c.st==='l1'){if(!s){msg('Escolha uma linha.');return;}c.l1=s;c.st='l2';}
@@ -4155,14 +4179,15 @@ class LPreview{constructor(g,k,T){this.g=g;this.k=k;this.T=T;this.dc='#1e88e5';t
 function ldrawCmd(g,k){const L=DXS,c=L.c,m=L.mouse;if(!c)return;g.save();g.strokeStyle='#1e88e5';g.fillStyle='#1e88e5';g.lineWidth=1.2;
   const dot=p=>{g.beginPath();g.arc(p[0]*k,p[1]*k,3.5,0,7);g.fill();},pgOf=(b,loc)=>lT(b).P(...loc);
   const pickStep=['p1','p2','p'].includes(c.st)||(c.n==='move'&&(c.st==='base'||c.st==='dest'));
-  if(m&&pickStep&&!DXS.ident){const sn=DXS.snap(m);if(sn){g.strokeStyle='#e0533d';g.lineWidth=2;const x=sn.pg[0]*k,y=sn.pg[1]*k;g.beginPath();if(sn.kind==='mid'){g.moveTo(x,y-6);g.lineTo(x+6,y+5);g.lineTo(x-6,y+5);g.closePath();}else g.rect(x-5,y-5,10,10);g.stroke();g.strokeStyle='#1e88e5';g.lineWidth=1.2;}}
-  if(c.a){dot(pgOf(c.a.b,c.a.loc));if(c.st==='p2'&&m){g.setLineDash([4,3]);g.beginPath();const a=pgOf(c.a.b,c.a.loc);g.moveTo(a[0]*k,a[1]*k);g.lineTo(m[0]*k,m[1]*k);g.stroke();g.setLineDash([]);}}
+  const rp=m&&(pickStep||(c.n==='dimtes'&&c.st!=='loc'))?lresolve(m):null,mp=rp?rp.pg:m;
+  if(rp&&rp.kind&&!DXS.ident){g.save();g.strokeStyle='#e0533d';g.fillStyle='#e0533d';g.lineWidth=2;drawOsnMark(g,rp.kind,rp.pg[0]*k,rp.pg[1]*k);g.font='600 10px "JetBrains Mono",monospace';g.fillText(OSN_PT[rp.kind]||'',rp.pg[0]*k+11,rp.pg[1]*k-10);g.restore();}
+  if(c.a){dot(pgOf(c.a.b,c.a.loc));if(c.st==='p2'&&mp){g.setLineDash([4,3]);g.beginPath();const a=pgOf(c.a.b,c.a.loc);g.moveTo(a[0]*k,a[1]*k);g.lineTo(mp[0]*k,mp[1]*k);g.stroke();g.setLineDash([]);}}
   if(c.st==='loc'&&m&&c.a&&c.bp){const sp=lspec(c,m);if(sp){const f0=PDIM_FS;PDIM_FS=((L.L.style||{}).txt||0)/.3528||DXS.fs(sp.b);const p0s=PDIM_ST;PDIM_ST=L.L.style||{};PDIM_MIN=.02;pdim(new LPreview(g,k,lT(sp.b)),sp.a,sp.B,sp.off,c.txt?c.txt.replace(/<>/g,lmeas(sp)):lmeas(sp));PDIM_FS=f0;PDIM_MIN=1.2;PDIM_ST=p0s;}}
-  if((c.n==='dimcontinue'||c.n==='dimbaseline')&&c.st==='p'&&m){const g0=ldimGeo(c.base);if(g0&&!g0.ang){const st=c.n==='dimcontinue'?g0.rb:g0.ra,s=pgOf(g0.b,st);dot(s);g.setLineDash([4,3]);g.beginPath();g.moveTo(s[0]*k,s[1]*k);g.lineTo(m[0]*k,m[1]*k);g.stroke();g.setLineDash([]);}}
+  if((c.n==='dimcontinue'||c.n==='dimbaseline')&&c.st==='p'&&m){const g0=ldimGeo(c.base);if(g0&&!g0.ang){const st=c.n==='dimcontinue'?g0.rb:g0.ra,s=pgOf(g0.b,st);dot(s);g.setLineDash([4,3]);g.beginPath();g.moveTo(s[0]*k,s[1]*k);g.lineTo(mp[0]*k,mp[1]*k);g.stroke();g.setLineDash([]);}}
   if(c.n==='dimangular'){[c.l1,c.l2].forEach(s=>{if(!s)return;const a=pgOf(s.b,s.p),b=pgOf(s.b,s.q);g.lineWidth=3;g.beginPath();g.moveTo(a[0]*k,a[1]*k);g.lineTo(b[0]*k,b[1]*k);g.stroke();});g.lineWidth=1.2;
     if(m&&c.st!=='at'){const s=DXS.seg(m);if(s){const a=pgOf(s.b,s.p),b=pgOf(s.b,s.q);g.strokeStyle='#e0533d';g.lineWidth=2;g.beginPath();g.moveTo(a[0]*k,a[1]*k);g.lineTo(b[0]*k,b[1]*k);g.stroke();}}}
   if(c.st==='obj'&&m){const s=DXS.seg(m);if(s){const a=pgOf(s.b,s.p),b=pgOf(s.b,s.q);g.strokeStyle='#e0533d';g.lineWidth=2;g.beginPath();g.moveTo(a[0]*k,a[1]*k);g.lineTo(b[0]*k,b[1]*k);g.stroke();}}
-  if(c.n==='dimtes'&&m){if(c.st==='f2'&&c.f1){const a=pgOf(c.f1.b,c.f1.loc);g.setLineDash([6,3]);g.beginPath();g.moveTo(a[0]*k,a[1]*k);g.lineTo(m[0]*k,m[1]*k);g.stroke();g.setLineDash([]);}
+  if(c.n==='dimtes'&&m){if(c.st==='f2'&&c.f1){const a=pgOf(c.f1.b,c.f1.loc);g.setLineDash([6,3]);g.beginPath();g.moveTo(a[0]*k,a[1]*k);g.lineTo(mp[0]*k,mp[1]*k);g.stroke();g.setLineDash([]);}
     if(c.st==='loc'){const a=pgOf(c.f1.b,c.f1.loc),b2=pgOf(c.f2.b,c.f2.loc);g.setLineDash([6,3]);g.beginPath();g.moveTo(a[0]*k,a[1]*k);g.lineTo(b2[0]*k,b2[1]*k);g.stroke();g.setLineDash([]);
       const sps=dtesSpecs(c,lT(c.f1.b).Pi(...m)),p0=PDIM_ST,f0=PDIM_FS;PDIM_ST=L.L.style||{};PDIM_FS=((L.L.style||{}).txt||0)/.3528||DXS.fs(c.f1.b);PDIM_MIN=.02;sps.forEach(sp=>pdim(new LPreview(g,k,lT(sp.b)),sp.a,sp.B,sp.off,lmeas(sp)));PDIM_MIN=1.2;PDIM_ST=p0;PDIM_FS=f0;}}
   if(c.n==='mview'&&c.st==='c2'&&m){g.setLineDash([5,4]);g.strokeRect(Math.min(c.p[0],m[0])*k,Math.min(c.p[1],m[1])*k,Math.abs(m[0]-c.p[0])*k,Math.abs(m[1]-c.p[1])*k);g.setLineDash([]);}
