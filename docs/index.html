@@ -130,7 +130,7 @@ td.n{text-align:right;font-family:var(--font-num)}
 .osn h4{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin:4px 8px}
 .lay-ov{position:fixed;z-index:40;display:flex;background:var(--bg)}
 .lay-lyr{display:grid;gap:2px;margin:4px 0;font-size:12.5px}.lay-lyr label{display:flex;gap:6px;align-items:center}.lay-lyr label.on{font-weight:700}.lay-lyr .pbtn{padding:0 6px}
-.lay-ted{position:absolute;z-index:3;font:600 13px Helvetica,Arial,sans-serif;padding:2px 5px;border:2px solid #1e88e5;border-radius:3px;background:#fff;color:#111}
+.lay-ted{position:absolute;z-index:3;display:flex;gap:6px;align-items:center;padding:2px;border:2px solid #1e88e5;border-radius:3px;background:#fff;color:#111;font:600 12px Helvetica,Arial,sans-serif}.lay-ted input{font:600 13px Helvetica,Arial,sans-serif;border:1px solid #ccd;padding:2px 4px;background:#fff;color:#111}.lay-ted .h{width:56px}
 .lay-zoom{position:absolute;right:10px;bottom:10px;display:flex;gap:4px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:3px 5px}
 .lay-zoom span{min-width:44px;text-align:center;font-size:12px;color:var(--muted)}
 .lay-zoom .pbtn{padding:2px 9px}
@@ -378,7 +378,7 @@ td.n{text-align:right;font-family:var(--font-num)}
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script>
 // versão do EcoCAD (muda a cada atualização publicada)
-const APP_VER='2026.12.01-03';
+const APP_VER='2026.12.01-04';
 // ================= dados =================
 // Cada peça pertence a uma vista: top (planta), front (frontal, plano XZ) ou side (lateral, plano YZ).
 // Coordenadas da peça (x1,y1,x2,y2) são as do desenho 2D da sua vista (y da tela para baixo).
@@ -705,7 +705,7 @@ function mEnd(){MSPACE.c=null;MSPACE.buf='';}
 // desenha as cotas da vista atual (grava como na prancha e repete na tela)
 function drawMDims(){const rec=new SheetRec(),list=(S.mdims||[]).filter(mVisible);MSPACE.rec=rec;if(!list.length&&!(MSPACE.c))return;const prevD=DXS;DXS=MSPACE;const ST0=PDIM_ST;PDIM_ST=S.mdimStyle||{};
   const st=S.mdimStyle||{},fs=st.txt?st.txt/.3528:MSPACE.fs(),F=(x,y)=>lF('m',[x,y]),dtx=(o,t)=>o.txt?String(o.txt).replace(/<>/g,t):t;rec.block('m');
-  list.forEach(u=>{const f0=PDIM_FS;PDIM_FS=fs;PDIM_MIN=.02;
+  list.forEach(u=>{const f0=PDIM_FS;PDIM_FS=u.th?u.th/.3528:fs;PDIM_MIN=.02;
     if(u.kind==='ang'){rec.dimTag('u:'+u.id,F(...u.l1[0]),F(...u.l1[1]),0,0,'');adimR(rec,u,F,dtx);}
     else{const a=F(...u.a),b0=F(...u.b),b=lproj(a,b0,u.mode),len=u.mode==='h'?Math.abs(u.b[0]-u.a[0]):u.mode==='v'?Math.abs(u.b[1]-u.a[1]):Math.hypot(u.b[0]-u.a[0],u.b[1]-u.a[1]);
       rec.dimTag('u:'+u.id,a,b,u.off,u.off,dimTxt(len));pdim(rec,a,b,u.off,dtx(u,dimTxt(len)),u.tsh||0,.8,.8,u.tof||0);}
@@ -2499,6 +2499,7 @@ const viewOpts=cur=>['top','front','side'].map(v=>`<option value="${v}" ${v===cu
 const zLabel=p=>p.post||p.view==='top'?'Cota base':p.view==='front'?'Plano Y':'Plano X';
 function props(){
   const box=$('props'),list=selPieces();
+  if(MSPACE.dim&&!list.length&&!selR.size){mdimProps(box);return;}
   if(selR.size){propsRef(box,list.length);return;}
   if(!list.length){box.innerHTML='<p class="empty">Selecione peças no desenho para editar material, comprimento e cotas.</p>';return;}
   const cat=list.length?catOf(mat(list[0].mat)):'wood',opts=cur=>S.mats.filter(m=>catOf(m)===cat).map(m=>`<option value="${m.id}" ${m.id===cur?'selected':''}>${m.name} ${m.kind?'(esp. '+fmm(m.h)+')':m.plate?fmm(m.h)+'×'+fmm(m.len):fmm(m.b)+'×'+fmm(m.h)}</option>`).join('');
@@ -3594,7 +3595,7 @@ function renderDist(doc,sh,ov){ov=ov||{};let coX=null;const ST0=PDIM_ST;PDIM_ST=
   // cada cota tem um nome: no layout dá para afastar, aproximar ou excluir cada uma
   const st_=ov.style||{},FS=()=>st_.txt?st_.txt/.3528:PDIM_FS,dtx=(o,t)=>o.txt?String(o.txt).replace(/<>/g,t):t;
   // cada cota tem um nome (id); o layout guarda: oculta, afastamento, texto trocado ("<>" = medida real), posição do texto
-  const DIM=(id,A_,B_,off,t,tsh)=>{const o=(ov.dims||{})[id]||{};if(o.hide)return;const of2=off+(o.off||0)*Math.sign(off||1),f0=PDIM_FS;PDIM_FS=FS();doc.dimTag&&doc.dimTag(id,A_,B_,of2,off,t);
+  const DIM=(id,A_,B_,off,t,tsh)=>{const o=(ov.dims||{})[id]||{};if(o.hide)return;const of2=off+(o.off||0)*Math.sign(off||1),f0=PDIM_FS;PDIM_FS=o.th?o.th/.3528:FS();doc.dimTag&&doc.dimTag(id,A_,B_,of2,off,t);
     pdim(doc,A_,B_,of2,dtx(o,t),o.tsh!=null?o.tsh:tsh||0,.8,.8,o.tof||0);PDIM_FS=f0;doc.dimTag&&doc.dimTag(null);};
   const chain=(vs,f,off,nm)=>{let alt=0;groups(vs).forEach(([u,v,t],i)=>{const[A_,B_]=f(u,v),Lp=Math.hypot(B_[0]-A_[0],B_[1]-A_[1]),tw=doc.getTextWidth?(doc.setFontSize(PDIM_FS),doc.setFont('helvetica','bold'),doc.getTextWidth(t)):t.length*1.6;
     if(Lp<tw+1.5){alt++;DIM(nm+i,A_,B_,off,t,(alt%2?1:-1)*(tw/2+Lp/2+1));}else{alt=0;DIM(nm+i,A_,B_,off,t);}});};
@@ -3602,7 +3603,7 @@ function renderDist(doc,sh,ov){ov=ov||{};let coX=null;const ST0=PDIM_ST;PDIM_ST=
   chain(xs,(u,v)=>[P(v,by0),P(u,by0)],-8,'pl:cima:');DIM('pl:cima:total',P(bx1,by0),P(bx0,by0),-16,mmTxt(bx1-bx0));chain(xs,(u,v)=>[P(v,by1),P(u,by1)],8,'pl:baixo:');DIM('pl:baixo:total',P(bx1,by1),P(bx0,by1),16,mmTxt(bx1-bx0));
   if(onC('tes'))chain(ty,(u,v)=>[P(bx0,u),P(bx0,v)],-9,'pl:esq:tes:');chain(ys,(u,v)=>[P(bx0,u),P(bx0,v)],-19,'pl:esq:par:');DIM('pl:esq:total',P(bx0,by0),P(bx0,by1),-28,mmTxt(by1-by0));if(onC('tes'))chain(ty,(u,v)=>[P(bx1,u),P(bx1,v)],9,'pl:dir:tes:');
   // cotas acrescentadas no layout (pontos no desenho real, em cm)
-  const udim=(u,F)=>{const f0=PDIM_FS;PDIM_FS=FS();if(u.kind==='ang'){doc.dimTag&&doc.dimTag('u:'+u.id,F(...u.l1[0]),F(...u.l1[1]),0,0,'');adim(u,F);PDIM_FS=f0;doc.dimTag&&doc.dimTag(null);return;}
+  const udim=(u,F)=>{const f0=PDIM_FS;PDIM_FS=u.th?u.th/.3528:FS();if(u.kind==='ang'){doc.dimTag&&doc.dimTag('u:'+u.id,F(...u.l1[0]),F(...u.l1[1]),0,0,'');adim(u,F);PDIM_FS=f0;doc.dimTag&&doc.dimTag(null);return;}
     const a=F(...u.a),b0=F(...u.b),b=u.mode==='h'?[b0[0],a[1]]:u.mode==='v'?[a[0],b0[1]]:b0,len=u.mode==='h'?Math.abs(u.b[0]-u.a[0]):u.mode==='v'?Math.abs(u.b[1]-u.a[1]):Math.hypot(u.b[0]-u.a[0],u.b[1]-u.a[1]);
     doc.dimTag&&doc.dimTag('u:'+u.id,a,b,u.off,u.off,mmTxt(len));PDIM_MIN=.02;pdim(doc,a,b,u.off,dtx(u,mmTxt(len)),u.tsh||0,.8,.8,u.tof||0);PDIM_MIN=1.2;PDIM_FS=f0;doc.dimTag&&doc.dimTag(null);};
   // cota angular (DIMANGULAR): duas linhas do desenho e o ponto do arco
@@ -3647,7 +3648,7 @@ function renderDist(doc,sh,ov){ov=ov||{};let coX=null;const ST0=PDIM_ST;PDIM_ST=
       // cotas feitas no modelo nesta vista (tamanho de 1:50 levado para a escala da janela)
       if(vp.dims!==false){const f=50/(vp.N||50),sc=k/MF0/10*10,st=S.mdimStyle||{},fs0=(st.txt?st.txt/.3528:8)*f,dtx=(o,t)=>o.txt?String(o.txt).replace(/<>/g,t):t;doc.txTag&&doc.txTag('md');
         const STv=PDIM_ST,ms=S.mdimStyle||{};PDIM_ST={...ms};['gap','asz','exo','exe'].forEach(k2=>{if(ms[k2]!=null)PDIM_ST[k2]=ms[k2]*f;});
-        vpMdims(vp).forEach(u=>{const f0=PDIM_FS;PDIM_FS=fs0;PDIM_MIN=.02;
+        vpMdims(vp).forEach(u=>{const f0=PDIM_FS;PDIM_FS=u.th?u.th/.3528*f:fs0;PDIM_MIN=.02;
           if(u.kind==='ang')adimR(doc,u,P,dtx);
           else{const a=P(...u.a),b0=P(...u.b),b=lproj(a,b0,u.mode),len=u.mode==='h'?Math.abs(u.b[0]-u.a[0]):u.mode==='v'?Math.abs(u.b[1]-u.a[1]):Math.hypot(u.b[0]-u.a[0],u.b[1]-u.a[1]),s=k/MF0;
             pdim(doc,a,b,u.off*s*mx,dtx(u,mmTxt(len)),(u.tsh||0)*s,.8,.8,(u.tof||0)*s);}
@@ -3831,7 +3832,7 @@ function renderLTabs(){const bar=$('ltabs');if(!bar)return;const has=S.layouts&&
 function placeLayoutOv(){const ov=$('lay-ov'),m=document.querySelector('main');if(!ov||!m)return;const r=m.getBoundingClientRect();Object.assign(ov.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px'});}
 function openLayout(kind,sh){const L=layoutState(kind);LAYOUT={kind,sh,L,sel:null,dim:null,c:null,buf:'',undo:[],redo:[],snapS:null,z:1,vp:[0,0],ident:false,ss:1,
     k:()=>layoutView().k,org:()=>{const v=layoutView();return[v.ox,v.oy];},host:()=>$('lay-cv').parentElement,fs:b=>b==='planta'?(LAYOUT.info.N>=125?6.5:LAYOUT.info.N>=75?7.5:8.5):7.5,
-    snap:q=>lsnapL(q),seg:q=>lsegL(q),blockAt:q=>lblockAtL(q),hitBlock:q=>layoutHit(q),hitDim:q=>ldimHit(q),commit:()=>lcommitL(),draw:()=>layoutDraw()};DXS=LAYOUT;MSPACE.c=null;const ip={};
+    snap:q=>lsnapL(q),seg:q=>lsegL(q),blockAt:q=>lblockAtL(q),hitBlock:q=>layoutHit(q),hitDim:q=>ldimHit(q),commit:()=>lcommitL(),draw:()=>layoutDraw()};DXS=LAYOUT;MSPACE.c=null;MSPACE.dim=null;const ip={};
   if(sh.logo){const im=new Image();im.onload=()=>{ip[sh.logo]={width:im.naturalWidth,height:im.naturalHeight};if(LAYOUT){layoutBuild();layoutDraw();}};im.src=sh.logo;}LAYOUT.ip=ip;
   let ov=$('lay-ov');if(!ov){ov=document.createElement('div');ov.id='lay-ov';ov.className='lay-ov';document.body.appendChild(ov);}
   ov.innerHTML=`<div class="lay-page"><canvas id="lay-cv"></canvas><div class="lay-zoom"><button class="pbtn" id="lay-zo" title="Afastar">−</button><span id="lay-zl">100%</span><button class="pbtn" id="lay-zi" title="Aproximar">+</button><button class="pbtn" id="lay-zf" title="Folha inteira (duplo clique no botão do meio)">Ajustar</button></div></div><div class="lay-side"><h3>Prancha 01 · layout</h3><p class="hint">Clique num bloco ou numa cota; arraste para mover (cota: arraste para afastar ou aproximar). Setas: 1 mm (Shift 10), Delete apaga. Roda do mouse: zoom; arraste o fundo ou use o botão do meio para mover a folha. Duplo clique num texto (cota ou nome da tesoura) para editar.</p><p class="hint">Comandos (digite na linha de comando): MVIEW (MV) cria uma janela do modelo; DIMLINEAR (DLI), DIMH, DIMV, DIMALIGNED (DAL), DIMCONTINUE (DCO), DIMBASELINE (DBA), DIMANGULAR (DAN), DIMTEDIT, DIMEDIT (DED), DIMSPACE, DIMSTYLE (D), TEXTEDIT (ED), ERASE (E), MOVE (M), ROTATE (RO), SCALE (SC), ZOOM (Z), U / Ctrl+Z, REDO / Ctrl+Y, REGEN, MODEL.</p>
@@ -4073,16 +4074,37 @@ function ldimedit(c){c.set.forEach(id=>{if(c.act==='new')ltxt(id,{txt:c.txt&&c.t
 // texto: cota (troca o texto; "<>" = medida) ou nome da tesoura (renomeia a matriz, vale para todos os desenhos)
 function ltextHitOp(q){let best=null;const X={};DXS.rec.ops.forEach(o=>{if(o.m!=='text'||!(o.d||(o.tg&&o.tg.startsWith('tr:'))))return;const T=X[o.b]||(X[o.b]=lT(o.b));if(T.hide)return;const P=T.P(o.a.x,o.a.y),a=((o.a.ang+T.rot)*Math.PI)/180,w=(o.a.w||5)*T.s,h=(o.a.h||2)*T.s,v=[q[0]-P[0],q[1]-P[1]],t=v[0]*Math.cos(a)-v[1]*Math.sin(a),up=-v[0]*Math.sin(a)-v[1]*Math.cos(a);
     if(t>-.6&&t<w+.6&&up>-.9&&up<h+.9)best={o,P,T};});return best;}
-function ltextEditAt(q){const hit=ltextHitOp(q);if(!hit)return false;const{o,P,T}=hit,k=DXS.k(),[ox,oy]=DXS.org();let cur,apply;
-  if(o.d){const id=o.d,m=DXS.rec.dims[id],u=luser(id),ov=u||DXS.L.dims[id]||{},meas=m.t!=null?m.t:o.a.t;cur=ov.txt||meas;
-    apply=v=>{v=v.trim();ltxt(id,{txt:!v||v===meas?null:v});lcommit();msg(v&&v!==meas?'Texto da cota trocado ("<>" volta a mostrar a medida).':'Cota mostra a medida real.');};}
+function ltextEditAt(q){const hit=ltextHitOp(q);if(!hit)return false;const{o,P,T}=hit,k=DXS.k(),[ox,oy]=DXS.org();let cur,apply,th0=null;
+  if(o.d){const id=o.d,m=DXS.rec.dims[id],u=luser(id),ov=u||DXS.L.dims[id]||{},meas=m.t!=null?m.t:o.a.t;cur=ov.txt||meas;th0=Math.round((ov.th||(o.a.h||0)/.7)*DXS.ss*10)/10;
+    apply=(v,th)=>{v=v.trim();const t=parseFloat(String(th).replace(',','.')),thv=isFinite(t)&&t>0&&Math.abs(t-th0)>.01?t/DXS.ss:(ov.th||null);
+      ltxt(id,{txt:!v||v===meas?null:v,th:thv});lcommit();msg((v&&v!==meas?'Texto da cota trocado ("<>" volta a mostrar a medida).':'Cota mostra a medida real.')+(thv?` Altura do texto: ${Math.round(thv*DXS.ss*10)/10} mm.`:''));};}
   else{const gid=o.tg.split(':')[1];if(!gid||!S.groups[gid]){msg('Essa tesoura não tem matriz: no modelo, selecione-a e use "Vincular à matriz" (ou TM) para dar nome.',8000);return true;}cur=S.groups[gid].name;
     apply=v=>{v=v.trim();if(!v||v===S.groups[gid].name)return;if(Object.entries(S.groups).some(([g,x])=>g!==gid&&x.name.toUpperCase()===v.toUpperCase())){msg(`Já existe uma tesoura matriz "${v}".`,6000);return;}
       push();S.groups[gid].name=v;changed();layoutBuild(true);layoutUI();layoutDraw();lprompt();msg(`Tesoura matriz renomeada para ${v} (vale para o modelo, a planta, o corte e os quantitativos).`,7000);};}
-  const pg=DXS.host();pg.querySelector('.lay-ted')?.remove();const inp=document.createElement('input');inp.className='lay-ted';inp.value=cur;
-  Object.assign(inp.style,{left:(ox+P[0]*k-4)+'px',top:(oy+P[1]*k-Math.max(18,(o.a.h||2)*T.s*k*1.6))+'px',minWidth:Math.max(80,(o.a.w||5)*T.s*k+30)+'px'});pg.appendChild(inp);inp.focus();inp.select();
-  let done=false;const fin=ok=>{if(done)return;done=true;const v=inp.value;inp.remove();if(ok)apply(v);};
-  inp.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter'){e.preventDefault();fin(true);}else if(e.key==='Escape'){e.preventDefault();fin(false);}};inp.onblur=()=>fin(true);return true;}
+  // editor no lugar do texto: texto + altura (cotas)
+  const pg=DXS.host();pg.querySelector('.lay-ted')?.remove();const box=document.createElement('div');box.className='lay-ted';
+  box.innerHTML=`<input class="t" value="${esc(cur)}">${th0!=null?`<label title="Altura do texto (${DXS.ss>1?'mm reais':'mm no papel'})">h <input class="h" type="number" step="any" min="0" value="${th0}"></label>`:''}`;
+  Object.assign(box.style,{left:(ox+P[0]*k-4)+'px',top:(oy+P[1]*k-Math.max(18,(o.a.h||2)*T.s*k*1.6))+'px'});box.querySelector('.t').style.minWidth=Math.max(80,(o.a.w||5)*T.s*k+30)+'px';pg.appendChild(box);
+  const ti=box.querySelector('.t'),hi=box.querySelector('.h');ti.focus();ti.select();
+  let done=false;const fin=ok=>{if(done)return;done=true;const v=ti.value,h=hi?hi.value:null;box.remove();if(ok)apply(v,h);};
+  box.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter'){e.preventDefault();fin(true);}else if(e.key==='Escape'){e.preventDefault();fin(false);}};
+  box.addEventListener('focusout',e=>{if(!box.contains(e.relatedTarget))setTimeout(()=>{if(!box.contains(document.activeElement))fin(true);},0);});return true;}
+// edição de uma cota (prancha e modelo): texto, altura do texto, tipo, continuar
+function dimEditHTML(id){const u=luser(id),ov=u||DXS.L.dims[id]||{},m=DXS.rec&&DXS.rec.dims[id],top=DXS.rec&&DXS.rec.ops.find(o=>o.d===id&&o.m==='text'),ss=DXS.ss,hd=top?Math.round((top.a.h||0)/.7*ss*10)/10:'';
+  return`<label class="drow"><span>Texto</span><input id="de-t" value="${esc(ov.txt||'')}" placeholder="${esc(m&&m.t||'medida')}" style="width:130px"></label>
+    <label class="drow"><span>Altura do texto (${ss>1?'mm reais':'mm'})</span><input id="de-h" type="number" step="any" min="0" value="${ov.th?Math.round(ov.th*ss*10)/10:''}" placeholder="${hd}" style="width:80px"></label>
+    ${u&&u.kind!=='ang'?`<label class="drow"><span>Tipo</span><select id="de-m"><option value="al" ${u.mode==='al'?'selected':''}>Alinhada</option><option value="h" ${u.mode==='h'?'selected':''}>Horizontal</option><option value="v" ${u.mode==='v'?'selected':''}>Vertical</option></select></label>`:''}
+    ${(u||{}).kind==='ang'?'':`<div class="lay-act"><button class="pbtn" id="de-dco" title="DIMCONTINUE a partir desta cota">Continuar (DCO)</button><button class="pbtn" id="de-dba" title="DIMBASELINE a partir desta cota">Base (DBA)</button></div>`}`;}
+function bindDimEdit(id,done){const u=luser(id),tgt=()=>u||(DXS.L.dims[id]=DXS.L.dims[id]||{}),go=()=>{done&&done();};
+  $('de-t').onchange=e=>{const v=e.target.value.trim();ltxt(id,{txt:v||null});go();};
+  $('de-h').onchange=e=>{const v=parseFloat(String(e.target.value).replace(',','.'));ltxt(id,{th:isFinite(v)&&v>0?v/DXS.ss:null});go();};
+  if($('de-m'))$('de-m').onchange=e=>{u.mode=e.target.value;go();};
+  if($('de-dco'))$('de-dco').onclick=()=>{const ctx=DXS;ctx.ident?mStart('dimcontinue'):lstart('dimcontinue');};
+  if($('de-dba'))$('de-dba').onclick=()=>{const ctx=DXS;ctx.ident?mStart('dimbaseline'):lstart('dimbaseline');};}
+// cota escolhida no modelo: painel de propriedades
+function mdimProps(box){DXS=MSPACE;const id=MSPACE.dim;if(!MSPACE.rec||!MSPACE.rec.dims[id]){box.innerHTML='<p class="empty">Cota fora desta vista.</p>';return;}
+  box.innerHTML=`<p class="empty"><b>Cota</b> · arraste para afastar ou aproximar; Delete apaga.</p><div class="lay-blk">${dimEditHTML(id)}<div class="lay-act"><button class="pbtn" id="de-del">Apagar cota</button></div></div>`;
+  bindDimEdit(id,()=>MSPACE.commit());$('de-del').onclick=()=>{mErase();refresh();};}
 // desenho provisório (cota em andamento) direto na tela, com a mesma rotina da prancha
 class LPreview{constructor(g,k,T){this.g=g;this.k=k;this.T=T;this.dc='#1e88e5';this.fs=8;this.bold=true;}
   _p(x,y){const q=this.T.P(x,y);return[q[0]*this.k,q[1]*this.k];}setDrawColor(){}setFillColor(){}setTextColor(){}setLineWidth(){}setFont(){}setFontSize(n){this.fs=n;}
@@ -4148,11 +4170,11 @@ function layoutUI(){if(!LAYOUT)return;const id=LAYOUT.sel,box=$('lay-sel'),t=id?
   if(LAYOUT.dim){const dm=LAYOUT.dim,u=dm.startsWith('u:')?LAYOUT.L.udims.find(x=>'u:'+x.id===dm):null;
     box.innerHTML=`<div class="lay-blk"><b>Cota${u?' acrescentada':''}</b><div class="lay-act"><button class="pbtn" data-o="2">Afastar 2 mm</button><button class="pbtn" data-o="-2">Aproximar 2 mm</button></div>
       ${u?`<label class="drow"><span>Só nesta folha</span><input id="lay-dsh" type="checkbox" ${u.sh?'checked':''}></label>`:''}
-      ${u?`<label class="drow"><span>Tipo</span><select id="lay-dm"><option value="al" ${u.mode==='al'?'selected':''}>Alinhada</option><option value="h" ${u.mode==='h'?'selected':''}>Horizontal</option><option value="v" ${u.mode==='v'?'selected':''}>Vertical</option></select></label>`:''}
+      ${dimEditHTML(dm)}
       <div class="lay-act"><button class="pbtn" id="lay-ddel">Excluir cota</button>${u?'':'<button class="pbtn" id="lay-d0">Posição automática</button>'}</div></div>`;
     box.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{setDimExtra(dm,dimExtra(dm)+ +b.dataset.o);save();layoutBuild(true);layoutDraw();});
     $('lay-ddel').onclick=layoutDimDel;if($('lay-d0'))$('lay-d0').onclick=()=>{delete LAYOUT.L.dims[dm];save();layoutBuild(true);layoutDraw();};
-    if($('lay-dm'))$('lay-dm').onchange=e=>{u.mode=e.target.value;save();layoutBuild(true);layoutDraw();};
+    bindDimEdit(dm,()=>{save();layoutBuild(true);layoutDraw();lmark();});
     if($('lay-dsh'))$('lay-dsh').onchange=e=>{if(e.target.checked)u.sh=LAYOUT.L.cur;else delete u.sh;save();layoutBuild(true);layoutDraw();};}
   else box.innerHTML=id?`<div class="lay-blk"><b>${esc(blockName(id))}</b>
     <label class="drow"><span>Girar (graus)</span><span><button class="pbtn" data-r="-90">⟲ 90°</button> <input id="lay-rot" type="number" step="1" value="${t.rot||0}" style="width:64px"> <button class="pbtn" data-r="90">⟳ 90°</button></span></label>
