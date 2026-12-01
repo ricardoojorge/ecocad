@@ -378,7 +378,7 @@ td.n{text-align:right;font-family:var(--font-num)}
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script>
 // versão do EcoCAD (muda a cada atualização publicada)
-const APP_VER='2026.12.01-22';
+const APP_VER='2026.12.01-23';
 // ================= dados =================
 // Cada peça pertence a uma vista: top (planta), front (frontal, plano XZ) ou side (lateral, plano YZ).
 // Coordenadas da peça (x1,y1,x2,y2) são as do desenho 2D da sua vista (y da tela para baixo).
@@ -3794,7 +3794,7 @@ function elemNameAt(b,loc){let m,axis='top';try{m=lM(b,loc);}catch(_){return'';}
   if(DXS.ident){if(VIEW!=='top'||activeCut)axis=null;}else if(b==='corte')axis=null;else if(b.startsWith('vp:')){const v=layVP(b);if(!v||(v.src||'top')!=='top')axis=null;}
   // só o que está aparecendo onde a seta foi posta (layers da folha, da janela ou do modelo)
   const shp=p=>axis?shapeIn(p,'top'):(DXS.ident?shape2(p):null);const f=DXS.ident?null:curSheet(DXS.L),vpo=!DXS.ident&&b.startsWith('vp:')?layVP(b):null;
-  const hid=p=>{if(DXS.ident&&(!isOn(p)||layHidden(p)))return true;const o=DXS.ident?S.layOff:vpo?vpo.lay:f&&b==='planta'?f.lay:S.layOff;if(!o)return false;const L=layerOf(p);return!!(o[L.c]||o[L.sub]);};
+  const hid=p=>{if(DXS.ident&&(!isOn(p)||layHidden(p)))return true;const o=DXS.ident?S.layOff:vpo?(vpo.layOwn?vpo.lay:vpSheetLay(vpo,f)):f&&b==='planta'?f.lay:S.layOff;if(!o)return false;const L=layerOf(p);return!!(o[L.c]||o[L.sub]);};
   // perto da seta (8 px), e entre os que estão perto vale o elemento mais "fino" (contraventamento antes de telha, etc.)
   const tp=8/DXS.k(),m2=lM(b,[loc[0]+tp,loc[1]]),tol=Math.hypot(m2[0]-m[0],m2[1]-m[1]);
   const cand=S.pieces.filter(p=>!hid(p)).map(p=>{const fp=shp(p);if(!fp||fp.length<2)return null;const d=fp.length>2?distPoly(fp,m[0],m[1]):tol*2;return d<=tol?(p._d=d,p):null;}).filter(Boolean);if(!cand.length)return'';
@@ -3878,6 +3878,8 @@ const SHEET_LBL=[['tes','Nomes das tesouras'],['terca','TERÇA 01, 02…'],['lnh
 // liga/desliga uma layer inteira: as sublayers dela (ex.: telhas por comprimento, vindas do modelo) seguem a escolha
 const layOnUI=(o,k)=>!!o&&!o[k]&&!Object.keys(o).some(x=>x.startsWith(k+'|')&&o[x])||!o;
 function layTog(o,k,off){Object.keys(o).forEach(x=>{if(x.startsWith(k+'|'))delete o[x];});if(off)o[k]=true;else delete o[k];}
+// janela sem layers próprias segue a folha: planta/3D = layers da planta da folha; vistas e cortes = layers do corte da folha
+const vpSheetLay=(v,f)=>(!v.src||v.src==='top'||v.src==='3d')?(f.lay||{}):(f.clay||S.layOff||{});
 const sheetLay=on=>{const o={};LAYERS.forEach(([k])=>{if(!on.includes(k))o[k]=true;});return o;};
 function newSheet(tema){const t=SHEET_TEMAS[tema]||SHEET_TEMAS.livre;return{id:'f'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),tema,nome:t.nome,titulo:t.titulo,lay:sheetLay(t.on),lbl:Object.fromEntries(t.lbl.map(k=>[k,true])),cal:!!t.cal,on:true};}
 function ensureSheets(L){(L.sheets||[]).forEach(f=>{if(!f.v){if(f.lay&&f.lay.tes)f.lay.mad=true;f.v=2;}});if(!Array.isArray(L.sheets)||!L.sheets.length){const g=S.pieces.some(p=>p.gut||(p.sh&&!p.sh.part));L.sheets=[...(g?['galv']:[]),'estr','terc','telh'].map(newSheet);}
@@ -3886,7 +3888,7 @@ const curSheet=L=>L.sheets.find(f=>f.id===L.cur)||L.sheets[0];
 // numeração: folhas do jogo + uma folha de produção por tesoura matriz
 const nTrussSheets=()=>Object.keys(S.groups||{}).length;
 function sheetNo(L,f){const on=L.sheets.filter(x=>x.on),i=on.indexOf(f),N=on.length+nTrussSheets(),pad=v=>String(v).padStart(2,'0');return i<0?'—':pad(i+1)+'/'+pad(N);}
-function sheetOv(L,f){return{noAuto:!!f.noAuto,draft3d:!!(LAYOUT&&LAYOUT.draft3d),tabw:Object.fromEntries(Object.entries(L.blocks).filter(([k,v])=>k.startsWith('tab:')&&v&&v.w).map(([k,v])=>[k.slice(4),v.w])),div:L.div,lcol:L.lcol,vps:(L.vps||[]).filter(v=>!v.sh||v.sh===f.id),ori:L.ori,style:L.style,planta:L.blocks.planta,corte:L.blocks.corte,dims:f.dims||{},udims:L.udims,lay:f.lay,lbl:f.lbl,cal:!!f.cal,clay:f.clay||null,titulo:f.titulo,folha:sheetNo(L,f),sheetId:f.id};}
+function sheetOv(L,f){return{noAuto:!!f.noAuto,draft3d:!!(LAYOUT&&LAYOUT.draft3d),tabw:Object.fromEntries(Object.entries(L.blocks).filter(([k,v])=>k.startsWith('tab:')&&v&&v.w).map(([k,v])=>[k.slice(4),v.w])),div:L.div,lcol:L.lcol,vps:(L.vps||[]).filter(v=>!v.sh||v.sh===f.id).map(v=>v.layOwn?v:{...v,lay:vpSheetLay(v,f)}),ori:L.ori,style:L.style,planta:L.blocks.planta,corte:L.blocks.corte,dims:f.dims||{},udims:L.udims,lay:f.lay,lbl:f.lbl,cal:!!f.cal,clay:f.clay||null,titulo:f.titulo,folha:sheetNo(L,f),sheetId:f.id};}
 function goSheet(id){const L=LAYOUT?LAYOUT.L:layoutState('dist');L.cur=id;save();if(!LAYOUT){openLayout('dist',S.sheet||{});return;}LAYOUT.sel=LAYOUT.dim=null;LAYOUT.inVP=null;layoutBuild();layoutUI();layoutDraw();renderLTabs();lprompt();}
 // painel da folha atual + lista do jogo
 function sheetPanelHTML(){const L=LAYOUT.L,f=curSheet(L),G=new Set(S.pieces.map(p=>layerOf(p).c));
@@ -3906,7 +3908,7 @@ function sheetPanelHTML(){const L=LAYOUT.L,f=curSheet(L),G=new Set(S.pieces.map(
       <button class="pbtn" data-sup="${x.id}" ${i?'':'disabled'} title="Subir">↑</button><button class="pbtn" data-sdel="${x.id}" title="Tirar do jogo">×</button></label>`).join('')}</div>
     <div class="lay-act"><select id="sh-new">${Object.entries(SHEET_TEMAS).map(([k,t])=>`<option value="${k}">${esc(t.nome)}</option>`).join('')}</select><button class="pbtn" id="sh-add">+ Folha</button></div>
     <p class="hint">As folhas usam a mesma prancha: mover um bloco, uma janela ou uma cota muda todas. Cada folha muda só as layers, as etiquetas e o título.</p></div>`;}
-function bindSheetPanel(){const L=LAYOUT.L,f=curSheet(L),re=()=>{save();layoutBuild();layoutUI();layoutDraw();renderLTabs();},q=s=>$('lay-sheet').querySelectorAll(s);
+function bindSheetPanel(){const L=LAYOUT.L,f=curSheet(L),re=()=>{save();try{layoutBuild();}catch(e){console.error(e);msg('Erro ao redesenhar a folha: '+((e&&e.message)||e),10000);}layoutUI();layoutDraw();renderLTabs();},q=s=>$('lay-sheet').querySelectorAll(s);
   $('sh-nome').onchange=e=>{f.nome=e.target.value.trim()||f.nome;re();};$('sh-tit').onchange=e=>{f.titulo=e.target.value.trim().toUpperCase();re();};$('sh-cal').onchange=e=>{f.cal=e.target.checked;re();};$('sh-auto').onchange=e=>{if(e.target.checked)delete f.noAuto;else f.noAuto=true;re();};
   if($('sh-cp'))$('sh-cp').onclick=()=>{const src=L.sheets.find(x=>x.id===$('sh-cpf').value);if(!src)return;f.dims=JSON.parse(JSON.stringify(src.dims||{}));if(src.noAuto)f.noAuto=true;else delete f.noAuto;
     L.udims=L.udims.filter(u=>u.sh!==f.id);let n=0;L.udims.filter(u=>u.sh===src.id).forEach(u=>{const c=JSON.parse(JSON.stringify(u));c.id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);c.sh=f.id;L.udims.push(c);n++;});re();msg(`Cotas copiadas da folha ${src.nome} (${n} acrescentada(s)). Agora cada folha segue separada.`,7000);};if($('sh-div'))$('sh-div').onchange=e=>{if(e.target.checked)delete L.div;else L.div=false;re();};
@@ -4426,14 +4428,16 @@ function vpExtraUI(id,box){const L=LAYOUT.L,re=()=>{save();layoutBuild();layoutU
     <label class="drow"><span>Só nesta folha</span><input id="vp-sh" type="checkbox" ${v.sh?'checked':''}></label>
     ${v.src==='3d'?'':`<label class="drow"><span>Cotas do modelo</span><input id="vp-d" type="checkbox" ${v.dims!==false?'checked':''}></label>`}
     <div class="lay-act"><button class="pbtn" id="vp-fit">Enquadrar</button><button class="pbtn" id="vp-in">Mover o desenho</button><button class="pbtn" id="vp-del">Excluir janela</button></div>
-    <h4>Layers nesta janela</h4>${layLayersHTML(v.lay)}<div class="lay-act"><button class="pbtn" id="vp-lm">Igual ao modelo</button></div></div>`);
+    <h4>Layers nesta janela</h4><label class="drow"><span>Iguais às da folha</span><input id="vp-lf" type="checkbox" ${v.layOwn?'':'checked'}></label>
+    ${v.layOwn?`${layLayersHTML(v.lay)}<div class="lay-act"><button class="pbtn" id="vp-lm">Igual ao modelo</button></div>`:`<p class="hint">A janela mostra as layers ${!v.src||v.src==='top'||v.src==='3d'?'da planta':'do corte'} marcadas no painel da folha (abaixo). Desmarque para escolher só para esta janela.</p>`}</div>`);
     $('vp-src').onchange=e=>{v.src=e.target.value;if(v.src==='3d'){v.cam=cam3Now();v.free=true;vp3Fit(v);re();return;}if((v.src==='front'||v.src==='side')&&v.pl==null)v.pl=VIEWS[v.src].z!=null?toMod(+VIEWS[v.src].z||0):0;vpFit(v);re();};
     if($('vp-pl'))$('vp-pl').onchange=e=>{v.pl=toMod(+e.target.value||0);re();};if($('vp-dep'))$('vp-dep').onchange=e=>{v.dep=e.target.value;re();};
     if($('vp-cam'))$('vp-cam').onclick=()=>{v.cam=cam3Now();re();msg('A janela agora mostra a vista 3D atual do modelo.');};
     if($('vp-n'))$('vp-n').onchange=e=>{if(e.target.value==='livre'){v.free=true;vpFit(v);}else{delete v.free;v.N=+e.target.value;}re();};$('vp-w').onchange=e=>{v.w=Math.max(20,+e.target.value||v.w);re();};$('vp-h').onchange=e=>{v.h=Math.max(20,+e.target.value||v.h);re();};
     $('vp-t').onchange=e=>{v.title=e.target.checked;re();};$('vp-sh').onchange=e=>{if(e.target.checked)v.sh=L.cur;else delete v.sh;re();};if($('vp-d'))$('vp-d').onchange=e=>{v.dims=e.target.checked;re();};
     $('vp-fit').onclick=()=>{vpFit(v);re();};$('vp-in').onclick=()=>vpEnter(id);$('vp-del').onclick=()=>{L.vps=L.vps.filter(x=>x!==v);L.udims=L.udims.filter(u=>u.blk!==id);LAYOUT.sel=null;re();};
-    box.querySelectorAll('[data-vl]').forEach(i=>i.onchange=()=>{v.lay=v.lay||{};layTog(v.lay,i.dataset.vl,!i.checked);re();});$('vp-lm').onclick=()=>{v.lay={...(S.layOff||{})};re();};return;}
+    box.querySelectorAll('[data-vl]').forEach(i=>i.onchange=()=>{v.lay=v.lay||{};layTog(v.lay,i.dataset.vl,!i.checked);re();});if($('vp-lm'))$('vp-lm').onclick=()=>{v.lay={...(S.layOff||{})};re();};
+    $('vp-lf').onchange=e=>{if(e.target.checked)delete v.layOwn;else{v.layOwn=true;v.lay={...vpSheetLay(v,curSheet(L))};}re();};return;}
   if(id==='planta'||id==='corte'){box.insertAdjacentHTML('beforeend',`<div class="lay-blk">${id==='corte'&&(S.cuts||[]).length?`<label class="drow"><span>Corte mostrado</span><select id="vp-cut">${(S.cuts||[]).map(c=>`<option value="${c.id}" ${(t.cut||(S.cuts[0]||{}).id)===c.id?'selected':''}>Corte ${esc(c.name)}</option>`).join('')}</select></label>`:''}
     ${id==='planta'?`<p class="hint">Puxe os grips laranja dos cantos para mudar a área do desenho (mova as tabelas pelo grip do centro delas).</p><div class="lay-act"><button class="pbtn" id="pa-auto" ${t.area?'':'disabled'}>Área automática</button></div>`:''}
     <p class="hint">As layers ${id==='planta'?'da planta':'do corte'} são escolhidas por folha, no painel "Folha" abaixo.</p></div>`);
