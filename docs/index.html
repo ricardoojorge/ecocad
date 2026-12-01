@@ -378,7 +378,7 @@ td.n{text-align:right;font-family:var(--font-num)}
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script>
 // versão do EcoCAD (muda a cada atualização publicada)
-const APP_VER='2026.12.01-04';
+const APP_VER='2026.12.01-05';
 // ================= dados =================
 // Cada peça pertence a uma vista: top (planta), front (frontal, plano XZ) ou side (lateral, plano YZ).
 // Coordenadas da peça (x1,y1,x2,y2) são as do desenho 2D da sua vista (y da tela para baixo).
@@ -632,7 +632,7 @@ const ALIAS={lay:'layers',layer:'layers',layers:'layers',camadas:'layers',cal:'g
   iso:'isolate',isolar:'isolate',oc:'hide',ocultar:'hide',hide:'hide',mt:'showall',mostrar:'showall',unhide:'showall',unisolate:'showall',pp:'prodsheet',prancha:'prodsheet',em:'splice',emenda:'splice',br:'splice',ea:'autosplice',emendas:'autosplice',j:'weld',join:'weld',sd:'weld',soldar:'weld',rec:'rect',rectang:'rect',rect:'rect',cn:'plate',conector:'plate',g:'group',group:'group',xl:'grid',xline:'grid',grade:'grid',sc:'scale',scale:'scale',rm:'refmove',refmove:'refmove',rc:'refcal',refcal:'refcal',
   pla:'v-top',planta:'v-top',fr:'v-front',frontal:'v-front',la:'v-side',lateral:'v-side'};
 // comandos de cota do AutoCAD também no modelo (mesmos da prancha)
-Object.entries({dim:'dimlinear',dimlinear:'dimlinear',dli:'dimlinear',dimlin:'dimlinear',dimh:'dimh',dimhor:'dimh',dimhorizontal:'dimh',dimv:'dimv',dimver:'dimv',dimvertical:'dimv',dimaligned:'dimaligned',dal:'dimaligned',dimali:'dimaligned',dimal:'dimaligned',dimcontinue:'dimcontinue',dco:'dimcontinue',dimcont:'dimcontinue',dimbaseline:'dimbaseline',dba:'dimbaseline',dimbase:'dimbaseline',dimangular:'dimangular',dan:'dimangular',dimang:'dimangular',dimtedit:'dimtedit',dimted:'dimtedit',dimedit:'dimedit',ded:'dimedit',dimspace:'dimspace',dimstyle:'dimstyle',d:'dimstyle',dst:'dimstyle',ddim:'dimstyle',dimsty:'dimstyle',ddedit:'textedit',ed:'textedit',textedit:'textedit'}).forEach(([k,v])=>{if(!ALIAS[k])ALIAS[k]='mdim:'+v;});
+Object.entries({dim:'dimlinear',dimlinear:'dimlinear',dli:'dimlinear',dimlin:'dimlinear',dimh:'dimh',dimhor:'dimh',dimhorizontal:'dimh',dimv:'dimv',dimver:'dimv',dimvertical:'dimv',dimaligned:'dimaligned',dal:'dimaligned',dimali:'dimaligned',dimal:'dimaligned',dimcontinue:'dimcontinue',dco:'dimcontinue',dimcont:'dimcontinue',dimcon:'dimcontinue',dimtes:'dimtes',dimtesouras:'dimtes',dts:'dimtes',cotatesouras:'dimtes',ctes:'dimtes',dimbaseline:'dimbaseline',dba:'dimbaseline',dimbase:'dimbaseline',dimangular:'dimangular',dan:'dimangular',dimang:'dimangular',dimtedit:'dimtedit',dimted:'dimtedit',dimedit:'dimedit',ded:'dimedit',dimspace:'dimspace',dimstyle:'dimstyle',d:'dimstyle',dst:'dimstyle',ddim:'dimstyle',dimsty:'dimstyle',ddedit:'textedit',ed:'textedit',textedit:'textedit'}).forEach(([k,v])=>{if(!ALIAS[k])ALIAS[k]='mdim:'+v;});
 const NAME={groups:'TESOURAS MATRIZ',relink:'RELIGAR',distsheet:'PRANCHA DISTRIBUIÇÃO',rufo:'RUFO',ping:'PINGADEIRA',gutter:'CALHA',layers:'LAYER',newp:'NOVO',ridge:'CUMEEIRA',tilem:'TELHA A TELHA',roof:'TELHA',tiles:'TELHAS',engaste:'ENGASTE',linhal:'LINHAL',contrav:'CONTRAV',section:'CORTE',line:'LINE',pline:'PLINE',slab:'LAJE',post:'PILAR',move:'MOVE',copy:'COPY',rotate:'ROTATE',mirror:'MIRROR',array:'ARRAY',
   offset:'OFFSET',trim:'TRIM',extend:'EXTEND',fillet:'FILLET',matchprop:'MATCHPROP',dist:'DIST',erase:'ERASE',fit:'ENCAIXE',scale:'SCALE',grid:'XLINE',group:'TESOURA MATRIZ',isolate:'ISOLAR',hide:'OCULTAR',plate:'CONECTOR',rect:'RECTANG',weld:'SOLDAR',splice:'EMENDA',autosplice:'EMENDAS AUTOMÁTICAS',refmove:'REFMOVE',refcal:'REFCAL'};
 const NEEDSEL=['move','copy','rotate','mirror','array','erase','scale','group','isolate','hide','autosplice'];
@@ -711,7 +711,7 @@ function drawMDims(){const rec=new SheetRec(),list=(S.mdims||[]).filter(mVisible
       rec.dimTag('u:'+u.id,a,b,u.off,u.off,dimTxt(len));pdim(rec,a,b,u.off,dtx(u,dimTxt(len)),u.tsh||0,.8,.8,u.tof||0);}
     rec.dimTag(null);PDIM_FS=f0;PDIM_MIN=1.2;});
   const k=MSPACE.k();ctx.save();ctx.translate(view.ox,view.oy);replaySheet(rec,{blocks:{}},new SheetCanvas(ctx,k),{});
-  if(MSPACE.dim)lhiDim(ctx,k,MSPACE.dim);if(MSPACE.c)ldrawCmd(ctx,k);ctx.restore();PDIM_ST=ST0;DXS=prevD;}
+  if(MSPACE.dim){lhiDim(ctx,k,MSPACE.dim);if(!MSPACE.c){drawGrips(ctx,k,MSPACE.dim);drawGripPreview(ctx,k,MSPACE.grip);}}if(MSPACE.c)ldrawCmd(ctx,k);ctx.restore();PDIM_ST=ST0;DXS=prevD;}
 function mHit(sx,sy){if(!(S.mdims||[]).length)return null;const prev=DXS;DXS=MSPACE;const[wx,wy]=S2W(sx,sy),d=ldimHit(lF('m',[wx,wy]));DXS=prev;return d;}
 function mErase(){const id=MSPACE.dim;if(!id)return false;push();S.mdims=(S.mdims||[]).filter(u=>'u:'+u.id!==id);MSPACE.dim=null;save();draw();msg('Cota apagada.');return true;}
 // teclado durante um comando de cota no modelo
@@ -2243,6 +2243,7 @@ cv.addEventListener('pointerdown',e=>{
   const[wx,wy]=S2W(sx,sy);raw={x:wx,y:wy};const p=snapPt(wx,wy);mouse.x=p.x;mouse.y=p.y;
   if(MSPACE.c&&!LAYOUT){DXS=MSPACE;lclick(lF('m',[wx,wy]));status();return;}
   const st=cmd?cmd.step:'idle';
+  if(st==='idle'&&!e.shiftKey&&MSPACE.dim){DXS=MSPACE;const w=gripHit(MSPACE.dim,lF('m',[wx,wy]));if(w==='a'||w==='b'){MSPACE.grip={id:MSPACE.dim,which:w,loc:null,before:JSON.stringify(S.mdims)};return;}}
   if(st==='idle'&&!e.shiftKey){const dh=mHit(sx,sy);if(dh){const u=(S.mdims||[]).find(v=>'u:'+v.id===dh);MSPACE.dim=dh;sel.clear();selR.clear();if(u&&u.kind!=='ang')mdrag={id:dh,u,q0:lF('m',[wx,wy]),off0:u.off,before:JSON.stringify(S.mdims),moved:false};refresh();return;}if(MSPACE.dim){MSPACE.dim=null;}}
   if(st==='idle'||st==='select'){
     const h=hit(wx,wy),hr=hitRef(wx,wy),dp=h?distPoly(shape2(h),wx,wy):Infinity;
@@ -2329,6 +2330,7 @@ let mdrag=null;
 cv.addEventListener('pointermove',e=>{
   const r=cv.getBoundingClientRect(),sx=e.clientX-r.left,sy=e.clientY-r.top;
   {const[wx,wy]=S2W(sx,sy);MSPACE.mouse=lF('m',[wx,wy]);
+  if(MSPACE.grip){const p=snapPt(wx,wy);mouse.x=p.x;mouse.y=p.y;MSPACE.grip.loc=lF('m',[p.x,p.y]);status();draw();return;}
   if(mdrag){const prev=DXS;DXS=MSPACE;const g=ldimGeo(mdrag.id);DXS=prev;if(g){const q=MSPACE.mouse,d=(q[0]-mdrag.q0[0])*g.n[0]+(q[1]-mdrag.q0[1])*g.n[1];if(Math.abs(d)>.05)mdrag.moved=true;mdrag.u.off=Math.round((mdrag.off0+d)*10)/10;}draw();return;}}
   if(drag){if(Math.hypot(sx-drag.sx,sy-drag.sy)>3)drag.moved=true;if(drag.moved){view.ox=drag.ox+sx-drag.sx;view.oy=drag.oy+sy-drag.sy;}}
   if(win){win.ex=sx;win.ey=sy;if(Math.hypot(sx-win.sx,sy-win.sy)>4)win.moved=true;}
@@ -2338,6 +2340,7 @@ cv.addEventListener('pointermove',e=>{
   status();draw();
 });
 cv.addEventListener('pointerup',()=>{
+  if(MSPACE.grip){const gd=MSPACE.grip;MSPACE.grip=null;if(gd.loc){DXS=MSPACE;const nid=gripApply(gd.id,gd.which,gd.loc);if(nid){MSPACE.dim=nid;hist.push({m:gd.before});save();}}refresh();return;}
   if(mdrag){const m=mdrag;mdrag=null;if(m.moved){hist.push({m:m.before});save();}refresh();return;}
   if(drag){const d=drag;drag=null;if(d.right&&!d.moved){if(MSPACE.c){DXS=MSPACE;const v=MSPACE.buf;MSPACE.buf='';linput(v);status();}else enter();}return;}
   if(win&&win.fit){const w=win;win=null;if(w.moved&&cmd&&cmd.step==='sec')fitWindow(w);refresh();return;}
@@ -3835,7 +3838,7 @@ function openLayout(kind,sh){const L=layoutState(kind);LAYOUT={kind,sh,L,sel:nul
     snap:q=>lsnapL(q),seg:q=>lsegL(q),blockAt:q=>lblockAtL(q),hitBlock:q=>layoutHit(q),hitDim:q=>ldimHit(q),commit:()=>lcommitL(),draw:()=>layoutDraw()};DXS=LAYOUT;MSPACE.c=null;MSPACE.dim=null;const ip={};
   if(sh.logo){const im=new Image();im.onload=()=>{ip[sh.logo]={width:im.naturalWidth,height:im.naturalHeight};if(LAYOUT){layoutBuild();layoutDraw();}};im.src=sh.logo;}LAYOUT.ip=ip;
   let ov=$('lay-ov');if(!ov){ov=document.createElement('div');ov.id='lay-ov';ov.className='lay-ov';document.body.appendChild(ov);}
-  ov.innerHTML=`<div class="lay-page"><canvas id="lay-cv"></canvas><div class="lay-zoom"><button class="pbtn" id="lay-zo" title="Afastar">−</button><span id="lay-zl">100%</span><button class="pbtn" id="lay-zi" title="Aproximar">+</button><button class="pbtn" id="lay-zf" title="Folha inteira (duplo clique no botão do meio)">Ajustar</button></div></div><div class="lay-side"><h3>Prancha 01 · layout</h3><p class="hint">Clique num bloco ou numa cota; arraste para mover (cota: arraste para afastar ou aproximar). Setas: 1 mm (Shift 10), Delete apaga. Roda do mouse: zoom; arraste o fundo ou use o botão do meio para mover a folha. Duplo clique num texto (cota ou nome da tesoura) para editar.</p><p class="hint">Comandos (digite na linha de comando): MVIEW (MV) cria uma janela do modelo; DIMLINEAR (DLI), DIMH, DIMV, DIMALIGNED (DAL), DIMCONTINUE (DCO), DIMBASELINE (DBA), DIMANGULAR (DAN), DIMTEDIT, DIMEDIT (DED), DIMSPACE, DIMSTYLE (D), TEXTEDIT (ED), ERASE (E), MOVE (M), ROTATE (RO), SCALE (SC), ZOOM (Z), U / Ctrl+Z, REDO / Ctrl+Y, REGEN, MODEL.</p>
+  ov.innerHTML=`<div class="lay-page"><canvas id="lay-cv"></canvas><div class="lay-zoom"><button class="pbtn" id="lay-zo" title="Afastar">−</button><span id="lay-zl">100%</span><button class="pbtn" id="lay-zi" title="Aproximar">+</button><button class="pbtn" id="lay-zf" title="Folha inteira (duplo clique no botão do meio)">Ajustar</button></div></div><div class="lay-side"><h3>Prancha 01 · layout</h3><p class="hint">Clique num bloco ou numa cota; arraste para mover (cota: arraste para afastar ou aproximar). Setas: 1 mm (Shift 10), Delete apaga. Roda do mouse: zoom; arraste o fundo ou use o botão do meio para mover a folha. Duplo clique num texto (cota ou nome da tesoura) para editar.</p><p class="hint">Comandos (digite na linha de comando): MVIEW (MV) cria uma janela do modelo; DIMLINEAR (DLI), DIMH, DIMV, DIMALIGNED (DAL), DIMCONTINUE (DIMCON, DCO), DIMBASELINE (DBA), DIMTESOURAS (DTS) cota todas as tesouras de uma vez, DIMANGULAR (DAN), DIMTEDIT, DIMEDIT (DED), DIMSPACE, DIMSTYLE (D), TEXTEDIT (ED), ERASE (E), MOVE (M), ROTATE (RO), SCALE (SC), ZOOM (Z), U / Ctrl+Z, REDO / Ctrl+Y, REGEN, MODEL.</p>
     <label class="drow"><span>Folha A3</span><select id="lay-ori"><option value="retrato">Retrato</option><option value="paisagem">Paisagem</option></select></label>
     <div class="lay-act"><button class="pbtn" id="lay-mview">+ Janela (MVIEW)</button><button class="pbtn" id="lay-dimadd">+ Cota</button><button class="pbtn" id="lay-dimrst">Restaurar cotas</button><button class="pbtn" id="lay-dimst">Estilo de cota</button></div>
     <div id="lay-sel"></div><div id="lay-sheet"></div><h4>Blocos</h4><div id="lay-list" class="lay-list"></div>
@@ -3850,15 +3853,18 @@ function openLayout(kind,sh){const L=layoutState(kind);LAYOUT={kind,sh,L,sel:nul
     if(e.button!==0)return;const q=layoutPt(e);
     if(LAYOUT.c){lclick(q);return;}
     if(LAYOUT.inVP){const v=layVP(LAYOUT.inVP),P=layoutBoxPoly(LAYOUT.inVP);if(v&&P&&inPoly(P,q[0],q[1])){drag={vpan:v,q,c0:v.c.slice()};LAYOUT.dragging=true;cv.setPointerCapture(e.pointerId);return;}vpLeave();}
+    if(LAYOUT.dim){const w=gripHit(LAYOUT.dim,q);if(w==='a'||w==='b'){LAYOUT.gdrag={id:LAYOUT.dim,which:w,loc:null};drag={grip:1};LAYOUT.dragging=true;cv.setPointerCapture(e.pointerId);return;}}
     const dm=layoutHitDim(q);if(dm){LAYOUT.dim=dm;LAYOUT.sel=null;const meta=LAYOUT.rec.dims[dm];if(!(luser(dm)||{}).kind){drag={dim:dm,q,meta,off0:dimExtra(dm)};LAYOUT.dragging=true;cv.setPointerCapture(e.pointerId);}layoutUI();layoutDraw();return;}
     const id=layoutHit(q);LAYOUT.sel=id;LAYOUT.dim=null;if(!id){panStart(e);layoutUI();layoutDraw();return;}if(id){const t=(LAYOUT.L.blocks[id]=LAYOUT.L.blocks[id]||{});drag={id,q,dx:t.dx||0,dy:t.dy||0};LAYOUT.dragging=true;cv.setPointerCapture(e.pointerId);}layoutUI();layoutDraw();};
   cv.ondblclick=e=>{if(LAYOUT.c)return;const q=layoutPt(e);LAYOUT.dragging=false;if(ltextEditAt(q))return;const b=layoutHit(q);if(b&&b.startsWith('vp:')){if(LAYOUT.inVP===b)vpLeave();else vpEnter(b);}else if(LAYOUT.inVP)vpLeave();};
   cv.onpointermove=e=>{if(drag&&drag.pan){LAYOUT.vp=[drag.vp[0]+e.clientX-drag.x,drag.vp[1]+e.clientY-drag.y];layoutDraw();return;}const q=layoutPt(e);LAYOUT.mouse=q;if(LAYOUT.c){layoutDraw();return;}if(!drag)return;
+    if(drag.grip){const gd=LAYOUT.gdrag,g0=ldimGeo(gd.id),sn=DXS.snap(q);gd.loc=sn?sn.loc:lT(g0.b).Pi(...q);layoutDraw();return;}
     if(drag.vpan){const v=drag.vpan;v.c=drag.c0.slice();vpPan(v,[q[0]-drag.q[0],q[1]-drag.q[1]]);layoutBuild(true);layoutDraw();return;}
     if(drag.dim){const m=drag.meta,T=blockXf(LAYOUT.L,m.b,LAYOUT.boxes[m.b]),a=T.Pi(...drag.q),b=T.Pi(...q),dx=m.B[0]-m.A[0],dy=m.B[1]-m.A[1],L=Math.hypot(dx,dy)||1,n=[dy/L,-dx/L];
       const d=((b[0]-a[0])*n[0]+(b[1]-a[1])*n[1])*Math.sign(m.off||1);setDimExtra(drag.dim,Math.round((drag.off0+d)*2)/2);layoutBuild(true);layoutDraw();return;}
     const t=LAYOUT.L.blocks[drag.id];t.dx=Math.round((drag.dx+q[0]-drag.q[0])*2)/2;t.dy=Math.round((drag.dy+q[1]-drag.q[1])*2)/2;layoutDraw();};
-  cv.onpointerup=()=>{if(drag){const pan=drag.pan;drag=null;LAYOUT.dragging=false;cv.style.cursor='';if(!pan){save();layoutUI();}}};
+  cv.onpointerup=()=>{if(drag&&drag.grip){drag=null;LAYOUT.dragging=false;const gd=LAYOUT.gdrag;LAYOUT.gdrag=null;if(gd&&gd.loc){const nid=gripApply(gd.id,gd.which,gd.loc);if(nid)LAYOUT.dim=nid;lcommitL();}else layoutDraw();return;}
+    if(drag){const pan=drag.pan;drag=null;LAYOUT.dragging=false;cv.style.cursor='';if(!pan){save();layoutUI();}}};
   document.addEventListener('keydown',layoutKey,true);
   $('lay-reset').onclick=()=>{LAYOUT.L.blocks={};LAYOUT.L.dims={};save();layoutBuild();layoutUI();layoutDraw();};
   $('lay-ori').value=L.ori==='paisagem'?'paisagem':'retrato';
@@ -3922,18 +3928,19 @@ function layoutDraw(){if(!LAYOUT)return;placeLayoutOv();const{cv,k,ox,oy,box,PW,
   Object.keys(LAYOUT.boxes).forEach(id=>{if(id==='moldura')return;const P=layoutBoxPoly(id),hid=(LAYOUT.L.blocks[id]||{}).hide;if(!P||hid)return;g.beginPath();P.forEach((q,i)=>i?g.lineTo(q[0]*k,q[1]*k):g.moveTo(q[0]*k,q[1]*k));g.closePath();
     g.setLineDash(id===LAYOUT.sel?[]:[4,4]);g.strokeStyle=id===LAYOUT.sel?'#1e88e5':'rgba(30,136,229,.25)';g.lineWidth=id===LAYOUT.sel?2:1;g.stroke();g.setLineDash([]);});
   // cota escolhida em destaque
+  if(LAYOUT.dim&&!LAYOUT.c){drawGrips(g,k,LAYOUT.dim);drawGripPreview(g,k,LAYOUT.gdrag);}
   if(LAYOUT.dim){const X={};g.strokeStyle='#1e88e5';g.lineWidth=2.5;LAYOUT.rec.ops.forEach(o=>{if(o.d!==LAYOUT.dim||o.m!=='poly')return;const T=X[o.b]||(X[o.b]=blockXf(LAYOUT.L,o.b,LAYOUT.boxes[o.b]));g.beginPath();o.a.pts.forEach((p,i)=>{const q=T.P(...p);i?g.lineTo(q[0]*k,q[1]*k):g.moveTo(q[0]*k,q[1]*k);});g.stroke();});}
   if(LAYOUT.inVP){const P=layoutBoxPoly(LAYOUT.inVP);if(P){g.save();g.strokeStyle='#e0533d';g.lineWidth=3;g.beginPath();P.forEach((q,i)=>i?g.lineTo(q[0]*k,q[1]*k):g.moveTo(q[0]*k,q[1]*k));g.closePath();g.stroke();g.restore();}}
   ldrawCmd(g,k);lmark();}
 // ================= COMANDOS NA PRANCHA (como no AutoCAD, em inglês) =================
 const LCMD={dim:'dimlinear',dimlinear:'dimlinear',dli:'dimlinear',dimlin:'dimlinear',dimh:'dimh',dimhor:'dimh',dimhorizontal:'dimh',dimv:'dimv',dimver:'dimv',dimvertical:'dimv',
-  dimaligned:'dimaligned',dal:'dimaligned',dimali:'dimaligned',dimal:'dimaligned',dimcontinue:'dimcontinue',dco:'dimcontinue',dimcont:'dimcontinue',dimbaseline:'dimbaseline',dba:'dimbaseline',dimbase:'dimbaseline',
+  dimaligned:'dimaligned',dal:'dimaligned',dimali:'dimaligned',dimal:'dimaligned',dimcontinue:'dimcontinue',dco:'dimcontinue',dimcont:'dimcontinue',dimcon:'dimcontinue',dimbaseline:'dimbaseline',dba:'dimbaseline',dimbase:'dimbaseline',dimtes:'dimtes',dimtesouras:'dimtes',dts:'dimtes',cotatesouras:'dimtes',ctes:'dimtes',
   dimangular:'dimangular',dan:'dimangular',dimang:'dimangular',dimtedit:'dimtedit',dimted:'dimtedit',dimedit:'dimedit',ded:'dimedit',dimspace:'dimspace',
   dimstyle:'dimstyle',d:'dimstyle',dst:'dimstyle',ddim:'dimstyle',dimsty:'dimstyle',ddedit:'textedit',ed:'textedit',textedit:'textedit',
   erase:'erase',e:'erase',move:'move',m:'move',rotate:'rotate',ro:'rotate',scale:'scale',sc:'scale',u:'undo',undo:'undo',redo:'redo',mredo:'redo',zoom:'zoom',z:'zoom',regen:'regen',re:'regen',
   dimradius:'na',dra:'na',dimdiameter:'na',ddi:'na',dimarc:'na',dar:'na',dimordinate:'na',dor:'na',dimjogged:'na',djo:'na',dimcenter:'na',dce:'na',qdim:'na',dimbreak:'na',dimoverride:'na',dov:'na',
   model:'model',ms:'model',mspace:'model',tilemode:'model',mview:'mview',mv:'mview',vports:'mview',vport:'mview'};
-const LNAME={mview:'MVIEW',dimlinear:'DIMLINEAR',dimh:'DIMLINEAR (H)',dimv:'DIMLINEAR (V)',dimaligned:'DIMALIGNED',dimcontinue:'DIMCONTINUE',dimbaseline:'DIMBASELINE',dimangular:'DIMANGULAR',dimtedit:'DIMTEDIT',dimedit:'DIMEDIT',
+const LNAME={dimtes:'DIMTESOURAS',mview:'MVIEW',dimlinear:'DIMLINEAR',dimh:'DIMLINEAR (H)',dimv:'DIMLINEAR (V)',dimaligned:'DIMALIGNED',dimcontinue:'DIMCONTINUE',dimbaseline:'DIMBASELINE',dimangular:'DIMANGULAR',dimtedit:'DIMTEDIT',dimedit:'DIMEDIT',
   dimspace:'DIMSPACE',dimstyle:'DIMSTYLE',textedit:'TEXTEDIT',erase:'ERASE',move:'MOVE',rotate:'ROTATE',scale:'SCALE',zoom:'ZOOM'};
 const lsnap=()=>{const L=DXS.L;return JSON.stringify({sheets:L.sheets,cur:L.cur,blocks:L.blocks,dims:L.dims,udims:L.udims,vps:L.vps,ori:L.ori,byOri:L.byOri,style:L.style});};
 function lmark(){if(!DXS||DXS.dragging||DXS.c)return;const now=lsnap();if(DXS.snapS!=null&&now!==DXS.snapS){DXS.undo.push(DXS.snapS);if(DXS.undo.length>200)DXS.undo.shift();DXS.redo=[];}DXS.snapS=now;}
@@ -3977,6 +3984,7 @@ function lpr(c){const lin=c.n==='dimlinear'||c.n==='dimh'||c.n==='dimv'||c.n==='
   if(lin)return{p1:'Specify first extension line origin or <select object>:',obj:'Select object to dimension:',p2:'Specify second extension line origin:',
     loc:`Specify dimension line location or [Text${c.n==='dimlinear'?'/Horizontal/Vertical':''}] (número = distância em mm)${c.mode?' · '+(c.mode==='h'?'horizontal':'vertical'):''}:`,txt:'Enter dimension text (<> = medida):'}[c.st];
   if(c.n==='dimcontinue'||c.n==='dimbaseline')return c.st==='sel'?(c.n==='dimcontinue'?'Select continued dimension:':'Select base dimension:'):'Specify second extension line origin or [Select] <Enter encerra>:';
+  if(c.n==='dimtes')return{f1:'Specify first fence point (uma linha atravessando as tesouras):',f2:'Specify second fence point:',loc:`Specify dimension line location or [Paredes ${c.walls!==false?'ON':'OFF'}] (P liga/desliga as faces das paredes):`}[c.st];
   if(c.n==='dimangular')return{l1:'Select first line:',l2:'Select second line:',at:'Specify dimension arc line location:'}[c.st];
   if(c.n==='dimtedit')return c.st==='sel'?'Select dimension:':'Specify new location for dimension text or [Left/Right/Center/Home]:';
   if(c.n==='dimedit')return{opt:'Enter type of dimension editing [Home/New] <Home>:',txt:'Enter dimension text (<> = medida, vazio = medida):',sel:`Select objects (${(c.set||[]).length}) · Enter aplica:`}[c.st];
@@ -3993,6 +4001,7 @@ function lstart(n){const L=DXS;if(n==='undo'){lundo(false);return;}if(n==='redo'
   if(n==='dimlinear'||n==='dimh'||n==='dimv'||n==='dimaligned')c.st='p1';
   else if(n==='dimcontinue'||n==='dimbaseline'){const g=L.dim?ldimGeo(L.dim):L.lastDim&&ldimGeo(L.lastDim);if(g&&!g.ang){c.base=L.dim||L.lastDim;c.st='p';}else c.st='sel';}
   else if(n==='dimangular')c.st='l1';
+  else if(n==='dimtes'){c.st='f1';c.walls=true;}
   else if(n==='dimtedit'){if(L.dim&&!(luser(L.dim)||{}).kind){c.id=L.dim;c.st='pos';}else c.st='sel';}
   else if(n==='dimedit'){c.st='opt';c.set=L.dim?[L.dim]:[];c.pre=!!L.dim;}
   else if(n==='dimspace')c.st='base';
@@ -4019,6 +4028,10 @@ function lclick(q){const L=DXS,c=L.c,lin=c.n==='dimlinear'||c.n==='dimh'||c.n===
     else{const g=ldimGeo(c.base),p=lpick(q);if(!p)return;if(p.b!==g.b){msg('O ponto tem que estar no mesmo desenho da cota.');return;}
       const st=c.n==='dimcontinue'?g.rb:g.ra,dli=(L.L.style||{}).dli||7,out=[g.n[0]*Math.sign(g.off||1),g.n[1]*Math.sign(g.off||1)],lp=c.n==='dimcontinue'?g.L0:[g.L0[0]+out[0]*dli,g.L0[1]+out[1]*dli];
       const sp=ldimSpec(g.b,st,p.loc,g.mode,lp);if(!sp){msg('Ponto coincide com a origem.');return;}const id=ladd(sp);c.base=id;lcommit();}}
+  else if(c.n==='dimtes'){
+    if(c.st==='f1'){const b=DXS.blockAt(q);if(!b||!dtesOK(b)){msg(DXS.ident?'DIMTESOURAS funciona na Planta.':'Clique na planta (ou numa janela de planta).');return;}c.f1={b,loc:lT(b).Pi(...q)};c.st='f2';}
+    else if(c.st==='f2'){const loc=lT(c.f1.b).Pi(...q);c.f2={b:c.f1.b,loc};const n=dtesPoints(lM(c.f1.b,c.f1.loc),lM(c.f1.b,loc),c.walls).length;if(n<2){msg('A linha não atravessa tesouras suficientes. Clique o 2º ponto do outro lado delas.');c.f2=null;return;}c.st='loc';}
+    else{const lp=lT(c.f1.b).Pi(...q),sps=dtesSpecs(c,lp);if(!sps.length){msg('Nada para cotar.');return;}sps.forEach(sp=>ladd(sp));lend();lcommit();msg(`DIMTESOURAS: ${sps.length} cota(s) entre tesouras${c.walls!==false?' e paredes':''}.`,6000);return;}}
   else if(c.n==='dimangular'){const s=DXS.seg(q);
     if(c.st==='l1'){if(!s){msg('Escolha uma linha.');return;}c.l1=s;c.st='l2';}
     else if(c.st==='l2'){if(!s||s.b!==c.l1.b){msg('Escolha a 2ª linha no mesmo desenho.');return;}const d1=[c.l1.q[0]-c.l1.p[0],c.l1.q[1]-c.l1.p[1]],d2=[s.q[0]-s.p[0],s.q[1]-s.p[1]];if(Math.abs(d1[0]*d2[1]-d1[1]*d2[0])<1e-6*Math.hypot(...d1)*Math.hypot(...d2)){msg('As linhas são paralelas.');return;}c.l2=s;c.st='at';}
@@ -4050,6 +4063,7 @@ function linput(v){const L=DXS,c=L.c,s=v.trim(),k=s.toLowerCase(),num=parseFloat
     else if(c.st==='txt'){c.txt=v;c.st='loc';}
     else if(!s){lend();return;}}
   else if(c.n==='dimcontinue'||c.n==='dimbaseline'){if(k==='s')c.st='sel';else if(!s){lend();return;}}
+  else if(c.n==='dimtes'){if(k==='p'){c.walls=c.walls===false;}else if(!s){lend();return;}}
   else if(c.n==='dimtedit'&&c.st==='pos'){const g=ldimGeo(c.id),w=((DXS.rec.ops.find(o=>o.d===c.id&&o.m==='text')||{}).a||{}).w||5,sh=Math.max(0,g.L/2-w/2-1);
     if(k==='h'||k==='c'){ltxt(c.id,{tsh:0,tof:0});}else if(k==='l')ltxt(c.id,{tsh:-sh});else if(k==='r')ltxt(c.id,{tsh:sh});else if(!s){lend();return;}else{msg('Opção inválida.');return;}lend();lcommit();return;}
   else if(c.n==='dimedit'){if(c.st==='opt'){if(k==='n'||k==='new'){c.act='new';c.st='txt';}else if(!s||k==='h'||k==='home'){c.act='home';c.st='sel';if(c.pre){ldimedit(c);return;}}else if(k==='r'||k==='o'){msg('Rotate/Oblique não estão disponíveis; use DIMTEDIT para mover o texto.');}else msg('Opção inválida.');}
@@ -4089,6 +4103,32 @@ function ltextEditAt(q){const hit=ltextHitOp(q);if(!hit)return false;const{o,P,T
   let done=false;const fin=ok=>{if(done)return;done=true;const v=ti.value,h=hi?hi.value:null;box.remove();if(ok)apply(v,h);};
   box.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter'){e.preventDefault();fin(true);}else if(e.key==='Escape'){e.preventDefault();fin(false);}};
   box.addEventListener('focusout',e=>{if(!box.contains(e.relatedTarget))setTimeout(()=>{if(!box.contains(document.activeElement))fin(true);},0);});return true;}
+// ---- grips da cota escolhida: os dois pontos medidos e a linha de cota (como no AutoCAD) ----
+function dimGrips(id){const g=ldimGeo(id);if(!g||g.ang)return null;const T=lT(g.b),mid=[(g.A[0]+g.B[0])/2+g.n[0]*g.off,(g.A[1]+g.B[1])/2+g.n[1]*g.off];return{g,T,pts:{a:T.P(...g.ra),b:T.P(...g.rb),m:T.P(...mid)}};}
+function gripHit(id,q){const G=dimGrips(id);if(!G)return null;const tol=8/DXS.k();for(const w of['a','b','m']){const p=G.pts[w];if(Math.hypot(p[0]-q[0],p[1]-q[1])<tol)return w;}return null;}
+function drawGrips(g,k,id){const G=dimGrips(id);if(!G)return;g.save();['a','b','m'].forEach(w=>{const p=G.pts[w];g.fillStyle='#1e88e5';g.fillRect(p[0]*k-4,p[1]*k-4,8,8);g.strokeStyle='#fff';g.lineWidth=1;g.strokeRect(p[0]*k-4,p[1]*k-4,8,8);});g.restore();}
+// novo ponto medido (local do bloco); a linha de cota fica onde estava
+function gripSpec(id,which,loc){const g=ldimGeo(id);if(!g||g.ang)return null;const ra=which==='a'?loc:g.ra,rb=which==='b'?loc:g.rb;return ldimSpec(g.b,ra,rb,g.mode,g.L0);}
+function gripApply(id,which,loc){const sp=gripSpec(id,which,loc);if(!sp)return null;const u=luser(id);
+  if(u){u.a=lM(sp.b,sp.a);u.b=lM(sp.b,sp.b0);u.off=Math.round(sp.off*10)/10;return id;}
+  // cota automática: vira uma cota sua no mesmo lugar (a automática fica oculta; "Restaurar cotas" traz de volta)
+  const o=DXS.L.dims[id]=DXS.L.dims[id]||{};o.hide=true;return ladd(sp,o.txt);}
+function drawGripPreview(g,k,gd){if(!gd||!gd.loc)return;const sp=gripSpec(gd.id,gd.which,gd.loc);if(!sp)return;g.save();g.strokeStyle='#e0533d';g.fillStyle='#e0533d';g.lineWidth=1.2;
+  const p0=PDIM_ST,f0=PDIM_FS;PDIM_ST=DXS.L.style||{};PDIM_FS=((DXS.L.style||{}).txt||0)/.3528||DXS.fs(sp.b);PDIM_MIN=.02;pdim(new LPreview(g,k,lT(sp.b)),sp.a,sp.B,sp.off,lmeas(sp));PDIM_MIN=1.2;PDIM_ST=p0;PDIM_FS=f0;
+  const q=lT(sp.b).P(...gd.loc);g.strokeRect(q[0]*k-5,q[1]*k-5,10,10);g.restore();}
+// ---- DIMTESOURAS: cota corrida entre todas as tesouras que uma linha atravessa (e as faces das paredes nas pontas) ----
+function trussAxes(){return trussClusters(S.pieces.filter(trussWood)).map(c=>[[c.a,c.z],[c.b,c.z]]);}
+function segX(p,q,r,s){const d1=[q[0]-p[0],q[1]-p[1]],d2=[s[0]-r[0],s[1]-r[1]],cr=d1[0]*d2[1]-d1[1]*d2[0];if(Math.abs(cr)<1e-9)return null;const t=((r[0]-p[0])*d2[1]-(r[1]-p[1])*d2[0])/cr,u=((r[0]-p[0])*d1[1]-(r[1]-p[1])*d1[0])/cr;
+  return t>=-1e-6&&t<=1+1e-6&&u>=-1e-6&&u<=1+1e-6?{t,pt:[p[0]+d1[0]*t,p[1]+d1[1]*t]}:null;}
+function dtesPoints(f1,f2,walls){const pts=[];trussAxes().forEach(([a,b])=>{const x=segX(f1,f2,a,b);if(x)pts.push({t:x.t,pt:x.pt,tr:1});});if(!pts.length)return[];
+  if(walls){const t0=Math.min(...pts.map(p=>p.t)),t1=Math.max(...pts.map(p=>p.t));S.pieces.filter(p=>wallInPlan(p)&&!p.poly).forEach(w=>{const f=footprint(w),xs=[];for(let i=0;i<f.length;i++){const x=segX(f1,f2,f[i],f[(i+1)%f.length]);if(x)xs.push(x);}
+    if(xs.length<2)return;xs.sort((a,b)=>a.t-b.t);if(xs[xs.length-1].t<=t0)pts.push(xs[xs.length-1]);else if(xs[0].t>=t1)pts.push(xs[0]);});}
+  pts.sort((a,b)=>a.t-b.t);return pts.filter((p,i)=>!i||p.t-pts[i-1].t>1e-4);}
+// pontos do bloco → desenho (planta, janela de planta ou modelo em planta)
+function dtesOK(b){if(DXS.ident)return VIEW==='top'&&!activeCut;if(b==='planta')return true;const v=b.startsWith('vp:')&&layVP(b);return!!(v&&(v.src||'top')==='top');}
+function dtesSpecs(c,lp){const b=c.f1.b,M1=lM(b,c.f1.loc),M2=lM(b,c.f2.loc),pts=dtesPoints(M1,M2,c.walls!==false);if(pts.length<2)return[];
+  const P=pts.map(p=>lF(b,p.pt)),d=[P[P.length-1][0]-P[0][0],P[P.length-1][1]-P[0][1]],mode=Math.abs(d[1])<Math.abs(d[0])*.02?'h':Math.abs(d[0])<Math.abs(d[1])*.02?'v':'al',out=[];
+  for(let i=0;i+1<P.length;i++){const sp=ldimSpec(b,P[i],P[i+1],mode,lp);if(sp)out.push(sp);}return out;}
 // edição de uma cota (prancha e modelo): texto, altura do texto, tipo, continuar
 function dimEditHTML(id){const u=luser(id),ov=u||DXS.L.dims[id]||{},m=DXS.rec&&DXS.rec.dims[id],top=DXS.rec&&DXS.rec.ops.find(o=>o.d===id&&o.m==='text'),ss=DXS.ss,hd=top?Math.round((top.a.h||0)/.7*ss*10)/10:'';
   return`<label class="drow"><span>Texto</span><input id="de-t" value="${esc(ov.txt||'')}" placeholder="${esc(m&&m.t||'medida')}" style="width:130px"></label>
@@ -4117,11 +4157,14 @@ function ldrawCmd(g,k){const L=DXS,c=L.c,m=L.mouse;if(!c)return;g.save();g.strok
   const pickStep=['p1','p2','p'].includes(c.st)||(c.n==='move'&&(c.st==='base'||c.st==='dest'));
   if(m&&pickStep&&!DXS.ident){const sn=DXS.snap(m);if(sn){g.strokeStyle='#e0533d';g.lineWidth=2;const x=sn.pg[0]*k,y=sn.pg[1]*k;g.beginPath();if(sn.kind==='mid'){g.moveTo(x,y-6);g.lineTo(x+6,y+5);g.lineTo(x-6,y+5);g.closePath();}else g.rect(x-5,y-5,10,10);g.stroke();g.strokeStyle='#1e88e5';g.lineWidth=1.2;}}
   if(c.a){dot(pgOf(c.a.b,c.a.loc));if(c.st==='p2'&&m){g.setLineDash([4,3]);g.beginPath();const a=pgOf(c.a.b,c.a.loc);g.moveTo(a[0]*k,a[1]*k);g.lineTo(m[0]*k,m[1]*k);g.stroke();g.setLineDash([]);}}
-  if(c.st==='loc'&&m){const sp=lspec(c,m);if(sp){const f0=PDIM_FS;PDIM_FS=((L.L.style||{}).txt||0)/.3528||DXS.fs(sp.b);const p0s=PDIM_ST;PDIM_ST=L.L.style||{};PDIM_MIN=.02;pdim(new LPreview(g,k,lT(sp.b)),sp.a,sp.B,sp.off,c.txt?c.txt.replace(/<>/g,lmeas(sp)):lmeas(sp));PDIM_FS=f0;PDIM_MIN=1.2;PDIM_ST=p0s;}}
+  if(c.st==='loc'&&m&&c.a&&c.bp){const sp=lspec(c,m);if(sp){const f0=PDIM_FS;PDIM_FS=((L.L.style||{}).txt||0)/.3528||DXS.fs(sp.b);const p0s=PDIM_ST;PDIM_ST=L.L.style||{};PDIM_MIN=.02;pdim(new LPreview(g,k,lT(sp.b)),sp.a,sp.B,sp.off,c.txt?c.txt.replace(/<>/g,lmeas(sp)):lmeas(sp));PDIM_FS=f0;PDIM_MIN=1.2;PDIM_ST=p0s;}}
   if((c.n==='dimcontinue'||c.n==='dimbaseline')&&c.st==='p'&&m){const g0=ldimGeo(c.base);if(g0&&!g0.ang){const st=c.n==='dimcontinue'?g0.rb:g0.ra,s=pgOf(g0.b,st);dot(s);g.setLineDash([4,3]);g.beginPath();g.moveTo(s[0]*k,s[1]*k);g.lineTo(m[0]*k,m[1]*k);g.stroke();g.setLineDash([]);}}
   if(c.n==='dimangular'){[c.l1,c.l2].forEach(s=>{if(!s)return;const a=pgOf(s.b,s.p),b=pgOf(s.b,s.q);g.lineWidth=3;g.beginPath();g.moveTo(a[0]*k,a[1]*k);g.lineTo(b[0]*k,b[1]*k);g.stroke();});g.lineWidth=1.2;
     if(m&&c.st!=='at'){const s=DXS.seg(m);if(s){const a=pgOf(s.b,s.p),b=pgOf(s.b,s.q);g.strokeStyle='#e0533d';g.lineWidth=2;g.beginPath();g.moveTo(a[0]*k,a[1]*k);g.lineTo(b[0]*k,b[1]*k);g.stroke();}}}
   if(c.st==='obj'&&m){const s=DXS.seg(m);if(s){const a=pgOf(s.b,s.p),b=pgOf(s.b,s.q);g.strokeStyle='#e0533d';g.lineWidth=2;g.beginPath();g.moveTo(a[0]*k,a[1]*k);g.lineTo(b[0]*k,b[1]*k);g.stroke();}}
+  if(c.n==='dimtes'&&m){if(c.st==='f2'&&c.f1){const a=pgOf(c.f1.b,c.f1.loc);g.setLineDash([6,3]);g.beginPath();g.moveTo(a[0]*k,a[1]*k);g.lineTo(m[0]*k,m[1]*k);g.stroke();g.setLineDash([]);}
+    if(c.st==='loc'){const a=pgOf(c.f1.b,c.f1.loc),b2=pgOf(c.f2.b,c.f2.loc);g.setLineDash([6,3]);g.beginPath();g.moveTo(a[0]*k,a[1]*k);g.lineTo(b2[0]*k,b2[1]*k);g.stroke();g.setLineDash([]);
+      const sps=dtesSpecs(c,lT(c.f1.b).Pi(...m)),p0=PDIM_ST,f0=PDIM_FS;PDIM_ST=L.L.style||{};PDIM_FS=((L.L.style||{}).txt||0)/.3528||DXS.fs(c.f1.b);PDIM_MIN=.02;sps.forEach(sp=>pdim(new LPreview(g,k,lT(sp.b)),sp.a,sp.B,sp.off,lmeas(sp)));PDIM_MIN=1.2;PDIM_ST=p0;PDIM_FS=f0;}}
   if(c.n==='mview'&&c.st==='c2'&&m){g.setLineDash([5,4]);g.strokeRect(Math.min(c.p[0],m[0])*k,Math.min(c.p[1],m[1])*k,Math.abs(m[0]-c.p[0])*k,Math.abs(m[1]-c.p[1])*k);g.setLineDash([]);}
   if(c.n==='move'&&c.st==='dest'&&m){dot(c.bp);g.setLineDash([4,3]);g.beginPath();g.moveTo(c.bp[0]*k,c.bp[1]*k);g.lineTo(m[0]*k,m[1]*k);g.stroke();g.setLineDash([]);}
   // conjunto escolhido (cotas e blocos) em destaque
