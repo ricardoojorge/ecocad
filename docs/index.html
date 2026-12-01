@@ -378,7 +378,7 @@ td.n{text-align:right;font-family:var(--font-num)}
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script>
 // versão do EcoCAD (muda a cada atualização publicada)
-const APP_VER='2026.12.01-15';
+const APP_VER='2026.12.01-16';
 // ================= dados =================
 // Cada peça pertence a uma vista: top (planta), front (frontal, plano XZ) ou side (lateral, plano YZ).
 // Coordenadas da peça (x1,y1,x2,y2) são as do desenho 2D da sua vista (y da tela para baixo).
@@ -4099,7 +4099,7 @@ function lpr(c){const lin=c.n==='dimlinear'||c.n==='dimh'||c.n==='dimv'||c.n==='
 function lstart(n){const L=DXS;if(n==='undo'){lundo(false);return;}if(n==='redo'){lundo(true);return;}if(n==='model'){closeLayout();return;}
   if(n==='regen'){layoutBuild();layoutUI();DXS.draw();msg('REGEN');return;}
   if(n==='na'){msg('Esse tipo de cota não se aplica a esta prancha (não há arcos nem círculos). Use DIMLINEAR, DIMALIGNED, DIMANGULAR, DIMCONTINUE ou DIMBASELINE.',7000);return;}
-  L.last=n;const pre=[...(L.dim?['d:'+L.dim]:[]),...(L.sel?['b:'+L.sel]:[])];let c={n,set:[]};
+  L.last=n;const pre=[...dselIds().map(id=>'d:'+id),...(L.sel?['b:'+L.sel]:[])];let c={n,set:[]};
   if(n==='dimlinear'||n==='dimh'||n==='dimv'||n==='dimaligned')c.st='p1';
   else if(n==='dimcontinue'||n==='dimbaseline'){const g=L.dim?ldimGeo(L.dim):L.lastDim&&ldimGeo(L.lastDim);if(g&&!g.ang){c.base=L.dim||L.lastDim;c.st='p';}else c.st='sel';}
   else if(n==='dimangular')c.st='l1';
@@ -4163,8 +4163,10 @@ function lclick(q){const L=DXS,c=L.c,lin=c.n==='dimlinear'||c.n==='dimh'||c.n===
   DXS.draw();lprompt();}
 function lspec(c,q){const b=c.a.b,loc=lT(b).Pi(...q),mode=c.n==='dimh'?'h':c.n==='dimv'?'v':c.n==='dimaligned'?'al':c.mode||lautoMode(c.a.loc,c.bp.loc,loc);return ldimSpec(b,c.a.loc,c.bp.loc,mode,loc);}
 function ltxt(id,o){const u=luser(id);const t=u||(DXS.L.dims[id]=DXS.L.dims[id]||{});Object.entries(o).forEach(([k,v])=>{if(v==null||v===''||v===0)delete t[k];else t[k]=v;});}
+// desloca um nome de tesoura / linha de chamada inteiro (dp em mm de papel)
+function lshiftU(u,dp){const T=lT(u.blk),a=T.Pi(0,0),b=T.Pi(dp[0],dp[1]),d=[b[0]-a[0],b[1]-a[1]];['p','q'].forEach(w=>{if(!u[w])return;const l=lF(u.blk,u[w]);u[w]=lM(u.blk,[l[0]+d[0],l[1]+d[1]]);});}
 function lmove(set,dp){set.forEach(x=>{const id=x.slice(2);if(x[0]==='b'){const t=(DXS.L.blocks[id]=DXS.L.blocks[id]||{});t.dx=Math.round(((t.dx||0)+dp[0])*10)/10;t.dy=Math.round(((t.dy||0)+dp[1])*10)/10;}
-  else{const g=ldimGeo(id);if(!g||g.ang)return;const T=lT(g.b),a=T.Pi(0,0),b=T.Pi(dp[0],dp[1]),d=[b[0]-a[0],b[1]-a[1]];lsetOff(id,g.off+d[0]*g.n[0]+d[1]*g.n[1]);}});}
+  else{const u=luser(id);if(u&&(u.kind==='tname'||u.kind==='ldr')){lshiftU(u,dp);return;}const g=ldimGeo(id);if(!g||g.ang)return;const T=lT(g.b),a=T.Pi(0,0),b=T.Pi(dp[0],dp[1]),d=[b[0]-a[0],b[1]-a[1]];lsetOff(id,g.off+d[0]*g.n[0]+d[1]*g.n[1]);}});}
 // texto digitado + Enter durante um comando
 function linput(v){const L=DXS,c=L.c,s=v.trim(),k=s.toLowerCase(),num=parseFloat(s.replace(',','.')),lin=c.n==='dimlinear'||c.n==='dimh'||c.n==='dimv'||c.n==='dimaligned';
   if(lin){if(c.st==='p1'&&!s){c.st='obj';}
@@ -4253,7 +4255,9 @@ function dimTextC(id){const o=DXS.rec.ops.find(o=>o.d===id&&o.m==='text');if(!o)
 function gripsOf(id){const u0=luser(id);if(u0&&u0.kind==='tname'){const T=lT(u0.blk),loc=lF(u0.blk,u0.p);return[{id,w:'p',b:u0.blk,loc,pg:T.P(...loc)}];}if(u0&&u0.kind==='ldr'){const T=lT(u0.blk);return[['p',lF(u0.blk,u0.p)],['q',lF(u0.blk,u0.q)]].map(([w,loc])=>({id,w,b:u0.blk,loc,pg:T.P(...loc)}));}const g=ldimGeo(id);if(!g||g.ang)return[];const T=lT(g.b),L1=[g.A[0]+g.n[0]*g.off,g.A[1]+g.n[1]*g.off],L2=[g.B[0]+g.n[0]*g.off,g.B[1]+g.n[1]*g.off],tc=dimTextC(id);
   return[['a',g.ra],['b',g.rb],['l1',L1],['l2',L2],...(tc?[['t',tc]]:[])].map(([w,loc])=>({id,w,b:g.b,loc,pg:T.P(...loc)}));}
 function gselGripAt(q){const tol=8/DXS.k();let best=null,bd=tol;const all=dselIds().flatMap(gripsOf);all.forEach(it=>{const d=Math.hypot(it.pg[0]-q[0],it.pg[1]-q[1]);if(d<bd){bd=d;best=it;}});
-  if(!best)return null;const eps=2/DXS.k();return{base:best,items:all.filter(it=>Math.hypot(it.pg[0]-best.pg[0],it.pg[1]-best.pg[1])<eps)};}
+  if(!best)return null;const ub=luser(best.id);
+  if(ub&&ub.kind==='tname'){const its=all.filter(it=>it.w==='p'&&(luser(it.id)||{}).kind==='tname');if(its.length>1)return{base:best,items:its,mv:true};}
+  const eps=2/DXS.k();return{base:best,items:all.filter(it=>Math.hypot(it.pg[0]-best.pg[0],it.pg[1]-best.pg[1])<eps)};}
 // cursor do grip quente: OSNAP; sem OSNAP, ORTHO a partir do grip
 function gselResolve(q){const H=DXS.hot,b=H.base.b,sn=DXS.snap(q,null);if(sn&&sn.b===b)return{loc:sn.loc,kind:sn.kind};let loc=lT(b).Pi(...q);
   if(ortho){const dx=loc[0]-H.base.loc[0],dy=loc[1]-H.base.loc[1];loc=Math.abs(dx)>=Math.abs(dy)?[loc[0],H.base.loc[1]]:[H.base.loc[0],loc[1]];}return{loc,kind:null};}
@@ -4264,7 +4268,8 @@ function gselSpec(it,loc){if(it.w==='p'||it.w==='q')return null;if(it.w==='a'||i
     const mid=[(sp.a[0]+sp.B[0])/2+sp.n[0]*sp.off,(sp.a[1]+sp.B[1])/2+sp.n[1]*sp.off];tsh=Math.round(((loc[0]-mid[0])*tx+(loc[1]-mid[1])*ty)*10)/10;}else{const u=luser(it.id),ov=u||DXS.L.dims[it.id]||{};tsh=ov.tsh||0;}
   return{sp,tsh};}
 function gselApplyItem(it,loc){if(it.w==='p'||it.w==='q'){const u=luser(it.id);if(u)u[it.w]=lM(it.b,loc);return it.id;}if(it.w==='a'||it.w==='b')return gripApply(it.id,it.w,loc);const r=gselSpec(it,loc);if(!r)return it.id;lsetOff(it.id,r.sp.off);if(it.w==='t')ltxt(it.id,{tsh:r.tsh});return it.id;}
-function gselPlace(){const H=DXS.hot;if(!H)return;DXS.hot=null;if(!H.loc){DXS.draw();return;}const loc=H.loc,before=DXS.ident?JSON.stringify(S.mdims||[]):null,ids=dselIds().slice();
+function gselPlace(){const H=DXS.hot;if(!H)return;DXS.hot=null;if(!H.loc){DXS.draw();return;}
+  if(H.mv){const T=lT(H.base.b),P=T.P(...H.loc),dp=[P[0]-H.base.pg[0],P[1]-H.base.pg[1]];H.items.forEach(it=>{const u=luser(it.id);if(u)lshiftU(u,dp);});lcommitL();msg(`${H.items.length} nomes movidos.`);return;}const loc=H.loc,before=DXS.ident?JSON.stringify(S.mdims||[]):null,ids=dselIds().slice();
   H.items.forEach(it=>{const nid=gselApplyItem(it,loc);if(nid&&nid!==it.id){const i=ids.indexOf(it.id);if(i>=0)ids[i]=nid;else ids.push(nid);}});
   DXS.dsel=ids;DXS.dim=ids[ids.length-1]||null;
   if(DXS.ident){if(before!==JSON.stringify(S.mdims||[]))hist.push({m:before});save();refresh();}else lcommitL();}
@@ -4280,6 +4285,9 @@ function gselDraw(g,k){const ids=dselIds();ids.forEach(id=>lhiDim(g,k,id));const
     g.fillStyle=on?'#e0283c':hv?'#ff7aa2':'#1e88e5';g.fillRect(it.pg[0]*k-4,it.pg[1]*k-4,8,8);g.strokeStyle='#fff';g.lineWidth=1;g.strokeRect(it.pg[0]*k-4,it.pg[1]*k-4,8,8);}));
   if(H&&H.loc){const T=lT(H.base.b),cp=T.P(...H.loc);g.save();g.strokeStyle='#e0283c';g.fillStyle='#e0283c';g.lineWidth=1.2;g.setLineDash([4,3]);g.beginPath();g.moveTo(H.base.pg[0]*k,H.base.pg[1]*k);g.lineTo(cp[0]*k,cp[1]*k);g.stroke();g.setLineDash([]);
     const p0=PDIM_ST,f0=PDIM_FS;PDIM_ST=DXS.L.style||{};PDIM_MIN=.02;let tip='';
+    if(H.mv){const dp=[cp[0]-H.base.pg[0],cp[1]-H.base.pg[1]];H.items.forEach(it=>{const o=DXS.rec.ops.find(o=>o.d===it.id&&o.m==='text');g.strokeStyle='#e0283c';g.lineWidth=1;g.setLineDash([3,2]);
+      if(o){const Tb=lT(o.b),w=(o.a.w||5)*Tb.s,h=(o.a.h||2)*Tb.s,P=Tb.P(o.a.x,o.a.y),a=-((o.a.ang||0)+Tb.rot)*Math.PI/180;g.save();g.translate((P[0]+dp[0])*k,(P[1]+dp[1])*k);g.rotate(a);g.strokeRect(0,-h*k,w*k,h*k);g.restore();}
+      else g.strokeRect((it.pg[0]+dp[0])*k-4,(it.pg[1]+dp[1])*k-4,8,8);});g.setLineDash([]);}
     H.items.forEach(it=>{const r=gselSpec(it,H.loc);if(!r)return;PDIM_FS=((DXS.L.style||{}).txt||0)/.3528||DXS.fs(it.b);const t=lmeas(r.sp);if(!tip&&(it.w==='a'||it.w==='b'))tip=t;pdim(new LPreview(g,k,lT(r.sp.b)),r.sp.a,r.sp.B,r.sp.off,t,r.tsh||0);});
     PDIM_MIN=1.2;PDIM_ST=p0;PDIM_FS=f0;if(H.kind)drawOsnMark(g,H.kind,cp[0]*k,cp[1]*k);
     if(tip){g.font='600 11px "JetBrains Mono",monospace';const tw=g.measureText(tip).width;g.fillStyle='rgba(30,40,50,.85)';g.fillRect(cp[0]*k+12,cp[1]*k+10,tw+8,16);g.fillStyle='#fff';g.fillText(tip,cp[0]*k+16,cp[1]*k+22);}g.restore();}
@@ -4294,7 +4302,7 @@ function dimEditHTML(id){const u=luser(id),ov=u||DXS.L.dims[id]||{},m=DXS.rec&&D
     ${(u||{}).kind?'':`<div class="lay-act"><button class="pbtn" id="de-dco" title="DIMCONTINUE a partir desta cota">Continuar (DCO)</button><button class="pbtn" id="de-dba" title="DIMBASELINE a partir desta cota">Base (DBA)</button></div>`}`;}
 function bindDimEdit(id,done){const u=luser(id),tgt=()=>u||(DXS.L.dims[id]=DXS.L.dims[id]||{}),go=()=>{done&&done();};
   if($('de-t'))$('de-t').onchange=e=>{const v=e.target.value.trim();ltxt(id,{txt:v||null});go();};
-  $('de-h').onchange=e=>{const v=parseFloat(String(e.target.value).replace(',','.'));ltxt(id,{th:isFinite(v)&&v>0?v/DXS.ss:null});go();};
+  $('de-h').onchange=e=>{const v=parseFloat(String(e.target.value).replace(',','.')),all=dselIds(),ids=all.length>1&&all.includes(id)?all:[id];ids.forEach(i=>ltxt(i,{th:isFinite(v)&&v>0?v/DXS.ss:null}));go();};
   if($('de-m'))$('de-m').onchange=e=>{u.mode=e.target.value;go();};
   if($('de-dco'))$('de-dco').onclick=()=>{const ctx=DXS;ctx.ident?mStart('dimcontinue'):lstart('dimcontinue');};
   if($('de-dba'))$('de-dba').onclick=()=>{const ctx=DXS;ctx.ident?mStart('dimbaseline'):lstart('dimbaseline');};}
@@ -4374,10 +4382,11 @@ function layoutUI(){if(!LAYOUT)return;const id=LAYOUT.sel,box=$('lay-sel'),t=id?
   if(LAYOUT.dim){const dm=LAYOUT.dim,u=dm.startsWith('u:')?LAYOUT.L.udims.find(x=>'u:'+x.id===dm):null;
     box.innerHTML=`<div class="lay-blk"><b>${u&&u.kind==='ldr'?'Linha de chamada':u&&u.kind==='tname'?'Nome da tesoura':'Cota'+(u?' acrescentada':'')}${dselIds().length>1?` · ${dselIds().length} escolhidas`:''}</b><div class="lay-act"><button class="pbtn" data-o="2">Afastar 2 mm</button><button class="pbtn" data-o="-2">Aproximar 2 mm</button></div>
       ${u?`<label class="drow"><span>Só nesta folha</span><input id="lay-dsh" type="checkbox" ${u.sh?'checked':''}></label>`:''}
+      ${u&&u.kind==='tname'?'<div class="lay-act"><button class="pbtn" id="lay-tnall">Escolher todos os nomes</button></div><p class="hint">Com vários nomes escolhidos, puxe o grip azul de qualquer um: todos andam juntos (ou use MOVE).</p>':''}
       ${dimEditHTML(dm)}
       <div class="lay-act"><button class="pbtn" id="lay-ddel">Excluir cota</button>${u?'':'<button class="pbtn" id="lay-d0">Posição automática</button>'}</div></div>`;
     box.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{setDimExtra(dm,dimExtra(dm)+ +b.dataset.o);save();layoutBuild(true);layoutDraw();});
-    $('lay-ddel').onclick=layoutDimDel;if($('lay-d0'))$('lay-d0').onclick=()=>{delete LAYOUT.L.dims[dm];save();layoutBuild(true);layoutDraw();};
+    $('lay-ddel').onclick=layoutDimDel;if($('lay-tnall'))$('lay-tnall').onclick=()=>{const ids=LAYOUT.L.udims.filter(x=>x.kind==='tname'&&LAYOUT.rec.dims['u:'+x.id]).map(x=>'u:'+x.id);LAYOUT.dsel=ids;LAYOUT.dim=ids.includes(dm)?dm:ids[ids.length-1]||null;layoutUI();layoutDraw();msg(`${ids.length} nomes escolhidos.`);};if($('lay-d0'))$('lay-d0').onclick=()=>{delete LAYOUT.L.dims[dm];save();layoutBuild(true);layoutDraw();};
     bindDimEdit(dm,()=>{save();layoutBuild(true);layoutDraw();lmark();});
     if($('lay-dsh'))$('lay-dsh').onchange=e=>{if(e.target.checked)u.sh=LAYOUT.L.cur;else delete u.sh;save();layoutBuild(true);layoutDraw();};}
   else box.innerHTML=id?`<div class="lay-blk"><b>${esc(blockName(id))}</b>
