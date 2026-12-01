@@ -378,7 +378,7 @@ td.n{text-align:right;font-family:var(--font-num)}
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script>
 // versão do EcoCAD (muda a cada atualização publicada)
-const APP_VER='2026.12.01-19';
+const APP_VER='2026.12.01-21';
 // ================= dados =================
 // Cada peça pertence a uma vista: top (planta), front (frontal, plano XZ) ou side (lateral, plano YZ).
 // Coordenadas da peça (x1,y1,x2,y2) são as do desenho 2D da sua vista (y da tela para baixo).
@@ -2734,7 +2734,7 @@ function sync3d(){const seen=new Set();let dirty=false;
     if(!c||c.sig!==sig){if(c){group.remove(c.obj);disposeObj(c.obj);}const o=mesh(p);dirty=true;if(!o){meshCache.delete(p.id);return;}c={sig,obj:o};meshCache.set(p.id,c);group.add(o);}
     seen.add(p.id);});
   meshCache.forEach((c,id)=>{if(!seen.has(id)){group.remove(c.obj);disposeObj(c.obj);meshCache.delete(id);dirty=true;}});
-  if(dirty)req3d();
+  if(dirty){req3d();M3V++;}
 }
 function fit3d(){const box=new THREE.Box3().setFromObject(group);if(box.isEmpty())return;const c=box.getCenter(new THREE.Vector3()),r=box.getSize(new THREE.Vector3()).length();
   ctl.target.copy(c);cam.position.copy(c).add(new THREE.Vector3(.7,.6,.9).normalize().multiplyScalar(r*1.1));ctl.update();}
@@ -3628,7 +3628,7 @@ function renderDist(doc,sh,ov){ov=ov||{};let coX=null;const LCO=ov.lcol||{},LCf=
   // cada cota tem um nome: no layout dá para afastar, aproximar ou excluir cada uma
   const st_=ov.style||{},FS=()=>st_.txt?st_.txt/.3528:PDIM_FS,dtx=(o,t)=>o.txt?String(o.txt).replace(/<>/g,t):t;
   // cada cota tem um nome (id); o layout guarda: oculta, afastamento, texto trocado ("<>" = medida real), posição do texto
-  const DIM=(id,A_,B_,off,t,tsh)=>{const o=(ov.dims||{})[id]||{};if(o.hide)return;const of2=off+(o.off||0)*Math.sign(off||1),f0=PDIM_FS;PDIM_FS=o.th?o.th/.3528:FS();doc.dimTag&&doc.dimTag(id,A_,B_,of2,off,t);
+  const DIM=(id,A_,B_,off,t,tsh)=>{const o=(ov.dims||{})[id]||{};if(o.hide||ov.noAuto)return;const of2=off+(o.off||0)*Math.sign(off||1),f0=PDIM_FS;PDIM_FS=o.th?o.th/.3528:FS();doc.dimTag&&doc.dimTag(id,A_,B_,of2,off,t);
     pdim(doc,A_,B_,of2,dtx(o,t),o.tsh!=null?o.tsh:tsh||0,.8,.8,o.tof||0);PDIM_FS=f0;doc.dimTag&&doc.dimTag(null);};
   const chain=(vs,f,off,nm)=>{let alt=0;groups(vs).forEach(([u,v,t],i)=>{const[A_,B_]=f(u,v),Lp=Math.hypot(B_[0]-A_[0],B_[1]-A_[1]),tw=doc.getTextWidth?(doc.setFontSize(PDIM_FS),doc.setFont('helvetica','bold'),doc.getTextWidth(t)):t.length*1.6;
     if(Lp<tw+1.5){alt++;DIM(nm+i,A_,B_,off,t,(alt%2?1:-1)*(tw/2+Lp/2+1));}else{alt=0;DIM(nm+i,A_,B_,off,t);}});};
@@ -3668,7 +3668,11 @@ function renderDist(doc,sh,ov){ov=ov||{};let coX=null;const LCO=ov.lcol||{},LCf=
       B_('tit:corte');title('CORTE '+cut.name+'.'+cut.name,ML+6,B.y+B.h+8,escTxt(n2));}}
   // ---------- janelas (viewports): vistas e cortes do modelo, ao vivo ----------
   const VPI={};
-  (ov.vps||[]).forEach(vp=>{const r=vpPieces(vp),bk='vp:'+vp.id;if(!r)return;const k=10/(vp.N||50),X0=vp.x+vp.w/2,Y0=vp.y+vp.h/2,c=vp.c||[0,0],mx=r.mx,P=(u,v)=>[X0+(u*mx-c[0])*k,Y0+(v-c[1])*k];
+  (ov.vps||[]).forEach(vp=>{const bk='vp:'+vp.id;
+    if(vp.src==='3d'){VPI[bk]={X0:vp.x+vp.w/2,Y0:vp.y+vp.h/2,k:1,c:[0,0],mx:1,N:1,is3d:true};B_(bk);doc.txTag&&doc.txTag('frame');doc.setDrawColor(255);doc.setLineWidth(.01);doc.rect(vp.x,vp.y,vp.w,vp.h,'D');doc.txTag&&doc.txTag(null);
+      const url=vp3dImg(vp,ov.draft3d);if(url)doc.addImage(url,'JPEG',vp.x,vp.y,vp.w,vp.h);else{doc.setFont('helvetica','normal');doc.setFontSize(8);doc.setTextColor(150);doc.text('Vista 3D indisponível neste navegador',vp.x+vp.w/2,vp.y+vp.h/2,{align:'center'});}
+      if(vp.title!==false){B_('tit:'+bk);title(vpName(vp),vp.x+2,vp.y+vp.h+7,escTxt(1,true));}return;}
+    const r=vpPieces(vp);if(!r)return;const k=10/(vp.N||50),X0=vp.x+vp.w/2,Y0=vp.y+vp.h/2,c=vp.c||[0,0],mx=r.mx,P=(u,v)=>[X0+(u*mx-c[0])*k,Y0+(v-c[1])*k];
     VPI[bk]={X0,Y0,k,c,mx,N:vp.N||50};B_(bk);
     // moldura invisível (dá o tamanho do bloco no layout; não aparece no papel)
     doc.txTag&&doc.txTag('frame');doc.setDrawColor(255);doc.setLineWidth(.01);doc.rect(vp.x,vp.y,vp.w,vp.h,'D');doc.txTag&&doc.txTag(null);
@@ -3739,12 +3743,35 @@ class ClipDoc{constructor(d,R){this.d=d;this.R=R;}
   rect(x,y,w,h,st){this.lines([[w,0],[0,h],[-w,0]],x,y,[1,1],st||'D',true);}
   text(t,x,y,o){if(x>=this.R[0]&&x<=this.R[2]&&y>=this.R[1]&&y<=this.R[3])this.d.text(t,x,y,o);}}
 const VP_SC=[10,20,25,50,75,100,125,150,200,250,300,400,500];
+// ---- janela 3D (perspectiva): a câmera fica guardada na janela; a imagem sai do próprio modelo 3D (ao vivo) ----
+var R3V=null,M3V=0;const VP3C=new Map();
+function cam3Now(){return{p:[cam.position.x,cam.position.y,cam.position.z],t:[ctl.target.x,ctl.target.y,ctl.target.z],fov:cam.fov||45};}
+function vp3dImg(vp,draft){try{if(!vp.cam)vp.cam=cam3Now();const px=draft?3:8,W=Math.max(40,Math.min(3000,Math.round(vp.w*px))),H=Math.max(40,Math.min(3000,Math.round(vp.h*px))),lay=vp.lay||{};
+    const key=[JSON.stringify(vp.cam),W,H,JSON.stringify(lay),M3V].join('|'),c0=VP3C.get(vp.id);if(c0&&c0.key===key)return c0.url;
+    if(!R3V)R3V=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});R3V.setPixelRatio(1);R3V.setSize(W,H,false);R3V.setClearColor&&R3V.setClearColor(0xffffff,1);
+    const C=new THREE.PerspectiveCamera(vp.cam.fov||45,W/H,1,50000);C.position.set(...vp.cam.p);C.lookAt(new THREE.Vector3(...vp.cam.t));C.updateProjectionMatrix&&C.updateProjectionMatrix();
+    const back=[];scene.children.forEach(o=>{if(o!==group&&!o.isLight&&o.visible){back.push(o);o.visible=false;}});
+    meshCache.forEach((m,id)=>{const p=byId(id);if(!p)return;const L=layerOf(p);if((lay[L.c]||lay[L.sub])&&m.obj.visible){back.push(m.obj);m.obj.visible=false;}});
+    try{R3V.render(scene,C);}finally{back.forEach(o=>o.visible=true);}
+    const url=R3V.domElement.toDataURL('image/jpeg',draft?.75:.92);if(!url||url.length<200)return null;
+    if(c0&&SheetCanvas.imgs)delete SheetCanvas.imgs[c0.url];VP3C.set(vp.id,{key,url});
+    if(SheetCanvas.imgs&&!SheetCanvas.imgs[url]){const im=new Image();im.onload=()=>{if(LAYOUT)layoutDraw();};im.src=url;SheetCanvas.imgs[url]=im;}return url;}catch(e){console.warn(e);return null;}}
+// enquadrar: mesma direção da câmera, distância para caber o modelo na janela
+function vp3Fit(vp){if(!vp.cam)vp.cam=cam3Now();try{const box=new THREE.Box3().setFromObject(group);if(box.isEmpty&&box.isEmpty())return;const c=box.getCenter(new THREE.Vector3()),R=box.getSize(new THREE.Vector3()).length()/2;
+  const p=vp.cam.p,t=vp.cam.t,d=[p[0]-t[0],p[1]-t[1],p[2]-t[2]],n=Math.hypot(...d)||1,fv=(vp.cam.fov||45)*Math.PI/360,fh=Math.atan(Math.tan(fv)*vp.w/vp.h),dist=R/Math.sin(Math.min(fv,fh))*1.02;
+  vp.cam={...vp.cam,t:[c.x,c.y,c.z],p:[c.x+d[0]/n*dist,c.y+d[1]/n*dist,c.z+d[2]/n*dist]};}catch(_){}}
+function vp3Orbit(v,c0,dx,dy){const t=c0.t,p=c0.p,o=[p[0]-t[0],p[1]-t[1],p[2]-t[2]],r=Math.hypot(...o)||1;let th=Math.atan2(o[0],o[2]),ph=Math.acos(Math.max(-1,Math.min(1,o[1]/r)));
+  th-=dx*.008;ph=Math.max(.05,Math.min(Math.PI-.05,ph-dy*.008));v.cam={...c0,p:[t[0]+r*Math.sin(ph)*Math.sin(th),t[1]+r*Math.cos(ph),t[2]+r*Math.sin(ph)*Math.cos(th)]};}
+function vp3Pan(v,c0,dmm){const t=c0.t,p=c0.p,f0=[t[0]-p[0],t[1]-p[1],t[2]-p[2]],r=Math.hypot(...f0)||1,f=f0.map(x=>x/r);let Rv=[-f[2],0,f[0]];const rn=Math.hypot(...Rv)||1;Rv=Rv.map(x=>x/rn);
+  const U=[Rv[1]*f[2]-Rv[2]*f[1],Rv[2]*f[0]-Rv[0]*f[2],Rv[0]*f[1]-Rv[1]*f[0]],s=2*r*Math.tan((c0.fov||45)*Math.PI/360)/v.h,d=[0,1,2].map(i=>-Rv[i]*dmm[0]*s+U[i]*dmm[1]*s);
+  v.cam={...c0,p:p.map((x,i)=>x+d[i]),t:t.map((x,i)=>x+d[i])};}
+function vp3Zoom(v,dir){const c=v.cam;if(!c)return;const f=Math.pow(1.0015,dir);v.cam={...c,p:c.p.map((x,i)=>c.t[i]+(x-c.t[i])*f)};}
 // título do desenho: só escala oficial; qualquer outra (ou zoom livre) sai "SEM ESCALA"
 function escTxt(N,free){const n=Math.round(+N*1000)/1000;return free||![1,2,5,10,20,25,50,75,100,125,150,200,250,300,400,500].includes(n)?'SEM ESCALA':'ESCALA 1:'+n;}
 const vpCut=vp=>vp.src&&vp.src.startsWith('cut:')?(S.cuts||[]).find(c=>c.id===vp.src.slice(4))||null:null;
-function vpName(vp){const c=vpCut(vp);if(c)return'CORTE '+c.name+'.'+c.name;if(vp.src==='front')return'VISTA FRONTAL · Y = '+fmm(vp.pl||0);if(vp.src==='side')return'VISTA LATERAL · X = '+fmm(vp.pl||0);return'PLANTA';}
+function vpName(vp){if(vp.src==='3d')return'PERSPECTIVA';const c=vpCut(vp);if(c)return'CORTE '+c.name+'.'+c.name;if(vp.src==='front')return'VISTA FRONTAL · Y = '+fmm(vp.pl||0);if(vp.src==='side')return'VISTA LATERAL · X = '+fmm(vp.pl||0);return'PLANTA';}
 // peças que a janela mostra: as do plano/corte "cheias", as de trás apagadas (como na vista do programa)
-function vpPieces(vp){const lay=vp.lay||{},hid=p=>{const L=layerOf(p);return!!(lay[L.c]||lay[L.sub]);},on=[],far=[],cut=vpCut(vp);
+function vpPieces(vp){if(vp.src==='3d')return null;const lay=vp.lay||{},hid=p=>{const L=layerOf(p);return!!(lay[L.c]||lay[L.sub]);},on=[],far=[],cut=vpCut(vp);
   if(vp.src&&vp.src.startsWith('cut:')&&!cut)return null;
   const axis=cut?cut.axis:(vp.src||'top'),mx=cut?cutMirror(cut):1;
   if(cut){const hz=cut.axis==='front',kk=hz?1:0,hh=hz?0:1;S.pieces.forEach(p=>{if(hid(p))return;let lo=1e9,hi=-1e9,l2=1e9,h2=-1e9;corners3(p).forEach(W=>{lo=Math.min(lo,W[kk]);hi=Math.max(hi,W[kk]);l2=Math.min(l2,W[hh]);h2=Math.max(h2,W[hh]);});
@@ -3754,7 +3781,7 @@ function vpPieces(vp){const lay=vp.lay||{},hid=p=>{const L=layerOf(p);return!!(l
       if(vp.dep==='all'||(hi>=pl-DEPTH_TOL&&lo<=pl+DEPTH_TOL))on.push(p);else if(vp.dep!=='hide')far.push(p);});}
   const dk=p=>dkeyIn(p,axis);on.sort((a,b)=>dk(a)-dk(b));return{on,far,axis,mx,cut};}
 // enquadra: centro e escala que cabem na janela
-function vpFit(vp,keepN){const r=vpPieces(vp);if(!r)return;const free=vp.free;let u0=1e9,u1=-1e9,v0=1e9,v1=-1e9;r.on.forEach(p=>shapeIn(p,r.axis).forEach(([u,v])=>{u*=r.mx;u0=Math.min(u0,u);u1=Math.max(u1,u);v0=Math.min(v0,v);v1=Math.max(v1,v);}));
+function vpFit(vp,keepN){if(vp.src==='3d'){vp3Fit(vp);return;}const r=vpPieces(vp);if(!r)return;const free=vp.free;let u0=1e9,u1=-1e9,v0=1e9,v1=-1e9;r.on.forEach(p=>shapeIn(p,r.axis).forEach(([u,v])=>{u*=r.mx;u0=Math.min(u0,u);u1=Math.max(u1,u);v0=Math.min(v0,v);v1=Math.max(v1,v);}));
   if(u0>u1){vp.c=[0,0];vp.N=vp.N||50;return;}vp.c=[(u0+u1)/2,(v0+v1)/2];if(free)vp.N=Math.max((u1-u0)*10/(vp.w-6),(v1-v0)*10/(vp.h-6),1);else if(!keepN)vp.N=VP_SC.find(n=>(u1-u0)*10/n<=vp.w-6&&(v1-v0)*10/n<=vp.h-6)||500;}
 function vpMdims(vp){const key=vp.src||'top';return(S.mdims||[]).filter(u=>u.vw===key&&(key==='top'||key.startsWith('cut:')||vp.dep==='all'||u.pl==null||Math.abs(u.pl-(vp.pl||0))<=DEPTH_TOL));}
 // ---- linha de chamada (MLEADER / LEADER): seta no elemento, dobra e o nome ----
@@ -3856,7 +3883,7 @@ const curSheet=L=>L.sheets.find(f=>f.id===L.cur)||L.sheets[0];
 // numeração: folhas do jogo + uma folha de produção por tesoura matriz
 const nTrussSheets=()=>Object.keys(S.groups||{}).length;
 function sheetNo(L,f){const on=L.sheets.filter(x=>x.on),i=on.indexOf(f),N=on.length+nTrussSheets(),pad=v=>String(v).padStart(2,'0');return i<0?'—':pad(i+1)+'/'+pad(N);}
-function sheetOv(L,f){return{tabw:Object.fromEntries(Object.entries(L.blocks).filter(([k,v])=>k.startsWith('tab:')&&v&&v.w).map(([k,v])=>[k.slice(4),v.w])),div:L.div,lcol:L.lcol,vps:L.vps,ori:L.ori,style:L.style,planta:L.blocks.planta,corte:L.blocks.corte,dims:L.dims,udims:L.udims,lay:f.lay,lbl:f.lbl,cal:!!f.cal,clay:f.clay||null,titulo:f.titulo,folha:sheetNo(L,f),sheetId:f.id};}
+function sheetOv(L,f){return{noAuto:!!f.noAuto,draft3d:!!(LAYOUT&&LAYOUT.draft3d),tabw:Object.fromEntries(Object.entries(L.blocks).filter(([k,v])=>k.startsWith('tab:')&&v&&v.w).map(([k,v])=>[k.slice(4),v.w])),div:L.div,lcol:L.lcol,vps:(L.vps||[]).filter(v=>!v.sh||v.sh===f.id),ori:L.ori,style:L.style,planta:L.blocks.planta,corte:L.blocks.corte,dims:f.dims||{},udims:L.udims,lay:f.lay,lbl:f.lbl,cal:!!f.cal,clay:f.clay||null,titulo:f.titulo,folha:sheetNo(L,f),sheetId:f.id};}
 function goSheet(id){const L=LAYOUT?LAYOUT.L:layoutState('dist');L.cur=id;save();if(!LAYOUT){openLayout('dist',S.sheet||{});return;}LAYOUT.sel=LAYOUT.dim=null;LAYOUT.inVP=null;layoutBuild();layoutUI();layoutDraw();renderLTabs();lprompt();}
 // painel da folha atual + lista do jogo
 function sheetPanelHTML(){const L=LAYOUT.L,f=curSheet(L),G=new Set(S.pieces.map(p=>layerOf(p).c));
@@ -3864,6 +3891,9 @@ function sheetPanelHTML(){const L=LAYOUT.L,f=curSheet(L),G=new Set(S.pieces.map(
     <label class="drow"><span>Nome na aba</span><input id="sh-nome" value="${esc(f.nome)}" style="width:150px"></label>
     <label class="drow"><span>Título (carimbo)</span><input id="sh-tit" value="${esc(f.titulo)}" style="width:190px"></label>
     <label class="drow"><span>Tabela de calhas e rufos</span><input id="sh-cal" type="checkbox" ${f.cal?'checked':''}></label>
+    <label class="drow"><span>Cotas automáticas nesta folha</span><input id="sh-auto" type="checkbox" ${f.noAuto?'':'checked'}></label>
+    ${L.sheets.length>1?`<div class="lay-act"><select id="sh-cpf">${L.sheets.filter(x=>x.id!==f.id).map(x=>`<option value="${x.id}">${esc(sheetNo(L,x).slice(0,2))} · ${esc(x.nome)}</option>`).join('')}</select><button class="pbtn" id="sh-cp" title="Troca as cotas desta folha pelas da folha escolhida (depois cada uma segue separada)">Copiar cotas</button></div>`:''}
+    <p class="hint">Cada folha tem as suas cotas: o que você acrescenta, move ou apaga aqui não mexe nas outras folhas.</p>
     ${L.ori==='paisagem'?`<label class="drow"><span>Linha vertical da coluna de quantitativos <small class="hint">(todas as folhas)</small></span><input id="sh-div" type="checkbox" ${L.div===false?'':'checked'}></label>`:''}
     <h4>Layers da planta nesta folha <span class="hint" style="font-weight:400">(a cor vale só na prancha, em todas as folhas)</span></h4><div class="lay-lyr">${LAYERS.filter(([k])=>G.has(k)).map(([k,nm])=>`<label><input type="checkbox" data-sl="${k}" ${f.lay[k]?'':'checked'}> <span style="flex:1">${esc(nm)}</span>${k==='tel'||k==='con'?'':`<input type="color" data-lc="${k}" value="${(L.lcol||{})[k]||LAY_COL_DEF[k]||'#cccccc'}" title="Cor na prancha" style="width:26px;height:18px;padding:0;border:0;background:none">${(L.lcol||{})[k]?`<button class="pbtn" data-lcx="${k}" title="Voltar à cor padrão">↺</button>`:''}`}</label>`).join('')}</div>
     <h4>Etiquetas automáticas</h4><div class="lay-lyr">${SHEET_LBL.map(([k,nm])=>`<label><input type="checkbox" data-sb="${k}" ${f.lbl[k]?'checked':''}> ${esc(nm)}</label>`).join('')}</div>
@@ -3874,7 +3904,9 @@ function sheetPanelHTML(){const L=LAYOUT.L,f=curSheet(L),G=new Set(S.pieces.map(
     <div class="lay-act"><select id="sh-new">${Object.entries(SHEET_TEMAS).map(([k,t])=>`<option value="${k}">${esc(t.nome)}</option>`).join('')}</select><button class="pbtn" id="sh-add">+ Folha</button></div>
     <p class="hint">As folhas usam a mesma prancha: mover um bloco, uma janela ou uma cota muda todas. Cada folha muda só as layers, as etiquetas e o título.</p></div>`;}
 function bindSheetPanel(){const L=LAYOUT.L,f=curSheet(L),re=()=>{save();layoutBuild();layoutUI();layoutDraw();renderLTabs();},q=s=>$('lay-sheet').querySelectorAll(s);
-  $('sh-nome').onchange=e=>{f.nome=e.target.value.trim()||f.nome;re();};$('sh-tit').onchange=e=>{f.titulo=e.target.value.trim().toUpperCase();re();};$('sh-cal').onchange=e=>{f.cal=e.target.checked;re();};if($('sh-div'))$('sh-div').onchange=e=>{if(e.target.checked)delete L.div;else L.div=false;re();};
+  $('sh-nome').onchange=e=>{f.nome=e.target.value.trim()||f.nome;re();};$('sh-tit').onchange=e=>{f.titulo=e.target.value.trim().toUpperCase();re();};$('sh-cal').onchange=e=>{f.cal=e.target.checked;re();};$('sh-auto').onchange=e=>{if(e.target.checked)delete f.noAuto;else f.noAuto=true;re();};
+  if($('sh-cp'))$('sh-cp').onclick=()=>{const src=L.sheets.find(x=>x.id===$('sh-cpf').value);if(!src)return;f.dims=JSON.parse(JSON.stringify(src.dims||{}));if(src.noAuto)f.noAuto=true;else delete f.noAuto;
+    L.udims=L.udims.filter(u=>u.sh!==f.id);let n=0;L.udims.filter(u=>u.sh===src.id).forEach(u=>{const c=JSON.parse(JSON.stringify(u));c.id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);c.sh=f.id;L.udims.push(c);n++;});re();msg(`Cotas copiadas da folha ${src.nome} (${n} acrescentada(s)). Agora cada folha segue separada.`,7000);};if($('sh-div'))$('sh-div').onchange=e=>{if(e.target.checked)delete L.div;else L.div=false;re();};
   q('[data-sl]').forEach(i=>i.onchange=()=>{f.lay[i.dataset.sl]=!i.checked;if(i.checked)delete f.lay[i.dataset.sl];re();});
   q('[data-lc]').forEach(i=>i.onchange=()=>{L.lcol=L.lcol||{};L.lcol[i.dataset.lc]=i.value;re();});q('[data-lcx]').forEach(b=>b.onclick=e=>{e.preventDefault();delete L.lcol[b.dataset.lcx];if(!Object.keys(L.lcol).length)delete L.lcol;re();});
   q('[data-sb]').forEach(i=>i.onchange=()=>{if(i.checked)f.lbl[i.dataset.sb]=true;else delete f.lbl[i.dataset.sb];re();});
@@ -3890,7 +3922,13 @@ async function exportSheetSet(){const L=LAYOUT.L,on=L.sheets.filter(f=>f.on);if(
   on.forEach((f,i)=>{const rec=new SheetRec();rec._ip=LAYOUT.ip;renderDist(rec,LAYOUT.sh,sheetOv(L,f));if(i)doc.addPage('a3',L.ori==='paisagem'?'landscape':'portrait');replaySheet(rec,L,doc,recBoxes(rec));});
   await offer(fileBase()+'-pranchas.pdf',doc.output('blob'));msg(`${on.length} folha(s) no PDF. As folhas de produção das tesouras saem pelo PP (numeração continua delas).`,7000);}
 var LAYOUT=null;
-function layoutState(kind){S.layouts=S.layouts||{};const L=S.layouts[kind]||(S.layouts[kind]={blocks:{}});L.blocks=L.blocks||{};L.dims=L.dims||{};L.udims=L.udims||[];L.vps=L.vps||[];ensureSheets(L);return L;}
+function layoutState(kind){S.layouts=S.layouts||{};const L=S.layouts[kind]||(S.layouts[kind]={blocks:{}});L.blocks=L.blocks||{};L.udims=L.udims||[];L.vps=L.vps||[];ensureSheets(L);linkSheetDims(L);return L;}
+// cada folha tem as suas cotas (como cada layout do AutoCAD): L.dims aponta para as cotas automáticas da folha atual
+function linkSheetDims(L){const d0=Object.getOwnPropertyDescriptor(L,'dims');if(d0&&d0.get)return;
+  if(!L.dv){const base=(d0&&d0.value)||{};L.sheets.forEach(f=>{if(!f.dims)f.dims=JSON.parse(JSON.stringify(base));});
+    // cotas feitas antes (valiam em todas as folhas): cada folha fica com a sua cópia, para editar separado
+    const nu=[];L.udims.forEach(u=>{if(u.sh){nu.push(u);return;}L.sheets.forEach((f,i)=>{const c=JSON.parse(JSON.stringify(u));c.sh=f.id;if(f.id!==L.cur)c.id=u.id+'f'+i;nu.push(c);});});L.udims=nu;L.dv=3;}
+  delete L.dims;Object.defineProperty(L,'dims',{configurable:true,enumerable:false,get(){const f=curSheet(this);return f.dims||(f.dims={});},set(v){curSheet(this).dims=v||{};}});}
 // abas embaixo (Modelo / Prancha 01), como no AutoCAD
 function renderLTabs(){const bar=$('ltabs');if(!bar)return;const has=S.layouts&&S.layouts.dist;
   const L=has?layoutState('dist'):null;
@@ -3916,7 +3954,7 @@ function openLayout(kind,sh){const L=layoutState(kind);LAYOUT={kind,sh,L,sel:nul
   cv.onpointerdown=e=>{if(e.button===1){e.preventDefault();const t=performance.now();if(t-mclick<350){layoutFit();mclick=0;return;}mclick=t;panStart(e);return;}
     if(e.button!==0)return;const q=layoutPt(e);
     if(LAYOUT.c){lclick(q);return;}
-    if(LAYOUT.inVP){const v=layVP(LAYOUT.inVP),P=layoutBoxPoly(LAYOUT.inVP);if(v&&P&&inPoly(P,q[0],q[1])){drag={vpan:v,q,c0:v.c.slice()};LAYOUT.dragging=true;cv.setPointerCapture(e.pointerId);return;}vpLeave();}
+    if(LAYOUT.inVP){const v=layVP(LAYOUT.inVP),P=layoutBoxPoly(LAYOUT.inVP);if(v&&P&&inPoly(P,q[0],q[1])){drag={vpan:v,q,c0:(v.c||[0,0]).slice(),cam0:v.cam?JSON.parse(JSON.stringify(v.cam)):null,x:e.clientX,y:e.clientY,sh:e.shiftKey};LAYOUT.dragging=true;cv.setPointerCapture(e.pointerId);return;}vpLeave();}
     // grip quente: o 2º clique coloca
     if(LAYOUT.hot&&!LAYOUT.dim)LAYOUT.hot=null;if(LAYOUT.hot){LAYOUT.dragging=false;gselPlace();return;}
     if(LAYOUT.bhot){const B=LAYOUT.bhot;LAYOUT.bhot=null;LAYOUT.dragging=false;save();layoutUI();layoutDraw();return;}
@@ -3940,9 +3978,10 @@ function openLayout(kind,sh){const L=layoutState(kind);LAYOUT={kind,sh,L,sel:nul
     if(LAYOUT.ahot){const H=LAYOUT.ahot,l=lT('planta').Pi(...q);if(H.i===0||H.i===3)H.pa[0]=l[0];else H.pa[2]=l[0];if(H.i<2)H.pa[1]=l[1];else H.pa[3]=l[1];layoutDraw();return;}
     if(LAYOUT.bhot){const B=LAYOUT.bhot,t=LAYOUT.L.blocks[B.id];t.dx=Math.round((B.dx+q[0]-B.q[0])*2)/2;t.dy=Math.round((B.dy+q[1]-B.q[1])*2)/2;layoutDraw();return;}
     if(drag&&drag.win){drag.p1=q;layoutDraw();return;}
+    if(drag&&drag.vpan&&drag.vpan.src==='3d'){const v=drag.vpan;if(drag.sh)vp3Pan(v,drag.cam0,[q[0]-drag.q[0],q[1]-drag.q[1]]);else vp3Orbit(v,drag.cam0,e.clientX-drag.x,e.clientY-drag.y);drag.m3=1;LAYOUT.draft3d=true;layoutBuild(true);layoutDraw();return;}
     if(drag&&drag.vpan){const v=drag.vpan;v.c=drag.c0.slice();vpPan(v,[q[0]-drag.q[0],q[1]-drag.q[1]]);layoutBuild(true);layoutDraw();return;}
     if((LAYOUT.dsel||[]).length||LAYOUT.dim)layoutDraw();};
-  cv.onpointerup=()=>{const d=drag;drag=null;
+  cv.onpointerup=()=>{const d=drag;drag=null;if(d&&d.m3){LAYOUT.draft3d=false;layoutBuild(true);layoutDraw();}
     if(d&&d.hot){if(d.moved){LAYOUT.dragging=false;gselPlace();}return;}   // sem arrastar: continua quente até o próximo clique
     if(d&&d.ahot){if(d.moved)plantaAreaPlace();return;}
     if(d&&d.whot){if(d.moved)tabWPlace();return;}
@@ -4059,7 +4098,7 @@ const lcommit=()=>DXS.commit();
 function lM(b,p){if(DXS.ident)return[p[0]/(MX()*MF0),p[1]/MF0];const I=DXS.info;if(b.startsWith('vp:')){const v=I.vp[b];return[((p[0]-v.X0)/v.k+v.c[0])*v.mx,(p[1]-v.Y0)/v.k+v.c[1]];}return b==='planta'?[(p[0]-I.pl.ox)/I.pl.k,(p[1]-I.pl.oy)/I.pl.k]:[(p[0]-I.co.cx)/I.co.k,(p[1]-I.co.cy)/I.co.k];}
 function lF(b,p){if(DXS.ident)return[p[0]*MX()*MF0,p[1]*MF0];const I=DXS.info;if(b.startsWith('vp:')){const v=I.vp[b];return[v.X0+(p[0]*v.mx-v.c[0])*v.k,v.Y0+(p[1]-v.c[1])*v.k];}return b==='planta'?[I.pl.ox+p[0]*I.pl.k,I.pl.oy+p[1]*I.pl.k]:[I.co.cx+p[0]*I.co.k,I.co.cy+p[1]*I.co.k];}
 const IDT={s:1,rot:0,hide:false,P:(x,y)=>[x,y],Pi:(x,y)=>[x,y]},lT=b=>DXS.ident?IDT:blockXf(DXS.L,b,DXS.boxes[b]);
-const isDB=b=>b==='planta'||b==='corte'||b.startsWith('vp:');
+const isDB=b=>b==='planta'||b==='corte'||(b.startsWith('vp:')&&!(LAYOUT&&(layVP(b)||{}).src==='3d'));
 function lblockAtL(q){return Object.keys(DXS.boxes).filter(isDB).sort((a,b)=>a.startsWith('vp:')?-1:1).find(id=>{const P=layoutBoxPoly(id);return P&&!((DXS.L.blocks[id]||{}).hide)&&inPoly(P,q[0],q[1]);});}
 // OSNAP: ponto final (quadrado) e ponto médio (triângulo) das linhas da planta e do corte
 // OSNAP na prancha: os mesmos modos ligados no programa (Endpoint, Midpoint, Intersection, Geometric Center, Perpendicular, Nearest), sobre o desenho de cada bloco
@@ -4106,7 +4145,7 @@ function lautoMode(a,b,c){const x0=Math.min(a[0],b[0]),x1=Math.max(a[0],b[0]),y0
 // cota linear nova: pontos e posição da linha no local do bloco
 function ldimSpec(b,a,b0,mode,lp){const B=lproj(a,b0,mode),dx=B[0]-a[0],dy=B[1]-a[1],L=Math.hypot(dx,dy);if(L<.005)return null;const n=[dy/L,-dx/L];return{b,a,b0,B,mode,off:(lp[0]-a[0])*n[0]+(lp[1]-a[1])*n[1],n};}
 function ladd(sp,txt){if(!sp)return null;const id=Date.now().toString(36)+Math.random().toString(36).slice(2,5);const u={id,blk:sp.b,a:lM(sp.b,sp.a),b:lM(sp.b,sp.b0),mode:sp.mode,off:Math.round(sp.off*10)/10};if(txt)u.txt=txt;lpushU(u);DXS.lastDim='u:'+id;return'u:'+id;}
-const lpushU=u=>{if(DXS.onAdd)DXS.onAdd(u);DXS.L.udims.push(u);};
+const lpushU=u=>{if(DXS.onAdd)DXS.onAdd(u);if(!DXS.ident&&u.sh===undefined)u.sh=DXS.L.cur;DXS.L.udims.push(u);};
 const lmeas=(sp)=>{const a=lM(sp.b,sp.a),b=lM(sp.b,sp.b0),p0=PDIM_ST;PDIM_ST=DXS.L.style||{};try{return dimTxt(sp.mode==='h'?Math.abs(b[0]-a[0]):sp.mode==='v'?Math.abs(b[1]-a[1]):Math.hypot(b[0]-a[0],b[1]-a[1]));}finally{PDIM_ST=p0;}};
 function lprompt(){if(!DXS)return;if(DXS.ident&&!DXS.c){refreshLite();return;}const c=DXS.c,pr=$('st-prompt'),bf=$('st-buf');if(!pr)return;
   pr.textContent=(DXS.ident?`[${VNAME[VIEW]}] `:'[Prancha] ')+(c?LNAME[c.n]+' · '+lpr(c):`Command${DXS.last?` (Enter repete ${LNAME[DXS.last]||DXS.last.toUpperCase()})`:''}:`);bf.textContent=DXS.buf||'';}
@@ -4371,23 +4410,25 @@ function ldrawCmd(g,k){const L=DXS,c=L.c,m=L.mouse;if(!c)return;g.save();g.strok
 function lhiDim(g,k,id){const X={};g.save();g.strokeStyle='#1e88e5';g.lineWidth=2.5;DXS.rec.ops.forEach(o=>{if(o.d!==id||o.m!=='poly')return;const T=X[o.b]||(X[o.b]=lT(o.b));g.beginPath();o.a.pts.forEach((p,i)=>{const q=T.P(...p);i?g.lineTo(q[0]*k,q[1]*k):g.moveTo(q[0]*k,q[1]*k);});g.stroke();});g.restore();}
 // ---- janelas no layout: painel, MVIEW, mover o desenho dentro da janela ----
 const layVP=id=>id&&id.startsWith('vp:')?(LAYOUT.L.vps||[]).find(v=>'vp:'+v.id===id):null;
-function vpSrcOpts(cur){return[['top','Planta'],['front','Vista frontal'],['side','Vista lateral'],...(S.cuts||[]).map(c=>['cut:'+c.id,'Corte '+c.name])].map(([v,n])=>`<option value="${v}" ${v===cur?'selected':''}>${esc(n)}</option>`).join('');}
+function vpSrcOpts(cur){return[['3d','Perspectiva 3D'],['top','Planta'],['front','Vista frontal'],['side','Vista lateral'],...(S.cuts||[]).map(c=>['cut:'+c.id,'Corte '+c.name])].map(([v,n])=>`<option value="${v}" ${v===cur?'selected':''}>${esc(n)}</option>`).join('');}
 function layLayersHTML(lay){const G=new Set(S.pieces.map(p=>layerOf(p).c));return`<div class="lay-lyr">`+LAYERS.filter(([k])=>G.has(k)).map(([k,nm])=>`<label><input type="checkbox" data-vl="${k}" ${lay&&lay[k]?'':'checked'}> ${esc(nm)}</label>`).join('')+`</div>`;}
 function vpExtraUI(id,box){const L=LAYOUT.L,re=()=>{save();layoutBuild();layoutUI();layoutDraw();},v=layVP(id),t=L.blocks[id]=L.blocks[id]||{};
   if(v){box.insertAdjacentHTML('beforeend',`<div class="lay-blk"><b>Janela · ${esc(vpName(v))}</b>
     <label class="drow"><span>Vista</span><select id="vp-src">${vpSrcOpts(v.src||'top')}</select></label>
     ${v.src==='front'||v.src==='side'?`<label class="drow"><span>Plano (mm)</span><input id="vp-pl" type="number" step="10" value="${Math.round((v.pl||0)*10)}" style="width:90px"></label>
     <label class="drow"><span>Outros planos</span><select id="vp-dep"><option value="faint">apagados</option><option value="hide" ${v.dep==='hide'?'selected':''}>ocultos</option><option value="all" ${v.dep==='all'?'selected':''}>todos</option></select></label>`:''}
-    <label class="drow"><span>Escala</span><select id="vp-n"><option value="livre" ${v.free?'selected':''}>Sem escala (zoom)</option>${VP_SC.map(n=>`<option value="${n}" ${!v.free&&n==v.N?'selected':''}>1:${n}</option>`).join('')}</select></label>
+    ${v.src==='3d'?`<p class="hint">Duplo clique dentro: arraste gira, Shift+arrastar move, roda aproxima. Ou gire a vista 3D do modelo e traga para cá.</p><div class="lay-act"><button class="pbtn" id="vp-cam">Usar a vista 3D atual</button></div>`:`<label class="drow"><span>Escala</span><select id="vp-n"><option value="livre" ${v.free?'selected':''}>Sem escala (zoom)</option>${VP_SC.map(n=>`<option value="${n}" ${!v.free&&n==v.N?'selected':''}>1:${n}</option>`).join('')}</select></label>`}
     <label class="drow"><span>Janela (mm)</span><span>L <input id="vp-w" type="number" step="5" value="${Math.round(v.w)}" style="width:60px"> A <input id="vp-h" type="number" step="5" value="${Math.round(v.h)}" style="width:60px"></span></label>
     <label class="drow"><span>Título</span><input id="vp-t" type="checkbox" ${v.title!==false?'checked':''}></label>
-    <label class="drow"><span>Cotas do modelo</span><input id="vp-d" type="checkbox" ${v.dims!==false?'checked':''}></label>
+    <label class="drow"><span>Só nesta folha</span><input id="vp-sh" type="checkbox" ${v.sh?'checked':''}></label>
+    ${v.src==='3d'?'':`<label class="drow"><span>Cotas do modelo</span><input id="vp-d" type="checkbox" ${v.dims!==false?'checked':''}></label>`}
     <div class="lay-act"><button class="pbtn" id="vp-fit">Enquadrar</button><button class="pbtn" id="vp-in">Mover o desenho</button><button class="pbtn" id="vp-del">Excluir janela</button></div>
     <h4>Layers nesta janela</h4>${layLayersHTML(v.lay)}<div class="lay-act"><button class="pbtn" id="vp-lm">Igual ao modelo</button></div></div>`);
-    $('vp-src').onchange=e=>{v.src=e.target.value;if((v.src==='front'||v.src==='side')&&v.pl==null)v.pl=VIEWS[v.src].z!=null?toMod(+VIEWS[v.src].z||0):0;vpFit(v);re();};
+    $('vp-src').onchange=e=>{v.src=e.target.value;if(v.src==='3d'){v.cam=cam3Now();v.free=true;vp3Fit(v);re();return;}if((v.src==='front'||v.src==='side')&&v.pl==null)v.pl=VIEWS[v.src].z!=null?toMod(+VIEWS[v.src].z||0):0;vpFit(v);re();};
     if($('vp-pl'))$('vp-pl').onchange=e=>{v.pl=toMod(+e.target.value||0);re();};if($('vp-dep'))$('vp-dep').onchange=e=>{v.dep=e.target.value;re();};
-    $('vp-n').onchange=e=>{if(e.target.value==='livre'){v.free=true;vpFit(v);}else{delete v.free;v.N=+e.target.value;}re();};$('vp-w').onchange=e=>{v.w=Math.max(20,+e.target.value||v.w);re();};$('vp-h').onchange=e=>{v.h=Math.max(20,+e.target.value||v.h);re();};
-    $('vp-t').onchange=e=>{v.title=e.target.checked;re();};$('vp-d').onchange=e=>{v.dims=e.target.checked;re();};
+    if($('vp-cam'))$('vp-cam').onclick=()=>{v.cam=cam3Now();re();msg('A janela agora mostra a vista 3D atual do modelo.');};
+    if($('vp-n'))$('vp-n').onchange=e=>{if(e.target.value==='livre'){v.free=true;vpFit(v);}else{delete v.free;v.N=+e.target.value;}re();};$('vp-w').onchange=e=>{v.w=Math.max(20,+e.target.value||v.w);re();};$('vp-h').onchange=e=>{v.h=Math.max(20,+e.target.value||v.h);re();};
+    $('vp-t').onchange=e=>{v.title=e.target.checked;re();};$('vp-sh').onchange=e=>{if(e.target.checked)v.sh=L.cur;else delete v.sh;re();};if($('vp-d'))$('vp-d').onchange=e=>{v.dims=e.target.checked;re();};
     $('vp-fit').onclick=()=>{vpFit(v);re();};$('vp-in').onclick=()=>vpEnter(id);$('vp-del').onclick=()=>{L.vps=L.vps.filter(x=>x!==v);L.udims=L.udims.filter(u=>u.blk!==id);LAYOUT.sel=null;re();};
     box.querySelectorAll('[data-vl]').forEach(i=>i.onchange=()=>{v.lay=v.lay||{};v.lay[i.dataset.vl]=!i.checked;re();});$('vp-lm').onclick=()=>{v.lay={...(S.layOff||{})};re();};return;}
   if(id==='planta'||id==='corte'){box.insertAdjacentHTML('beforeend',`<div class="lay-blk">${id==='corte'&&(S.cuts||[]).length?`<label class="drow"><span>Corte mostrado</span><select id="vp-cut">${(S.cuts||[]).map(c=>`<option value="${c.id}" ${(t.cut||(S.cuts[0]||{}).id)===c.id?'selected':''}>Corte ${esc(c.name)}</option>`).join('')}</select></label>`:''}
@@ -4396,16 +4437,18 @@ function vpExtraUI(id,box){const L=LAYOUT.L,re=()=>{save();layoutBuild();layoutU
     if($('pa-auto'))$('pa-auto').onclick=()=>{delete t.area;re();};
     if($('vp-cut'))$('vp-cut').onchange=e=>{t.cut=e.target.value;re();};}}
 // "dentro da janela" (como o MSPACE do AutoCAD): arrastar move o desenho, a roda troca a escala
-function vpEnter(id){const v=layVP(id);if(!v)return;LAYOUT.inVP=id;LAYOUT.sel=id;layoutUI();layoutDraw();msg(`Dentro da janela ${vpName(v)}: arraste para mover o desenho, roda do mouse troca a escala. Esc ou duplo clique fora sai.`,9000);}
+function vpEnter(id){const v=layVP(id);if(!v)return;LAYOUT.inVP=id;LAYOUT.sel=id;layoutUI();layoutDraw();if(v.src==='3d'){msg('Dentro da perspectiva: arraste para girar, Shift+arrastar move, roda do mouse aproxima. Esc ou duplo clique fora sai.',9000);return;}msg(`Dentro da janela ${vpName(v)}: arraste para mover o desenho, roda do mouse troca a escala. Esc ou duplo clique fora sai.`,9000);}
 function vpLeave(){if(!LAYOUT.inVP)return;LAYOUT.inVP=null;save();layoutBuild();layoutUI();layoutDraw();msg('Fora da janela.');}
 function vpPan(v,dpg){const T=lT('vp:'+v.id),a=T.Pi(0,0),b=T.Pi(dpg[0],dpg[1]),k=10/(v.N||50);v.c=[v.c[0]-(b[0]-a[0])/k,v.c[1]-(b[1]-a[1])/k];}
-function vpWheel(v,q,dir){if(v.free){const bk='vp:'+v.id,loc=lT(bk).Pi(...q),m=lM(bk,loc);v.N=Math.max(1,v.N*Math.pow(1.0015,dir));const k=10/v.N,X0=v.x+v.w/2,Y0=v.y+v.h/2,mx=LAYOUT.info.vp[bk].mx;v.c=[m[0]*mx-(loc[0]-X0)/k,m[1]-(loc[1]-Y0)/k];save();layoutBuild(true);layoutUI();layoutDraw();return;}const i=VP_SC.indexOf(v.N),j=Math.max(0,Math.min(VP_SC.length-1,(i<0?VP_SC.findIndex(n=>n>=v.N):i)+(dir>0?1:-1)));if(VP_SC[j]===v.N)return;
+function vpWheel(v,q,dir){if(v.src==='3d'){vp3Zoom(v,dir);save();clearTimeout(vpWheel.t);LAYOUT.draft3d=true;layoutBuild(true);layoutDraw();vpWheel.t=setTimeout(()=>{if(!LAYOUT)return;LAYOUT.draft3d=false;layoutBuild(true);layoutDraw();},250);return;}if(v.free){const bk='vp:'+v.id,loc=lT(bk).Pi(...q),m=lM(bk,loc);v.N=Math.max(1,v.N*Math.pow(1.0015,dir));const k=10/v.N,X0=v.x+v.w/2,Y0=v.y+v.h/2,mx=LAYOUT.info.vp[bk].mx;v.c=[m[0]*mx-(loc[0]-X0)/k,m[1]-(loc[1]-Y0)/k];save();layoutBuild(true);layoutUI();layoutDraw();return;}const i=VP_SC.indexOf(v.N),j=Math.max(0,Math.min(VP_SC.length-1,(i<0?VP_SC.findIndex(n=>n>=v.N):i)+(dir>0?1:-1)));if(VP_SC[j]===v.N)return;
   const bk='vp:'+v.id,loc=lT(bk).Pi(...q),m=lM(bk,loc);v.N=VP_SC[j];const k=10/v.N,X0=v.x+v.w/2,Y0=v.y+v.h/2,mx=LAYOUT.info.vp[bk].mx;v.c=[m[0]*mx-(loc[0]-X0)/k,m[1]-(loc[1]-Y0)/k];save();layoutBuild(true);layoutUI();layoutDraw();}
 async function vpAsk(R){const o=await ask('Nova janela (MVIEW)',`<label class="drow"><span>Vista</span><select name="src">${vpSrcOpts((S.cuts||[]).length?'cut:'+S.cuts[S.cuts.length-1].id:'front')}</select></label>
   <label class="drow"><span>Plano (mm) — frontal/lateral</span><input name="pl" type="number" step="10" value="${Math.round(activePlane()*10)}"></label>
   <label class="drow"><span>Escala</span><select name="n"><option value="">Enquadrar (escala padrão)</option><option value="livre">Sem escala (só zoom)</option>${VP_SC.map(n=>`<option value="${n}">1:${n}</option>`).join('')}</select></label>
   <p class="hint">A janela mostra o modelo ao vivo: o que mudar no desenho aparece aqui. As layers de cada janela são escolhidas no painel.</p>`,'Criar janela');
-  if(!o||!LAYOUT)return;const v={id:Date.now().toString(36),src:o.src,pl:o.src==='front'||o.src==='side'?toMod(+o.pl||0):undefined,x:R[0],y:R[1],w:R[2]-R[0],h:R[3]-R[1],lay:{...(S.layOff||{})},dep:'faint'};
+  if(!o||!LAYOUT)return;if(o.src==='3d'){const v={id:Date.now().toString(36),sh:LAYOUT.L.cur,src:'3d',x:R[0],y:R[1],w:R[2]-R[0],h:R[3]-R[1],lay:{...(S.layOff||{})},free:true,cam:cam3Now()};vp3Fit(v);
+    LAYOUT.L.vps=LAYOUT.L.vps||[];LAYOUT.L.vps.push(v);LAYOUT.sel='vp:'+v.id;save();layoutBuild();layoutUI();layoutDraw();lprompt();msg('Perspectiva criada com a vista 3D atual. Duplo clique dentro para girar/aproximar; ou gire no modelo e use "Usar a vista 3D atual".',8000);return;}
+  const v={id:Date.now().toString(36),sh:LAYOUT.L.cur,src:o.src,pl:o.src==='front'||o.src==='side'?toMod(+o.pl||0):undefined,x:R[0],y:R[1],w:R[2]-R[0],h:R[3]-R[1],lay:{...(S.layOff||{})},dep:'faint'};
   if(o.n==='livre'){v.free=true;vpFit(v);}else if(o.n){v.N=+o.n;vpFit(v,true);}else vpFit(v);LAYOUT.L.vps=LAYOUT.L.vps||[];LAYOUT.L.vps.push(v);LAYOUT.sel='vp:'+v.id;save();layoutBuild();layoutUI();layoutDraw();lprompt();msg(`Janela criada: ${vpName(v)} ${v.free?'sem escala (roda do mouse dentro da janela ajusta)':'1:'+v.N}.`,6000);}
 function layoutUI(){if(!LAYOUT)return;const id=LAYOUT.sel,box=$('lay-sel'),t=id?(LAYOUT.L.blocks[id]=LAYOUT.L.blocks[id]||{}):null;
   const vp=id==='planta'||id==='corte',SCL=[25,50,75,100,125,150,200,250,300,400,500];
