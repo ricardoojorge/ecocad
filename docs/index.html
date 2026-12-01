@@ -378,7 +378,7 @@ td.n{text-align:right;font-family:var(--font-num)}
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script>
 // versão do EcoCAD (muda a cada atualização publicada)
-const APP_VER='2026.12.01-09';
+const APP_VER='2026.12.01-10';
 // ================= dados =================
 // Cada peça pertence a uma vista: top (planta), front (frontal, plano XZ) ou side (lateral, plano YZ).
 // Coordenadas da peça (x1,y1,x2,y2) são as do desenho 2D da sua vista (y da tela para baixo).
@@ -2143,6 +2143,9 @@ function snapPt(wx,wy){
     for(let i=0;i<f.length;i++){const u=f[i],v=f[(i+1)%f.length],sg=[u[0],u[1],v[0],v[1]];tryP(u[0],u[1],'end',sg);tryP(v[0],v[1],'end',sg);tryP((u[0]+v[0])/2,(u[1]+v[1])/2,'mid');near(u[0],u[1],v[0],v[1]);}
     if(O.gcen&&f.length>2){let A=0,cx=0,cy=0;for(let i=0;i<f.length;i++){const u=f[i],v=f[(i+1)%f.length],c=u[0]*v[1]-v[0]*u[1];A+=c;cx+=(u[0]+v[0])*c;cy+=(u[1]+v[1])*c;}if(Math.abs(A)>1e-9)tryP(cx/(3*A),cy/(3*A),'gcen');}
     if(same(p)&&!p.post&&!p.poly)near(p.x1,p.y1,p.x2,p.y2);});
+  // cotas do modelo (desta vista) também servem de referência
+  if(typeof MSPACE!=='undefined'&&MSPACE.rec&&!LAYOUT){const prev=DXS;DXS=MSPACE;try{Object.keys(MSPACE.rec.dims).forEach(id=>{const g=ldimGeo(id);if(!g||g.ang)return;const W=p=>lM('m',p),a=W(g.ra),b=W(g.rb),l1=W([g.A[0]+g.n[0]*g.off,g.A[1]+g.n[1]*g.off]),l2=W([g.B[0]+g.n[0]*g.off,g.B[1]+g.n[1]*g.off]),sg=[l1[0],l1[1],l2[0],l2[1]];
+      [a,b].forEach(p=>tryP(p[0],p[1],'end',null));tryP(l1[0],l1[1],'end',sg);tryP(l2[0],l2[1],'end',sg);tryP((l1[0]+l2[0])/2,(l1[1]+l2[1])/2,'mid');near(l1[0],l1[1],l2[0],l2[1]);});}finally{DXS=prev;}}
   // NODE: nó das peças = cruzamento dos eixos
   if(O.node)for(let i=0;i<axes.length;i++)for(let j=i+1;j<axes.length;j++){const a=axes[i],c=axes[j],r=segInt(a[0],a[1],a[2],a[3],c[0],c[1],c[2],c[3]);if(r&&r.t>-.02&&r.t<1.02&&r.u>-.02&&r.u<1.02)tryP(a[0]+(a[2]-a[0])*r.t,a[1]+(a[3]-a[1])*r.t,'node');}
   const R=S.refs&&S.refs[VIEW];
@@ -3983,6 +3986,9 @@ function lsnapL(q,base){if(!snap)return null;const O=OSN,tol=Math.min(2.5,12/DXS
     if(!P.some(p=>Math.abs(p[0]-q[0])<40&&Math.abs(p[1]-q[1])<40)&&n<3){const a=P[0],c=P[n-1];if(onSeg(a,c)>tol)return;}
     P.forEach(p=>tryP(p,'end',o.b,T));for(let i=0;i<(o.a.cl?n:n-1);i++){const a=P[i],c=P[(i+1)%n];tryP([(a[0]+c[0])/2,(a[1]+c[1])/2],'mid',o.b,T);if(onSeg(a,c)<tol)segs.push({a,c,b:o.b,T});}
     if(O.gcen&&o.a.cl&&n>2){let A=0,cx=0,cy=0;for(let i=0;i<n;i++){const u=P[i],v=P[(i+1)%n],cr=u[0]*v[1]-v[0]*u[1];A+=cr;cx+=(u[0]+v[0])*cr;cy+=(u[1]+v[1])*cr;}if(Math.abs(A)>1e-9)tryP([cx/(3*A),cy/(3*A)],'gcen',o.b,T);}});
+  // as cotas também servem de referência: pontos medidos, pontas e meio da linha de cota
+  Object.keys(DXS.rec.dims||{}).forEach(id=>{const g=ldimGeo(id);if(!g||g.ang)return;const T=lT(g.b);if(T.hide)return;const L1=T.P(g.A[0]+g.n[0]*g.off,g.A[1]+g.n[1]*g.off),L2=T.P(g.B[0]+g.n[0]*g.off,g.B[1]+g.n[1]*g.off);
+    [T.P(...g.ra),T.P(...g.rb),L1,L2].forEach(p=>tryP(p,'end',g.b,T));tryP([(L1[0]+L2[0])/2,(L1[1]+L2[1])/2],'mid',g.b,T);if(onSeg(L1,L2)<tol)segs.push({a:L1,c:L2,b:g.b,T});});
   if(O.int&&segs.length<400)for(let i=0;i<segs.length;i++)for(let j=i+1;j<segs.length;j++){const s1=segs[i],s2=segs[j];if(s1.b!==s2.b)continue;const r=segX(s1.a,s1.c,s2.a,s2.c);if(r)tryP(r.pt,'int',s1.b,s1.T);}
   if(best)return best;
   // PERPENDICULAR (a partir do ponto anterior) e NEAREST
