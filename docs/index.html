@@ -378,7 +378,7 @@ td.n{text-align:right;font-family:var(--font-num)}
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script>
 // versão do EcoCAD (muda a cada atualização publicada)
-const APP_VER='2026.12.02-02';
+const APP_VER='2026.12.02-03';
 // ================= dados =================
 // Cada peça pertence a uma vista: top (planta), front (frontal, plano XZ) ou side (lateral, plano YZ).
 // Coordenadas da peça (x1,y1,x2,y2) são as do desenho 2D da sua vista (y da tela para baixo).
@@ -3530,6 +3530,10 @@ function renderDist(doc,sh,ov){ov=ov||{};let coX=null;const LCO=ov.lcol||{},LCf=
   const rgbH=h=>rgb(h||'#999'),soft=(c,k)=>c.map(v=>Math.round(v+(255-v)*k));
   const poly=(pts,st)=>{if(pts.length<2)return;const d=[];for(let i=1;i<pts.length;i++)d.push([pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]]);doc.lines(d,pts[0][0],pts[0][1],[1,1],st,true);};
   // hachura: linhas paralelas recortadas pelo polígono (em mm de papel)
+  const conc=(pts,sp)=>{const xs=pts.map(q=>q[0]),ys=pts.map(q=>q[1]),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);sp=Math.max(.3,Math.min(sp,Math.min(x1-x0,y1-y0)/3));if((x1-x0)*(y1-y0)/(sp*sp)>6000)sp=Math.sqrt((x1-x0)*(y1-y0)/6000);
+    doc.setDrawColor(70,72,70);let iy=0;for(let y=y0+sp/2;y<y1;y+=sp,iy++){let ix=0;for(let x=x0+((iy*37)%7)/7*sp;x<x1;x+=sp*1.25,ix++){const h=(ix*73+iy*151)%11;
+      if(h<2){const r=sp*.32,a=(ix*29+iy*17)%6,T=[0,1,2].map(i=>{const t=a+i*2.1;return[x+Math.cos(t)*r,y+Math.sin(t)*r];});if(T.every(q=>inPoly(pts,q[0],q[1]))){doc.setLineWidth(.06);for(let i=0;i<3;i++)doc.line(T[i][0],T[i][1],T[(i+1)%3][0],T[(i+1)%3][1]);}}
+      else if(inPoly(pts,x,y)){doc.setLineWidth(.16);doc.line(x-.08,y,x+.08,y);}}}};
   const hatch=(pts,sp,deg)=>{const a=deg*Math.PI/180,d=[Math.cos(a),Math.sin(a)],n=[-d[1],d[0]],pr=pts.map(q=>q[0]*n[0]+q[1]*n[1]),lo=Math.min(...pr),hi=Math.max(...pr);
     for(let c=Math.ceil(lo/sp)*sp;c<hi;c+=sp){const ts=[];for(let i=0;i<pts.length;i++){const p0=pts[i],p1=pts[(i+1)%pts.length],s0=p0[0]*n[0]+p0[1]*n[1]-c,s1=p1[0]*n[0]+p1[1]*n[1]-c;if((s0<0)!==(s1<0)){const t=s0/(s0-s1);ts.push((p0[0]+(p1[0]-p0[0])*t)*d[0]+(p0[1]+(p1[1]-p0[1])*t)*d[1]);}}
       ts.sort((u,v)=>u-v);for(let i=0;i+1<ts.length;i+=2)doc.line(n[0]*c+d[0]*ts[i],n[1]*c+d[1]*ts[i],n[0]*c+d[0]*ts[i+1],n[1]*c+d[1]*ts[i+1]);}};
@@ -3656,18 +3660,20 @@ function renderDist(doc,sh,ov){ov=ov||{};let coX=null;const LCO=ov.lcol||{},LCf=
     S.pieces.forEach(p=>{if(hidB('corte',p))return;let lo=1e9,hi=-1e9,l2=1e9,h2=-1e9;corners3(p).forEach(W=>{lo=Math.min(lo,W[kk]);hi=Math.max(hi,W[kk]);l2=Math.min(l2,W[hh]);h2=Math.max(h2,W[hh]);});
       if(h2<cut.lo-.1||l2>cut.hi+.1)return;if(hi>=cut.pos-DEPTH_TOL&&lo<=cut.pos+DEPTH_TOL)on.push(p);else if(cut.dir>0?lo>cut.pos:hi<cut.pos)far.push(p);});
     // a 1ª tesoura atrás da linha de corte aparece inteira (cores e conectores), como na vista
-    const tv=hz?'front':'side',fw=far.filter(p=>p.view===tv&&!mat(p.mat).kind);if(fw.length){const dz=p=>Math.abs(p.z-cut.pos),z0=Math.min(...fw.map(dz));far.filter(p=>p.view===tv&&(!mat(p.mat).kind||isPlate(p))&&Math.abs(dz(p)-z0)<=DEPTH_TOL).forEach(p=>{on.push(p);far.splice(far.indexOf(p),1);});}
+    cutPull(on,far,cut);
     const sec=p=>shapeIn(p,cut.axis).map(([u,v])=>[u*mx,v]);let u0=1e9,u1=-1e9,v0=1e9,v1=-1e9;on.forEach(p=>sec(p).forEach(([u,v])=>{u0=Math.min(u0,u);u1=Math.max(u1,u);v0=Math.min(v0,v);v1=Math.max(v1,v);}));
     if(on.length){const B={x:ML+30,y:ty2+10,w:xR-ML-60,h:corteH-14},n2=(ov.corte&&ov.corte.N)||SC.find(n=>(u1-u0)*10/n<=B.w&&(v1-v0)*10/n<=B.h)||500,k2=10/n2,cx=B.x+(B.w-(u1-u0)*k2)/2-u0*k2,cy=B.y+(B.h-(v1-v0)*k2)/2-v0*k2,Q=(u,v)=>[cx+u*k2,cy+v*k2];
       const clw=Math.min(.12,Math.max(.03,k2*.6));B_('corte');far.forEach(p=>{const m=mat(p.mat);if(m.kind==='wall'||isPlate(p))return;doc.setDrawColor(190);doc.setLineWidth(clw*.7);poly(sec(p).map(q=>Q(...q)),'D');});
       // ordem: paredes, madeira, telhas/chapas, conectores por cima — com as cores do programa
-      const ord=p=>{const m=mat(p.mat);return m.kind==='wall'?0:isPlate(p)?3:m.kind?2:1;};
+      const ord=p=>{const m=mat(p.mat);return m.kind==='wall'?0:m.kind==='fill'?.5:isPlate(p)?3:m.kind?2:1;},ENG=[];
       on.slice().sort((a,b)=>ord(a)-ord(b)).forEach(p=>{const m=mat(p.mat),pts=sec(p).map(q=>Q(...q));
         if(p.gut&&cut.axis==='front'){const g=p.gut.pts.map(q=>Q(q[0]*mx,-q[1]));doc.setLineWidth(.4);doc.setDrawColor(60,110,140);for(let i=1;i<g.length;i++)doc.line(g[i-1][0],g[i-1][1],g[i][0],g[i][1]);return;}
         // mesmas cores da vista/corte do programa: cor do material (85% sobre o branco) e contorno fino marrom; a espessura da linha acompanha a escala
         if(isPlate(p)){doc.setFillColor(...soft(rgbH(m.color),.15));doc.setDrawColor(70,80,88);doc.setLineWidth(clw*.8);poly(pts,'FD');const st=1.2*k2;if(st>=.45){doc.setDrawColor(120,130,138);doc.setLineWidth(clw*.5);hatch(pts,st,45);}return;}
         doc.setFillColor(...LCp(p,m.kind==='wall'?[235,232,225]:soft(rgbH(m.color),m.kind?.25:.15)));doc.setDrawColor(95,83,71);doc.setLineWidth(clw);poly(pts,'FD');
-        if(m.kind==='wall'){doc.setDrawColor(150,120,100);doc.setLineWidth(.06);hatch(pts,1,45);}});
+        if(m.kind==='wall'){doc.setDrawColor(150,120,100);doc.setLineWidth(.06);hatch(pts,1,45);}else if(m.kind==='fill')ENG.push(pts);});
+      // concreto do engaste: hachura por cima da ponta da madeira que fica dentro dele
+      ENG.forEach(pts=>{conc(pts,Math.max(.7,Math.min(1.4,k2*6)));doc.setDrawColor(70,72,70);doc.setLineWidth(clw);poly(pts,'D');});
       PDIM_FS=n2>=125?6.5:7.5;DIM('co:larg',Q(u1,v1),Q(u0,v1),8,mmTxt(u1-u0));DIM('co:alt',Q(u0,v1),Q(u0,v0),8,mmTxt(v1-v0));
       UD.filter(u=>u.blk==='corte').forEach(u=>udim(u,Q));coX={cx,cy,k:k2,N:n2};
       B_('tit:corte');title('CORTE '+cut.name+'.'+cut.name,ML+6,B.y+B.h+8,escTxt(n2));}}
@@ -3684,12 +3690,13 @@ function renderDist(doc,sh,ov){ov=ov||{};let coX=null;const LCO=ov.lcol||{},LCf=
     const d0=doc,R=[vp.x,vp.y,vp.x+vp.w,vp.y+vp.h],clw=Math.min(.12,Math.max(.03,k*.6));doc=new ClipDoc(d0,R);
     try{const sec=p=>shapeIn(p,r.axis).map(([u,v])=>P(u,v));
       r.far.forEach(p=>{const m=mat(p.mat);if(isPlate(p))return;doc.setDrawColor(195);doc.setLineWidth(clw*.7);poly(sec(p),'D');});
-      const ord=p=>{const m=mat(p.mat);return m.kind==='wall'||m.kind==='slab'?0:isPlate(p)?3:m.kind?2:1;};
+      const ord=p=>{const m=mat(p.mat);return m.kind==='wall'||m.kind==='slab'?0:m.kind==='fill'?.5:isPlate(p)?3:m.kind?2:1;},ENGv=[];
       (r.cut?r.on.slice().sort((a,b)=>ord(a)-ord(b)):r.on).forEach(p=>{const m=mat(p.mat),pts=sec(p);
         if(p.gut&&r.axis==='front'){const g=p.gut.pts.map(q=>P(q[0],-q[1]));doc.setLineWidth(.35);doc.setDrawColor(60,110,140);for(let i=1;i<g.length;i++)doc.line(g[i-1][0],g[i-1][1],g[i][0],g[i][1]);return;}
         if(isPlate(p)){doc.setFillColor(...soft(rgbH(m.color),.15));doc.setDrawColor(70,80,88);doc.setLineWidth(clw*.8);poly(pts,'FD');const st=1.2*k;if(st>=.45){doc.setDrawColor(120,130,138);doc.setLineWidth(clw*.5);hatch(pts,st,45);}return;}
         const wall=m.kind==='wall'||m.kind==='slab'||m.kind==='fill',tli=m.kind==='tile'&&r.axis==='top'?TLG.get(tileKey(p)):null;doc.setFillColor(...(tli?soft(tli.col,.2):LCp(p,wall?[235,232,225]:soft(rgbH(m.color),m.kind?.3:.15))));if(tli)doc.setDrawColor(60);else doc.setDrawColor(95,83,71);doc.setLineWidth(clw);poly(pts,'FD');
-        if(wall){doc.setDrawColor(150,120,100);doc.setLineWidth(clw*.5);hatch(pts,1.1,45);}});
+        if(m.kind==='fill')ENGv.push(pts);else if(wall){doc.setDrawColor(150,120,100);doc.setLineWidth(clw*.5);hatch(pts,1.1,45);}});
+      ENGv.forEach(pts=>{conc(pts,Math.max(.7,Math.min(1.4,k*6)));doc.setDrawColor(70,72,70);doc.setLineWidth(clw);poly(pts,'D');});
       // etiquetas da folha também nas janelas de planta (nome das tesouras, TERÇA 01…, linhal)
       if(r.axis==='top'){const fsL=(vp.N||50)>=125?4.6:5.5,onS=new Set(r.on.map(p=>p.id)),lab=(fp,t,col)=>{const xs_=fp.map(q=>q[0]),ys_=fp.map(q=>q[1]),x0=Math.min(...xs_),x1=Math.max(...xs_),y0=Math.min(...ys_),y1=Math.max(...ys_),hz=x1-x0>=y1-y0;
           doc.setFont('helvetica','bold');doc.setFontSize(fsL);doc.setTextColor(...col);const tw=doc.getTextWidth?doc.getTextWidth(t):t.length*1.5;if(hz)doc.text(t,(x0+x1)/2-tw/2,y0-.6);else doc.text(t,x0-.6,(y0+y1)/2+tw/2,{angle:90});};
@@ -3786,11 +3793,14 @@ function escTxt(N,free){const n=Math.round(+N*1000)/1000;return free||![1,2,5,10
 const vpCut=vp=>vp.src&&vp.src.startsWith('cut:')?(S.cuts||[]).find(c=>c.id===vp.src.slice(4))||null:null;
 function vpName(vp){if(vp.src==='3d')return'PERSPECTIVA';const c=vpCut(vp);if(c)return'CORTE '+c.name+'.'+c.name;if(vp.src==='front')return'VISTA FRONTAL · Y = '+fmm(vp.pl||0);if(vp.src==='side')return'VISTA LATERAL · X = '+fmm(vp.pl||0);return'PLANTA';}
 // peças que a janela mostra: as do plano/corte "cheias", as de trás apagadas (como na vista do programa)
+// a 1ª tesoura atrás da linha de corte entra inteira no corte, junto com o concreto do engaste dela
+function cutPull(on,far,cut){const tv=cut.axis==='front'?'front':'side',fw=far.filter(p=>p.view===tv&&!mat(p.mat).kind);if(!fw.length)return;const dz=p=>Math.abs(p.z-cut.pos),z0=Math.min(...fw.map(dz));
+  far.filter(p=>(p.view===tv&&(!mat(p.mat).kind||isPlate(p))&&Math.abs(dz(p)-z0)<=DEPTH_TOL)||(p.eng&&Math.abs(Math.abs(p.eng.y-cut.pos)-z0)<=DEPTH_TOL+1)).forEach(p=>{on.push(p);far.splice(far.indexOf(p),1);});}
 function vpPieces(vp){if(vp.src==='3d')return null;const lay=vp.lay||{},hid=p=>{const L=layerOf(p);return!!(lay[L.c]||lay[L.sub]);},on=[],far=[],cut=vpCut(vp);
   if(vp.src&&vp.src.startsWith('cut:')&&!cut)return null;
   const axis=cut?cut.axis:(vp.src||'top'),mx=cut?cutMirror(cut):1;
   if(cut){const hz=cut.axis==='front',kk=hz?1:0,hh=hz?0:1;S.pieces.forEach(p=>{if(hid(p))return;let lo=1e9,hi=-1e9,l2=1e9,h2=-1e9;corners3(p).forEach(W=>{lo=Math.min(lo,W[kk]);hi=Math.max(hi,W[kk]);l2=Math.min(l2,W[hh]);h2=Math.max(h2,W[hh]);});
-      if(h2<cut.lo-.1||l2>cut.hi+.1)return;if(hi>=cut.pos-DEPTH_TOL&&lo<=cut.pos+DEPTH_TOL)on.push(p);else if(cut.dir>0?lo>cut.pos:hi<cut.pos)far.push(p);});}
+      if(h2<cut.lo-.1||l2>cut.hi+.1)return;if(hi>=cut.pos-DEPTH_TOL&&lo<=cut.pos+DEPTH_TOL)on.push(p);else if(cut.dir>0?lo>cut.pos:hi<cut.pos)far.push(p);});cutPull(on,far,cut);}
   else if(axis==='top')S.pieces.forEach(p=>{if(!hid(p))on.push(p);});
   else{const kk=axis==='front'?1:0,pl=vp.pl||0;S.pieces.forEach(p=>{if(hid(p))return;let lo=1e9,hi=-1e9;corners3(p).forEach(W=>{lo=Math.min(lo,W[kk]);hi=Math.max(hi,W[kk]);});
       if(vp.dep==='all'||(hi>=pl-DEPTH_TOL&&lo<=pl+DEPTH_TOL))on.push(p);else if(vp.dep!=='hide')far.push(p);});}
