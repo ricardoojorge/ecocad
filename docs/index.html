@@ -378,7 +378,7 @@ td.n{text-align:right;font-family:var(--font-num)}
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script>
 // versão do EcoCAD (muda a cada atualização publicada)
-const APP_VER='2026.12.01-23';
+const APP_VER='2026.12.02-01';
 // ================= dados =================
 // Cada peça pertence a uma vista: top (planta), front (frontal, plano XZ) ou side (lateral, plano YZ).
 // Coordenadas da peça (x1,y1,x2,y2) são as do desenho 2D da sua vista (y da tela para baixo).
@@ -2538,7 +2538,7 @@ function props(){
   box.innerHTML=`${p.poly&&mat(p.mat).kind==='fill'?`<p class="empty">Engaste em concreto · ${engVol(p).toLocaleString('pt-BR',{minimumFractionDigits:3,maximumFractionDigits:3})} m³ (já descontada a madeira) · altura ${fmm(p.th)} mm</p>`:p.poly?`<p class="empty">Laje por área · ${(Math.abs(polyArea(p.poly))/1e4).toLocaleString('pt-BR',{maximumFractionDigits:2})} m² · perímetro ${fmm(len3(p))} mm</p>`:p.post?'<p class="empty">Pilar (sempre na Planta)</p>':`<div class="row"><span>Vista</span><select id="p-view">${viewOpts(p.view)}</select></div>`}
   <div class="row"><span>Peça</span><select id="p-mat">${opts(p.mat)}</select></div>
   ${!mat(p.mat).kind&&!isPlate(p)&&!p.poly?`<div class="row"><span>Layer</span><select id="p-lay"><option value="auto" ${p.lay?'':'selected'}>automática (${esc(LAYERS.find(l=>l[0]===woodLayer(p))[1])})</option>${WOOD_LAY.map(k=>`<option value="${k}" ${p.lay===k?'selected':''}>${esc(LAYERS.find(l=>l[0]===k)[1])}</option>`).join('')}</select></div>`:''}
-  ${p.poly?'':p.gut?`<div class="row"><span>Comprimento de corte (mm)</span><input type="text" readonly value="${fmm(p.gut.cut)}${p.gut.capA||p.gut.capB?' (com tampa)':''}"></div>${(()=>{const L=prodLens().get(p.id);return L!=null&&Math.abs(L-p.gut.cut)>.05?`<div class="row"><span>Produção (mm)</span><input type="text" readonly value="${fmm(L)} (igualada à maior, diferença < 40 cm)"></div>`:'';})()}<div class="row"><span>Trecho coberto (mm)</span><input type="text" readonly value="${fmm(len3(p))}"></div>`:`<div class="row"><span>${p.post?'Altura':'Comprimento'} (mm)</span><input id="p-len" type="number" step="any" value="${Math.round(len3(p)*100)/10}"></div>`}
+  ${p.poly?'':p.gut?`<div class="row"><span>Comprimento de corte (mm)</span><input type="text" readonly value="${fmm(p.gut.cut)}${p.gut.capA||p.gut.capB?' (com tampa)':''}"></div>${(()=>{const L=prodLens().get(p.id);return L!=null&&Math.abs(L-p.gut.cut)>.05?`<div class="row"><span>Produção (mm)</span><input type="text" readonly value="${fmm(L)} (igualada à maior, diferença < 40 cm)"></div>`:'';})()}<div class="row"><span>Trecho coberto (mm)</span><input type="text" readonly value="${fmm(len3(p))}"></div>`:`<div class="row"><span>${p.post?'Altura':'Comprimento'} (mm)</span><input id="p-len" type="number" step="any" value="${Math.round(len3(p)*100)/10}"></div>`}${p.terca?`<div class="row"><span>Terça comercial (mm)</span><input type="text" readonly value="${fmm(tercaStock(len3(p)*10)/10)} (barra de 2.500 dividida)"></div>`:''}
   <div class="row"><span>${zLabel(p)} (mm)</span><input id="p-z" type="number" step="any" value="${Math.round(p.z*100)/10}"></div>
   ${p.post||p.poly||p.view!=='top'?'':`<div class="row"><span>Cota final (mm)</span><input id="p-z2" type="number" step="any" value="${Math.round(zEnd(p)*100)/10}"></div>`}
   ${isBuild(p)&&!p.poly?`<div class="row"><span>${wallInPlan(p)?'Altura':'Largura'} (mm)</span><input id="p-bw" type="number" step="any" min="1" value="${Math.round(bwOf(p)*100)/10}" title="${wallInPlan(p)?'Altura da parede, a partir da cota base':'Quanto o elemento se estende para dentro da vista'}"></div>`:''}
@@ -2570,7 +2570,7 @@ function cutlist(){
   cutPlates=Object.values(gp).sort((a,b)=>a.m.name.localeCompare(b.m.name));
   const PL=prodLens(),gb={};S.pieces.forEach(p=>{if(!isBuild(p))return;const m=mat(p.mat);if(m.kind==='flash'&&p.sh){if(p.sh.part)return;const L=PL.get(p.id)??Math.round(p.sh.cut*10)/10,k=m.id+'|F|'+L+'|'+Math.round(p.sh.dev*10);(gb[k]=gb[k]||{m,L,bw:p.sh.dev,q:0}).q++;return;}if(m.kind==='gutter'&&p.gut){const L=PL.get(p.id)??Math.round(p.gut.cut*10)/10,k=m.id+'|G|'+L+'|'+Math.round(p.gut.dev*10);(gb[k]=gb[k]||{m,L,bw:p.gut.dev,q:0}).q++;return;}if(m.kind==='ridge'){const k=m.id+'|R';(gb[k]=gb[k]||{m,L:0,bw:bwOf(p),q:0,un:1}).q++;return;}if(p.poly&&m.kind==='fill'){const v=engVol(p),k=m.id+'|V';const r=(gb[k]=gb[k]||{m,L:0,bw:0,vol:0,q:0});r.vol+=v;r.q++;return;}if(p.poly){const a=Math.abs(polyArea(p.poly))/1e4,k=m.id+'|A|'+Math.round(a*100);(gb[k]=gb[k]||{m,L:0,bw:0,area:a,q:0}).q++;return;}const L=Math.round(len3(p)),bw=bwOf(p),k=m.id+'|'+L+'|'+Math.round(bw*10);(gb[k]=gb[k]||{m,L,bw,q:0}).q++;});
   cutBuilds=Object.values(gb).sort((a,b)=>a.m.name.localeCompare(b.m.name)||b.L-a.L);
-  S.pieces.forEach(p=>{if(isPlate(p)||isBuild(p))return;const m=mat(p.mat),L=Math.round(len3(p));const enc=!!(p.cut1||p.cut2),k=m.id+'|'+L+'|'+enc;(g[k]=g[k]||{m,L,q:0,enc}).q++;});
+  S.pieces.forEach(p=>{if(isPlate(p)||isBuild(p))return;const m=mat(p.mat),L=p.terca?tercaStock(len3(p)*10)/10:Math.round(len3(p));const enc=!!(p.cut1||p.cut2),k=m.id+'|'+L+'|'+enc;(g[k]=g[k]||{m,L,q:0,enc}).q++;});
   const rows=Object.values(g).sort((a,b)=>a.m.name.localeCompare(b.m.name)||b.L-a.L);
   let ml=0,vol=0;
   rows.forEach(r=>{ml+=r.m.len?0:r.L*r.q/100;vol+=r.m.b*r.m.h*r.L*r.q/1e6;});
@@ -3515,9 +3515,12 @@ const tileKey=p=>Math.round(Math.hypot(p.x2-p.x1,p.y2-p.y1))*10+(p.ntc&&p.ntc.le
 function tileLegend(){const g=new Map();S.pieces.forEach(p=>{if(p.view!=='front'||mat(p.mat).kind!=='tile')return;const k=tileKey(p);g.set(k,(g.get(k)||0)+1);});
   const ks=[...g.keys()].sort((a,b)=>parseInt(a)-parseInt(b)||(a.endsWith('|r')?1:-1)),out=new Map();ks.forEach((k,i)=>out.set(k,{n:i+1,L:parseInt(k),r:k.endsWith('|r'),q:g.get(k),col:TILE_COL[i%TILE_COL.length]}));return out;}
 // terças numeradas pelo comprimento (01 = a maior)
-function tercaNums(){const sec=m=>`${fmm(Math.min(m.b,m.h))}X${fmm(Math.max(m.b,m.h))}`,g=new Map();S.pieces.forEach(p=>{if(!p.terca)return;const m=mat(p.mat),L=Math.round(len3(p))*10,k=sec(m)+'|'+L;const o=g.get(k)||{sec:sec(m),L,q:0};o.q++;g.set(k,o);});
+const TERCA_BAR=2500;
+// terça: a madeira vem em 2.500 mm; peça menor é tirada da barra em partes iguais (1.250, 833, 625, 500…) → arredonda para cima nessa série
+function tercaStock(mm){if(!(mm>0))return 0;if(mm>TERCA_BAR+.5)return Math.round(mm);for(let n=40;n>=1;n--){const L=Math.floor(TERCA_BAR/n);if(L>=mm-1)return L;}return TERCA_BAR;}
+function tercaNums(){const sec=m=>`${fmm(Math.min(m.b,m.h))}X${fmm(Math.max(m.b,m.h))}`,g=new Map();S.pieces.forEach(p=>{if(!p.terca)return;const m=mat(p.mat),L=tercaStock(len3(p)*10),k=sec(m)+'|'+L;const o=g.get(k)||{sec:sec(m),L,q:0};o.q++;g.set(k,o);});
   const rows=[...g.values()].sort((a,b)=>b.L-a.L||a.sec.localeCompare(b.sec));rows.forEach((r,i)=>r.n=i+1);const by=new Map(rows.map(r=>[r.sec+'|'+r.L,r.n]));
-  return{rows,of:p=>p.terca?by.get(sec(mat(p.mat))+'|'+Math.round(len3(p))*10):null};}
+  return{rows,of:p=>p.terca?by.get(sec(mat(p.mat))+'|'+tercaStock(len3(p)*10)):null};}
 function renderDist(doc,sh,ov){ov=ov||{};let coX=null;const LCO=ov.lcol||{},LCf=(k,d)=>LCO[k]?rgb(LCO[k]):d,LCp=(p,d)=>LCf(layerOf(p).c,d),dk=c=>c.map(v=>Math.round(v*.55));const ST0=PDIM_ST;PDIM_ST=ov.style||{};const mmTxt=dimTxt;const UD=(ov.udims||[]).filter(u=>!u.sh||u.sh===ov.sheetId),TIT=ov.titulo||'DISTRIBUIÇÃO DE ESTRUTURAS';
   const walls=S.pieces.filter(p=>wallInPlan(p)&&!p.poly),fr=S.pieces.filter(p=>p.view==='front'&&!p.post&&!isPlate(p)&&!mat(p.mat).kind&&!p.suporte);
   const LAND=ov.ori==='paisagem',PW=LAND?420:297,PH=LAND?297:420,ML=22,M=8;const B_=n=>doc.block&&doc.block(n);
@@ -3685,6 +3688,13 @@ function renderDist(doc,sh,ov){ov=ov||{};let coX=null;const LCO=ov.lcol||{},LCf=
         if(isPlate(p)){doc.setFillColor(...soft(rgbH(m.color),.15));doc.setDrawColor(70,80,88);doc.setLineWidth(clw*.8);poly(pts,'FD');const st=1.2*k;if(st>=.45){doc.setDrawColor(120,130,138);doc.setLineWidth(clw*.5);hatch(pts,st,45);}return;}
         const wall=m.kind==='wall'||m.kind==='slab'||m.kind==='fill';doc.setFillColor(...LCp(p,wall?[235,232,225]:soft(rgbH(m.color),m.kind?.3:.15)));doc.setDrawColor(95,83,71);doc.setLineWidth(clw);poly(pts,'FD');
         if(wall){doc.setDrawColor(150,120,100);doc.setLineWidth(clw*.5);hatch(pts,1.1,45);}});
+      // etiquetas da folha também nas janelas de planta (nome das tesouras, TERÇA 01…, linhal)
+      if(r.axis==='top'){const fsL=(vp.N||50)>=125?4.6:5.5,onS=new Set(r.on.map(p=>p.id)),lab=(fp,t,col)=>{const xs_=fp.map(q=>q[0]),ys_=fp.map(q=>q[1]),x0=Math.min(...xs_),x1=Math.max(...xs_),y0=Math.min(...ys_),y1=Math.max(...ys_),hz=x1-x0>=y1-y0;
+          doc.setFont('helvetica','bold');doc.setFontSize(fsL);doc.setTextColor(...col);const tw=doc.getTextWidth?doc.getTextWidth(t):t.length*1.5;if(hz)doc.text(t,(x0+x1)/2-tw/2,y0-.6);else doc.text(t,x0-.6,(y0+y1)/2+tw/2,{angle:90});};
+        if(LB.terca)r.on.forEach(p=>{if(!p.terca)return;const n=TN.of(p);if(n)lab(sec(p),'TERÇA '+String(n).padStart(2,'0'),n===1?[20,20,20]:[215,120,10]);});
+        if(LB.lnh)lnhL.forEach(p=>{if(onS.has(p.id))lab(sec(p),'LINHAL '+sec_(mat(p.mat))+'MM',[20,20,20]);});
+        if(LB.tes)T.forEach(t=>{if(!t.ps.some(p=>onS.has(p.id)))return;const b=P(t.x1,t.y+t.th/2);doc.setFont('helvetica','bold');doc.setFontSize((vp.N||50)>=125?4.8:6);
+          if(t.name){doc.setTextColor(20);doc.text(t.name.toUpperCase(),b[0]-.5,b[1]+2.2,{align:'right'});}else{doc.setTextColor(200,30,30);doc.text('SEM NOME',b[0]-.5,b[1]+2.2,{align:'right'});}});}
       // cotas feitas no modelo nesta vista (tamanho de 1:50 levado para a escala da janela)
       if(vp.dims!==false){const f=50/(vp.N||50),sc=k/MF0/10*10,st=S.mdimStyle||{},fs0=(st.txt?st.txt/.3528:8)*f,dtx=(o,t)=>o.txt?String(o.txt).replace(/<>/g,t):t;doc.txTag&&doc.txTag('md');
         const STv=PDIM_ST,ms=S.mdimStyle||{};PDIM_ST={...ms};['gap','asz','exo','exe'].forEach(k2=>{if(ms[k2]!=null)PDIM_ST[k2]=ms[k2]*f;});
