@@ -378,7 +378,7 @@ td.n{text-align:right;font-family:var(--font-num)}
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script>
 // versão do EcoCAD (muda a cada atualização publicada)
-const APP_VER='2026.12.02-07';
+const APP_VER='2026.12.02-08';
 // ================= dados =================
 // Cada peça pertence a uma vista: top (planta), front (frontal, plano XZ) ou side (lateral, plano YZ).
 // Coordenadas da peça (x1,y1,x2,y2) são as do desenho 2D da sua vista (y da tela para baixo).
@@ -1323,7 +1323,7 @@ function makeRidges(c,talk,inner){const R=findRidges();
   return n;}
 
 // ---- CALHA: seção desenhada por dobras, corrida ao longo da parte baixa da água (calha de platibanda) ----
-const GUT_DEF={passa:20,apoio:'banzo',prof:'200@270; 280@0; 100@90; 20@180',nome:'Calha de platibanda',chapa:'Chapa galvanizada nº 24',esp:.065,lp:300,lmin:80,rec:10,tampa:20,folga:5};
+const GUT_DEF={passa:20,apoio:'banzo',prof:'200@270; 280@0; 100@90; 20@180',nome:'Calha de platibanda',chapa:'Chapa galvalume',esp:.065,lp:300,lmin:80,rec:10,tampa:20,folga:5};
 // "comprimento@direção" em mm e graus; 0 = para dentro do telhado, 90 = para cima, 180 = para a platibanda, 270 = para baixo
 // a 1ª dobra que desce é a que encosta na platibanda: o desenho é posicionado por ela (dobras antes dela ficam por cima da parede)
 function profAnchor(P){for(let i=1;i<P.length;i++){const dx=P[i][0]-P[i-1][0],dy=P[i][1]-P[i-1][1];if(dy<0&&Math.abs(dx)<Math.abs(dy)*.02)return P[i-1][0];}return Math.min(...P.map(q=>q[0]));}
@@ -1331,8 +1331,10 @@ function parseProf(t){const out=[[0,0]];String(t||'').split(/[;\n]+/).forEach(to
   const L=parseFloat(m[1])/10,a=parseFloat(m[2])*Math.PI/180,q=out[out.length-1];if(L>0)out.push([q[0]+L*Math.cos(a),q[1]+L*Math.sin(a)]);});return out;}
 const parseProfA=t=>{const P=parseProf(t),a=profAnchor(P);return P.map(q=>[q[0]-a,q[1]]);};
 const devOf=P=>{let d=0;for(let i=1;i<P.length;i++)d+=Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]);return d;};
+// chapa das calhas/rufos/pingadeiras: galvalume, sem o número da espessura no nome
+const chapaN=t=>String(t||'').replace(/galvanizada/ig,'galvalume').replace(/\s*n\s*[º°o]\.?\s*\d+/ig,'').replace(/\s{2,}/g,' ').trim();
 function gutMat(c){const id='gut_'+c.chapa.replace(/\W+/g,'_').toLowerCase()+'_'+Math.round(c.esp*1000);let m=S.mats.find(x=>x.id===id);
-  if(!m){m={id,name:`${c.nome||'Calha'} · ${c.chapa}`,b:1,h:c.esp,len:0,color:'#aeb6bb',kind:'gutter'};S.mats.push(m);renderMats();}else m.name=`${c.nome||'Calha'} · ${c.chapa}`;return m;}
+  if(!m){m={id,name:`${c.nome||'Calha'} · ${chapaN(c.chapa)}`,b:1,h:c.esp,len:0,color:'#aeb6bb',kind:'gutter'};S.mats.push(m);renderMats();}else m.name=`${c.nome||'Calha'} · ${chapaN(c.chapa)}`;return m;}
 // seção no plano (x, altura) do mundo
 const gutPts=p=>p.gut.pts;
 function gutFp(p){const P=gutPts(p),hs=P.map(q=>q[1]);return[[p.x1,-Math.max(...hs)],[p.x2,-Math.max(...hs)],[p.x2,-Math.min(...hs)],[p.x1,-Math.min(...hs)]];}
@@ -1371,7 +1373,7 @@ async function askGutter(h){const RL=roofLine(h),c=Object.assign({},GUT_DEF,S.gu
     <canvas id="gut-pv" width="440" height="210" style="width:440px;max-width:100%;height:auto;border:1px solid var(--line);border-radius:6px;background:var(--plan);display:block;margin:4px 0;cursor:pointer"></canvas>
     <div id="gut-ed" class="gut-ed"></div><p class="hint" id="gut-dev"></p>
     <label class="drow"><span>Nome</span><input name="nome" value="${esc(c.nome)}"></label>
-    <label class="drow"><span>Chapa / espessura (mm)</span><span><input name="chapa" value="${esc(c.chapa)}" style="width:170px"> <input name="esp" type="number" step="any" value="${fmmT(c.esp).replace(',','.')}" style="width:60px"></span></label>
+    <label class="drow"><span>Chapa / espessura (mm)</span><span><input name="chapa" value="${esc(chapaN(c.chapa))}" style="width:170px"> <input name="esp" type="number" step="any" value="${fmmT(c.esp).replace(',','.')}" style="width:60px"></span></label>
     <label class="drow"><span>Comprimento da peça / mínimo (mm)</span><span><input name="lp" type="number" step="100" value="${fmm(c.lp)}" style="width:80px"> / <input name="lmin" type="number" step="50" value="${fmm(c.lmin)}" style="width:80px"></span></label>
     <label class="drow"><span>Divisão das peças</span><select name="div"><option value="max" ${c.div!=='iguais'?'selected':''}>Comprimento máximo; a menor fica na ponta da platibanda</option><option value="iguais" ${c.div==='iguais'?'selected':''}>Todas do mesmo tamanho (comprimento único no telhado)</option></select></label>
     <label class="drow"><span>Recobrimento entre peças (mm)</span><input name="rec" type="number" step="10" value="${fmm(c.rec)}"></label>
@@ -1475,13 +1477,13 @@ function makeGutter(h,RL,c){const{T,regs}=roofRegions(RL),dir=Math.sign(RL.e[0])
 // rufo: encosta na face da parede do lado do telhado, a aba de baixo deitada sobre a telha (segue a inclinação se a parede vai junto com a água)
 // pingadeira: em cima da parede, com a parte de cima centrada na largura da parede
 const SHEET_DEF={
-  rufo:{prof:'150@270; 150@0; 20@270',nome:'Rufo',chapa:'Chapa galvanizada nº 24',esp:.065,lp:300,lmin:80,rec:10,tampa:0,div:'max',folga:1},
-  ping:{prof:'40@90; 200@0; 40@270',nome:'Pingadeira',chapa:'Chapa galvanizada nº 24',esp:.065,lp:300,lmin:80,rec:10,tampa:0,div:'max',folga:0}};
+  rufo:{prof:'150@270; 150@0; 20@270',nome:'Rufo',chapa:'Chapa galvalume',esp:.065,lp:300,lmin:80,rec:10,tampa:0,div:'max',folga:1},
+  ping:{prof:'40@90; 200@0; 40@270',nome:'Pingadeira',chapa:'Chapa galvalume',esp:.065,lp:300,lmin:80,rec:10,tampa:0,div:'max',folga:0}};
 // pingadeira: o trecho de cima (o mais alto e horizontal) centrado no eixo da parede, apoiado no topo
 function parsePing(t){const P=parseProf(t);let best=null;for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i];if(Math.abs(a[1]-b[1])<.01&&Math.abs(a[0]-b[0])>.5&&(!best||a[1]>best.y))best={y:a[1],xm:(a[0]+b[0])/2};}
   if(!best){const ys=P.map(q=>q[1]),xs=P.map(q=>q[0]);best={y:Math.max(...ys),xm:(Math.min(...xs)+Math.max(...xs))/2};}return P.map(q=>[q[0]-best.xm,q[1]-best.y]);}
 function sheetMat(c,tipo){const id='fl_'+tipo+'_'+c.chapa.replace(/\W+/g,'_').toLowerCase()+'_'+Math.round(c.esp*1000);let m=S.mats.find(x=>x.id===id);
-  const nm=`${c.nome||(tipo==='rufo'?'Rufo':'Pingadeira')} · ${c.chapa}`;if(!m){m={id,name:nm,b:1,h:c.esp,len:0,color:tipo==='rufo'?'#b9c2c7':'#c6cdd1',kind:'flash'};S.mats.push(m);renderMats();}else m.name=nm;return m;}
+  const nm=`${c.nome||(tipo==='rufo'?'Rufo':'Pingadeira')} · ${chapaN(c.chapa)}`;if(!m){m={id,name:nm,b:1,h:c.esp,len:0,color:tipo==='rufo'?'#b9c2c7':'#c6cdd1',kind:'flash'};S.mats.push(m);renderMats();}else m.name=nm;return m;}
 // geometria: caminho em planta (x1,y1)→(x2,y2), altura z→z2; perfil (u para dentro do telhado, v para cima) em p.sh.pts
 function shW(p,t,u,v){const dx=p.x2-p.x1,dy=p.y2-p.y1,A=p.sh.mA||p.sh.n,B=p.sh.mB||p.sh.n,n=[A[0]*(1-t)+B[0]*t,A[1]*(1-t)+B[1]*t];return[p.x1+dx*t+n[0]*u,p.y1+dy*t+n[1]*u,p.z+(zEnd(p)-p.z)*t+v];}
 function shCorners(p){const P=p.sh.pts,us=P.map(q=>q[0]),vs=P.map(q=>q[1]),out=[];[0,1].forEach(t=>[Math.min(...us),Math.max(...us)].forEach(u=>[Math.min(...vs),Math.max(...vs)].forEach(v=>out.push(shW(p,t,u,v)))));return out;}
@@ -1512,7 +1514,7 @@ async function askSheet(tipo,walls){const c=Object.assign({},SHEET_DEF[tipo],(S.
     <canvas id="gut-pv" width="440" height="210" style="width:440px;max-width:100%;height:auto;border:1px solid var(--line);border-radius:6px;background:var(--plan);display:block;margin:4px 0;cursor:pointer"></canvas>
     <div id="gut-ed" class="gut-ed"></div><p class="hint" id="gut-dev"></p>
     <label class="drow"><span>Nome</span><input name="nome" value="${esc(c.nome)}"></label>
-    <label class="drow"><span>Chapa / espessura (mm)</span><span><input name="chapa" value="${esc(c.chapa)}" style="width:170px"> <input name="esp" type="number" step="any" value="${fmmT(c.esp).replace(',','.')}" style="width:60px"></span></label>
+    <label class="drow"><span>Chapa / espessura (mm)</span><span><input name="chapa" value="${esc(chapaN(c.chapa))}" style="width:170px"> <input name="esp" type="number" step="any" value="${fmmT(c.esp).replace(',','.')}" style="width:60px"></span></label>
     <label class="drow"><span>Comprimento da peça / mínimo (mm)</span><span><input name="lp" type="number" step="100" value="${fmm(c.lp)}" style="width:80px"> / <input name="lmin" type="number" step="50" value="${fmm(c.lmin)}" style="width:80px"></span></label>
     <label class="drow"><span>Divisão das peças</span><select name="div"><option value="max" ${c.div!=='iguais'?'selected':''}>Comprimento máximo; a menor fica numa ponta</option><option value="iguais" ${c.div==='iguais'?'selected':''}>Todas do mesmo tamanho</option></select></label>
     <label class="drow"><span>Recobrimento entre peças (mm)</span><input name="rec" type="number" step="10" value="${fmm(c.rec)}"></label>
@@ -1873,7 +1875,7 @@ $('np-add').onclick=()=>{const w=parseFloat($('np-w').value),l=parseFloat($('np-
   if(S.mats.some(m=>m.plate&&Math.abs(m.h*10-w)<.05&&Math.abs(m.len*10-l)<.05&&Math.abs(m.b*10-t)<.005)){msg('Esse conector já está cadastrado.');return;}
   const m={id:'pl'+Date.now().toString(36),name:`GN ${w}×${l}`,b:toMod(t),h:toMod(w),len:toMod(l),color:'#a7b1b8',plate:true};
   S.mats.push(m);S.plate=m.id;['np-w','np-l'].forEach(i=>$(i).value='');save();renderPlates();msg(`Conector ${m.name} cadastrado. Use CN ou clique nele para aplicar.`,6000);};
-function renderMats(){
+function renderMats(){S.mats.forEach(m=>{if((m.kind==='gutter'||m.kind==='flash')&&/galvanizada|n\s*[º°o]\.?\s*\d/i.test(m.name||''))m.name=chapaN(m.name);});
   $('mats').innerHTML='';renderPlates();
   renderBuilds();
   S.mats.filter(m=>!m.plate&&!m.kind).forEach(m=>{
@@ -3583,7 +3585,7 @@ function renderDist(doc,sh,ov){ov=ov||{};let coX=null;const LCO=ov.lcol||{},LCf=
     TB.push([DH,[],null,{h:hh,draw:(x,y,w)=>{TWD[DH]=w;const n=nc(w),cw=w/n;doc.setDrawColor(40);doc.setLineWidth(.2);doc.setFillColor(236,234,226);doc.rect(x,y,w,5.4,'FD');doc.setFont('helvetica','bold');doc.setFontSize(7.5);doc.setTextColor(20);doc.text(DH,x+w/2,y+3.9,{align:'center'});
       GN.rows.forEach((r,i)=>{const cx=x+(i%n)*cw,cy=y+5.4+Math.floor(i/n)*CHh;doc.setDrawColor(40);doc.setLineWidth(.2);doc.rect(cx,cy,cw,CHh,'D');
         doc.setFont('helvetica','bold');doc.setFontSize(8);doc.setTextColor(25,75,120);doc.text(r.code,cx+1.5,cy+3.8);doc.setFontSize(5);doc.setTextColor(20);
-        doc.text(`${r.t} · DES. ${r.dev} MM · ${r.L} MM · ${un(r.q)}`,cx+1.5,cy+6.6);const mn=String(mat(r.p.mat).name||'').toUpperCase();doc.setFont('helvetica','normal');doc.setFontSize(4.6);doc.setTextColor(90);doc.text(mn.length>58?mn.slice(0,57)+'…':mn,cx+1.5,cy+8.9);
+        doc.text(`${r.t} · DES. ${r.dev} MM · ${r.L} MM · ${un(r.q)}`,cx+1.5,cy+6.6);const mn=chapaN(mat(r.p.mat).name).toUpperCase();doc.setFont('helvetica','normal');doc.setFontSize(4.6);doc.setTextColor(90);doc.text(mn.length>58?mn.slice(0,57)+'…':mn,cx+1.5,cy+8.9);
         const P=(r.p.gut?r.p.gut.pts:r.p.sh.pts)||[];if(P.length<2)return;const xs=P.map(q=>q[0]),ys=P.map(q=>q[1]),u0=Math.min(...xs),u1=Math.max(...xs),v0=Math.min(...ys),v1=Math.max(...ys);
         const ax=cx+7,ay=cy+13,aw=cw-14,ah=CHh-18,kk=Math.min(aw/Math.max(u1-u0,.1),ah/Math.max(v1-v0,.1)),ox=ax+(aw-(u1-u0)*kk)/2,oy=ay+(ah-(v1-v0)*kk)/2,Q=q=>[ox+(q[0]-u0)*kk,oy+(v1-q[1])*kk];
         const QQ=P.map(Q),gx=QQ.reduce((a,q)=>a+q[0],0)/QQ.length,gy=QQ.reduce((a,q)=>a+q[1],0)/QQ.length;doc.setDrawColor(25,75,120);doc.setLineWidth(.45);for(let j=1;j<QQ.length;j++)doc.line(QQ[j-1][0],QQ[j-1][1],QQ[j][0],QQ[j][1]);
