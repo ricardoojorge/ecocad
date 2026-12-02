@@ -378,7 +378,7 @@ td.n{text-align:right;font-family:var(--font-num)}
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script>
 // versão do EcoCAD (muda a cada atualização publicada)
-const APP_VER='2026.12.02-03';
+const APP_VER='2026.12.02-04';
 // ================= dados =================
 // Cada peça pertence a uma vista: top (planta), front (frontal, plano XZ) ou side (lateral, plano YZ).
 // Coordenadas da peça (x1,y1,x2,y2) são as do desenho 2D da sua vista (y da tela para baixo).
@@ -3520,6 +3520,12 @@ const TERCA_BAR=2500;
 function tercaStock(mm){if(!(mm>0))return 0;if(mm>TERCA_BAR+.5)return Math.round(mm);for(let n=40;n>=1;n--){const L=Math.floor(TERCA_BAR/n);if(L>=mm-1)return L;}return TERCA_BAR;}
 // terça e contraventamento saem da barra de 2,5 m
 const barPiece=p=>!!p.terca||(!mat(p.mat).kind&&!isPlate(p)&&layerOf(p).c==='ctv');
+// calhas (C01…), rufos (R01…) e pingadeiras (P01…): peças iguais (tipo, desenvolvimento e comprimento de produção) têm o mesmo número
+function galvNums(){const PL=prodLens(),g=new Map(),kOf=p=>{const it=p.gut?['CALHA','C',PL.get(p.id)??p.gut.cut,p.gut.dev]:p.sh&&!p.sh.part?(p.sh.tipo==='rufo'?['RUFO','R']:['PINGADEIRA','P']).concat([PL.get(p.id)??p.sh.cut,p.sh.dev]):null;
+    return it?{t:it[0],pre:it[1],L:Math.round(it[2]*10),dev:Math.round(it[3]*10),k:it[0]+'|'+Math.round(it[3]*10)+'|'+Math.round(it[2]*10)}:null;};
+  S.pieces.forEach(p=>{const o=kOf(p);if(!o)return;const r=g.get(o.k)||{...o,q:0};r.q++;g.set(o.k,r);});
+  const ORD={CALHA:0,RUFO:1,PINGADEIRA:2},rows=[...g.values()].sort((a,b)=>ORD[a.t]-ORD[b.t]||b.dev-a.dev||b.L-a.L),cnt={};rows.forEach(r=>{cnt[r.pre]=(cnt[r.pre]||0)+1;r.code=r.pre+String(cnt[r.pre]).padStart(2,'0');});
+  const by=new Map(rows.map(r=>[r.k,r.code]));return{rows,of:p=>{const o=kOf(p);return o?by.get(o.k):null;}};}
 function tercaNums(){const sec=m=>`${fmm(Math.min(m.b,m.h))}X${fmm(Math.max(m.b,m.h))}`,g=new Map();S.pieces.forEach(p=>{if(!p.terca)return;const m=mat(p.mat),L=tercaStock(len3(p)*10),k=sec(m)+'|'+L;const o=g.get(k)||{sec:sec(m),L,q:0};o.q++;g.set(k,o);});
   const rows=[...g.values()].sort((a,b)=>b.L-a.L||a.sec.localeCompare(b.sec));rows.forEach((r,i)=>r.n=i+1);const by=new Map(rows.map(r=>[r.sec+'|'+r.L,r.n]));
   return{rows,of:p=>p.terca?by.get(sec(mat(p.mat))+'|'+tercaStock(len3(p)*10)):null};}
@@ -3569,8 +3575,7 @@ function renderDist(doc,sh,ov){ov=ov||{};let coX=null;const LCO=ov.lcol||{},LCf=
   if(tiles.length){const TL=tileLegend(),rows=[...TL.values()].sort((a,b)=>a.n-b.n).map(it=>[{sw:it.col},String(it.n).padStart(2,'0'),`TELHA ${it.L}MM${it.r?' COM RECORTE':''}`,un(it.q)]);
     const rg=new Map();S.pieces.filter(p=>mat(p.mat).kind==='ridge').forEach(p=>rg.set(p.mat,(rg.get(p.mat)||0)+1));rg.forEach((q,id)=>rows.push(['','',String(mat(id).name).toUpperCase(),un(q)]));
     TB.push(['QUANTITATIVO DE TELHAS',rows,[.12,.1,.5,.28]]);}
-  const PL=prodLens(),flash=new Map();S.pieces.forEach(p=>{const it=p.gut?['CALHA',PL.get(p.id)??p.gut.cut,p.gut.dev]:p.sh&&!p.sh.part?[p.sh.tipo==='rufo'?'RUFO':'PINGADEIRA',PL.get(p.id)??p.sh.cut,p.sh.dev]:null;if(!it)return;const key=`${it[0]} DES. ${Math.round(it[2]*10)}MM X ${Math.round(it[1]*10)}MM`;flash.set(key,(flash.get(key)||0)+1);});
-  if(flash.size&&ov.cal!==false)TB.push(['CALHAS, RUFOS E PINGADEIRAS',[...flash].sort().map(([k_,q])=>[k_,un(q)]),[.72,.28]]);
+  const GN=galvNums();if(GN.rows.length&&ov.cal!==false)TB.push(['CALHAS, RUFOS E PINGADEIRAS',GN.rows.map(r=>[r.code,`${r.t} DES. ${r.dev}MM X ${r.L}MM`,un(r.q)]),[.12,.6,.28]]);
   // espaço: as tabelas ocupam o pé da folha em duas colunas (a da direita para no carimbo); o resto fica para planta e corte
   // tabela: células vazias à esquerda se juntam à seguinte (texto encosta à esquerda); texto que não cabe quebra em linhas
   const TBL_LH=2.6,TABW=ov.tabw||{},TWD={};
@@ -3612,9 +3617,8 @@ function renderDist(doc,sh,ov){ov=ov||{};let coX=null;const LCO=ov.lcol||{},LCf=
     if(LB.tel&&it){const cx=fp.reduce((a,q)=>a+q[0],0)/fp.length,cy=fp.reduce((a,q)=>a+q[1],0)/fp.length;LBL.push({circ:it.n,cx,cy});}});
   if(onC('cum'))S.pieces.filter(p=>mat(p.mat).kind==='ridge'&&!hidP(p)).forEach(p=>{doc.setFillColor(...LCf('cum',[215,215,212]));doc.setDrawColor(90);doc.setLineWidth(.1);poly(fpP(p),'FD');});
   gD.forEach(g=>{const fp=fpP(g);doc.setFillColor(...LCf('cal',[232,243,250]));doc.setDrawColor(90);doc.setLineWidth(.2);poly(fp,'FD');});
-  if(LB.cal){const gl=new Map();gD.forEach(g=>{const R=g.gut.R;if(R&&!gl.has(R.id))gl.set(R.id,R);});
-    gl.forEach(R=>{const a=P(R.xm,R.ya),b=P(R.xm,R.yb),cy=(a[1]+b[1])/2;doc.setFont('helvetica','bold');doc.setFontSize(6);doc.setTextColor(30);doc.text('CALHA',a[0]+1,cy+4,{angle:90});});}
-  S.pieces.filter(p=>p.sh&&!p.sh.part&&!hidP(p)).forEach(p=>{const c0=LCp(p,[226,234,240]);doc.setFillColor(...c0);doc.setDrawColor(...(LCO[layerOf(p).c]?dk(c0):[80,95,110]));doc.setLineWidth(.12);poly(fpP(p),'FD');});
+  const GNp=galvNums(),GCOL=[25,75,120];if(LB.cal)gD.forEach(g=>{const c=GNp.of(g);if(c)along(fpP(g),c,GCOL,N>=125?4.6:5.5);});
+  S.pieces.filter(p=>p.sh&&!p.sh.part&&!hidP(p)).forEach(p=>{const c0=LCp(p,[226,234,240]);doc.setFillColor(...c0);doc.setDrawColor(...(LCO[layerOf(p).c]?dk(c0):[80,95,110]));doc.setLineWidth(.12);poly(fpP(p),'FD');if(LB.cal){const c=GNp.of(p);if(c)along(fpP(p),c,GCOL,N>=125?4.6:5.5);}});
   {const c0=LCf('ctv',null);doc.setDrawColor(...(c0?dk(c0):[220,30,60]));doc.setFillColor(...(c0||[250,215,220]));}doc.setLineWidth(.15);cD.forEach(p=>poly(fpP(p),'FD'));
   const TKEY=t=>Math.min(...t.ps.map(p=>p.id)),TK=new Map(T.map(t=>[TKEY(t),t])),manT=new Set(UD.filter(u=>u.kind==='tname').map(u=>u.tk));
   if(onC('tes'))T.forEach(t=>{if(t.ps.every(p=>hidP(p)))return;t.ps.forEach(p=>{doc.setFillColor(...LCf('tes',soft(rgbH(mat(p.mat).color),.1)));doc.setDrawColor(70,45,20);doc.setLineWidth(.12);poly(fpP(p),'FD');});if(!LB.tes||manT.has(TKEY(t)))return;const b=P(t.x1,t.y+t.th/2);
@@ -3703,6 +3707,7 @@ function renderDist(doc,sh,ov){ov=ov||{};let coX=null;const LCO=ov.lcol||{},LCf=
         if(LB.tel){const rr=(vp.N||50)>=125?1.3:1.7;r.on.forEach(p=>{if(mat(p.mat).kind!=='tile')return;const it=TLG.get(tileKey(p));if(!it)return;const fp=sec(p),cx=fp.reduce((a,q)=>a+q[0],0)/fp.length,cy=fp.reduce((a,q)=>a+q[1],0)/fp.length,pts=[];
           for(let i=0;i<20;i++){const a=i/20*2*Math.PI;pts.push([cx+Math.cos(a)*rr,cy+Math.sin(a)*rr]);}doc.setFillColor(255,255,255);doc.setDrawColor(40);doc.setLineWidth(.12);poly(pts,'FD');
           doc.setFont('helvetica','bold');doc.setFontSize((vp.N||50)>=125?4.2:5.2);doc.setTextColor(20);doc.text(String(it.n).padStart(2,'0'),cx,cy+rr*.42,{align:'center'});});}
+        if(LB.cal){const GNv=galvNums();r.on.forEach(p=>{const c=GNv.of(p);if(c)lab(sec(p),c,[25,75,120]);});}
         if(LB.terca)r.on.forEach(p=>{if(!p.terca)return;const n=TN.of(p);if(n)lab(sec(p),'TERÇA '+String(n).padStart(2,'0'),n===1?[20,20,20]:[215,120,10]);});
         if(LB.lnh)lnhL.forEach(p=>{if(onS.has(p.id))lab(sec(p),'LINHAL '+sec_(mat(p.mat))+'MM',[20,20,20]);});
         if(LB.tes)T.forEach(t=>{if(!t.ps.some(p=>onS.has(p.id)))return;const b=P(t.x1,t.y+t.th/2);doc.setFont('helvetica','bold');doc.setFontSize((vp.N||50)>=125?4.8:6);
@@ -3899,7 +3904,7 @@ const SHEET_TEMAS={galv:{nome:'Galvanizados',titulo:'DISTRIBUIÇÃO DE GALVANIZA
   telh:{nome:'Telhas',titulo:'PAGINAÇÃO DE TELHAS',on:['par','tel','cum'],lbl:['tel']},
   livre:{nome:'Folha',titulo:'PLANTA',on:['par','tes','mad','terca','ctv','lnh','tel','cum','cal','ruf','png'],lbl:['tes']}};
 const LAY_COL_DEF={tes:'#d9b27c',mad:'#c9a36e',terca:'#debe8c',ctv:'#fad7dc',lnh:'#f0cd9b',par:'#eeece6',laj:'#e6e6e6',eng:'#d0d0d0',cum:'#d7d7d4',cal:'#e8f3fa',ruf:'#e2eaf0',png:'#e2eaf0',out:'#dddddd'};
-const SHEET_LBL=[['tes','Nomes das tesouras'],['terca','TERÇA 01, 02…'],['lnh','LINHAL'],['tel','Números das telhas'],['cal','CALHA']];
+const SHEET_LBL=[['tes','Nomes das tesouras'],['terca','TERÇA 01, 02…'],['lnh','LINHAL'],['tel','Números das telhas'],['cal','Calhas, rufos e pingadeiras (C01, R01, P01…)']];
 // liga/desliga uma layer inteira: as sublayers dela (ex.: telhas por comprimento, vindas do modelo) seguem a escolha
 const layOnUI=(o,k)=>!!o&&!o[k]&&!Object.keys(o).some(x=>x.startsWith(k+'|')&&o[x])||!o;
 function layTog(o,k,off){Object.keys(o).forEach(x=>{if(x.startsWith(k+'|'))delete o[x];});if(off)o[k]=true;else delete o[k];}
