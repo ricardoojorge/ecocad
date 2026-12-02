@@ -378,7 +378,7 @@ td.n{text-align:right;font-family:var(--font-num)}
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script>
 // versão do EcoCAD (muda a cada atualização publicada)
-const APP_VER='2026.12.02-09';
+const APP_VER='2026.12.02-10';
 // ================= dados =================
 // Cada peça pertence a uma vista: top (planta), front (frontal, plano XZ) ou side (lateral, plano YZ).
 // Coordenadas da peça (x1,y1,x2,y2) são as do desenho 2D da sua vista (y da tela para baixo).
@@ -3592,7 +3592,9 @@ function renderDist(doc,sh,ov){ov=ov||{};let coX=null;const LCO=ov.lcol||{},LCf=
         doc.setFont('helvetica','bold');doc.setFontSize(5.5);doc.setTextColor(190,30,45);
         // cada medida encostada na própria dobra, alinhada com ela e do lado de fora; se encostar em outra, afasta
         const placed=[],th_=5.5*.3528*.72;for(let j=1;j<P.length;j++){const a=QQ[j-1],b=QQ[j],L=Math.round(Math.hypot(P[j][0]-P[j-1][0],P[j][1]-P[j-1][1])*10);if(!L)continue;const mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2,dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy)||1;let nx=-dy/l,ny=dx/l;
-          if((mx-gx)*nx+(my-gy)*ny<0){nx=-nx;ny=-ny;}let ang=Math.atan2(-dy,dx)*180/Math.PI;if(ang>90.01)ang-=180;if(ang<=-89.99)ang+=180;const ar=ang*Math.PI/180,ux=Math.cos(ar),uy=-Math.sin(ar),upx=-Math.sin(ar),upy=-Math.cos(ar),t=String(L),tw=doc.getTextWidth?doc.getTextWidth(t):t.length*1.2;
+          // lado de fora da dobra: o contrário de onde estão as dobras vizinhas (no gancho da ponta, o número fica do lado de fora do gancho)
+          {let sg=0;[QQ[j-2],QQ[j+1]].forEach(q=>{if(!q)return;const d=(q[0]-mx)*nx+(q[1]-my)*ny;if(Math.abs(d)>.05)sg+=Math.sign(d);});if(sg>0||(sg===0&&(mx-gx)*nx+(my-gy)*ny<0)){nx=-nx;ny=-ny;}}
+          let ang=Math.atan2(-dy,dx)*180/Math.PI;if(ang>90.01)ang-=180;if(ang<=-89.99)ang+=180;const ar=ang*Math.PI/180,ux=Math.cos(ar),uy=-Math.sin(ar),upx=-Math.sin(ar),upy=-Math.cos(ar),t=String(L),tw=doc.getTextWidth?doc.getTextWidth(t):t.length*1.2;
           const up=nx*upx+ny*upy>0,box=o=>{const bx=mx+nx*o-(up?0:upx*th_),by=my+ny*o-(up?0:upy*th_),cx_=bx+upx*th_/2,cy_=by+upy*th_/2,ex=Math.abs(ux)*tw/2+Math.abs(upx)*th_/2,ey=Math.abs(uy)*tw/2+Math.abs(upy)*th_/2;return{bx,by,x0:cx_-ex,x1:cx_+ex,y0:cy_-ey,y1:cy_+ey};};
           let o=.9,B=box(o);for(let k_=0;k_<6&&placed.some(q=>q.x0<B.x1+.3&&B.x0<q.x1+.3&&q.y0<B.y1+.3&&B.y0<q.y1+.3);k_++){o+=th_*.9;B=box(o);}placed.push(B);doc.text(t,B.bx,B.by,{angle:ang,align:'center'});}});return y+hh(w);}}]);}
   // espaço: as tabelas ocupam o pé da folha em duas colunas (a da direita para no carimbo); o resto fica para planta e corte
