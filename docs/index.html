@@ -378,7 +378,7 @@ td.n{text-align:right;font-family:var(--font-num)}
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script>
 // versão do EcoCAD (muda a cada atualização publicada)
-const APP_VER='2026.12.02-06';
+const APP_VER='2026.12.02-07';
 // ================= dados =================
 // Cada peça pertence a uma vista: top (planta), front (frontal, plano XZ) ou side (lateral, plano YZ).
 // Coordenadas da peça (x1,y1,x2,y2) são as do desenho 2D da sua vista (y da tela para baixo).
@@ -3523,7 +3523,7 @@ const barPiece=p=>!!p.terca||(!mat(p.mat).kind&&!isPlate(p)&&layerOf(p).c==='ctv
 // calhas (C01…), rufos (R01…) e pingadeiras (P01…): peças iguais (tipo, desenvolvimento e comprimento de produção) têm o mesmo número
 function galvNums(){const PL=prodLens(),g=new Map(),kOf=p=>{const it=p.gut?['CALHA','C',PL.get(p.id)??p.gut.cut,p.gut.dev]:p.sh&&!p.sh.part?(p.sh.tipo==='rufo'?['RUFO','R']:['PINGADEIRA','P']).concat([PL.get(p.id)??p.sh.cut,p.sh.dev]):null;
     return it?{t:it[0],pre:it[1],L:Math.round(it[2]*10),dev:Math.round(it[3]*10),k:it[0]+'|'+Math.round(it[3]*10)+'|'+Math.round(it[2]*10)}:null;};
-  S.pieces.forEach(p=>{const o=kOf(p);if(!o)return;const r=g.get(o.k)||{...o,q:0};r.q++;g.set(o.k,r);});
+  S.pieces.forEach(p=>{const o=kOf(p);if(!o)return;const r=g.get(o.k)||{...o,q:0,p};r.q++;g.set(o.k,r);});
   const ORD={CALHA:0,RUFO:1,PINGADEIRA:2},rows=[...g.values()].sort((a,b)=>ORD[a.t]-ORD[b.t]||b.dev-a.dev||b.L-a.L),cnt={};rows.forEach(r=>{cnt[r.pre]=(cnt[r.pre]||0)+1;r.code=r.pre+String(cnt[r.pre]).padStart(2,'0');});
   const by=new Map(rows.map(r=>[r.k,r.code]));return{rows,of:p=>{const o=kOf(p);return o?by.get(o.k):null;}};}
 function tercaNums(){const sec=m=>`${fmm(Math.min(m.b,m.h))}X${fmm(Math.max(m.b,m.h))}`,g=new Map();S.pieces.forEach(p=>{if(!p.terca)return;const m=mat(p.mat),L=tercaStock(len3(p)*10),k=sec(m)+'|'+L;const o=g.get(k)||{sec:sec(m),L,q:0};o.q++;g.set(k,o);});
@@ -3578,6 +3578,18 @@ function renderDist(doc,sh,ov){ov=ov||{};let coX=null;const LCO=ov.lcol||{},LCf=
     const rg=new Map();S.pieces.filter(p=>mat(p.mat).kind==='ridge').forEach(p=>rg.set(p.mat,(rg.get(p.mat)||0)+1));rg.forEach((q,id)=>rows.push(['','',String(mat(id).name).toUpperCase(),un(q)]));
     TB.push(['QUANTITATIVO DE TELHAS',rows,[.12,.1,.5,.28]]);}
   const GN=galvNums();if(GN.rows.length&&ov.cal!==false)TB.push(['CALHAS, RUFOS E PINGADEIRAS',GN.rows.map(r=>[r.code,`${r.t} DES. ${r.dev}MM X ${r.L}MM`,un(r.q)]),[.12,.6,.28]]);
+  // desenho de cada peça para a produção (seção com as medidas de cada dobra), em grade
+  if(GN.rows.length&&ov.det){const DH='DESENHO DAS PEÇAS (PRODUÇÃO)',CHh=44,nc=w=>Math.max(1,Math.floor(w/48)),hh=w=>5.4+Math.ceil(GN.rows.length/nc(w))*CHh;
+    TB.push([DH,[],null,{h:hh,draw:(x,y,w)=>{TWD[DH]=w;const n=nc(w),cw=w/n;doc.setDrawColor(40);doc.setLineWidth(.2);doc.setFillColor(236,234,226);doc.rect(x,y,w,5.4,'FD');doc.setFont('helvetica','bold');doc.setFontSize(7.5);doc.setTextColor(20);doc.text(DH,x+w/2,y+3.9,{align:'center'});
+      GN.rows.forEach((r,i)=>{const cx=x+(i%n)*cw,cy=y+5.4+Math.floor(i/n)*CHh;doc.setDrawColor(40);doc.setLineWidth(.2);doc.rect(cx,cy,cw,CHh,'D');
+        doc.setFont('helvetica','bold');doc.setFontSize(8);doc.setTextColor(25,75,120);doc.text(r.code,cx+1.5,cy+3.8);doc.setFontSize(5);doc.setTextColor(20);
+        doc.text(`${r.t} · DES. ${r.dev} MM · ${r.L} MM · ${un(r.q)}`,cx+1.5,cy+6.6);const mn=String(mat(r.p.mat).name||'').toUpperCase();doc.setFont('helvetica','normal');doc.setFontSize(4.6);doc.setTextColor(90);doc.text(mn.length>58?mn.slice(0,57)+'…':mn,cx+1.5,cy+8.9);
+        const P=(r.p.gut?r.p.gut.pts:r.p.sh.pts)||[];if(P.length<2)return;const xs=P.map(q=>q[0]),ys=P.map(q=>q[1]),u0=Math.min(...xs),u1=Math.max(...xs),v0=Math.min(...ys),v1=Math.max(...ys);
+        const ax=cx+7,ay=cy+13,aw=cw-14,ah=CHh-18,kk=Math.min(aw/Math.max(u1-u0,.1),ah/Math.max(v1-v0,.1)),ox=ax+(aw-(u1-u0)*kk)/2,oy=ay+(ah-(v1-v0)*kk)/2,Q=q=>[ox+(q[0]-u0)*kk,oy+(v1-q[1])*kk];
+        const QQ=P.map(Q),gx=QQ.reduce((a,q)=>a+q[0],0)/QQ.length,gy=QQ.reduce((a,q)=>a+q[1],0)/QQ.length;doc.setDrawColor(25,75,120);doc.setLineWidth(.45);for(let j=1;j<QQ.length;j++)doc.line(QQ[j-1][0],QQ[j-1][1],QQ[j][0],QQ[j][1]);
+        doc.setFont('helvetica','bold');doc.setFontSize(5.5);doc.setTextColor(190,30,45);
+        for(let j=1;j<P.length;j++){const a=QQ[j-1],b=QQ[j],L=Math.round(Math.hypot(P[j][0]-P[j-1][0],P[j][1]-P[j-1][1])*10);if(!L)continue;const mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2,dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy)||1;let nx=-dy/l,ny=dx/l;
+          if((mx-gx)*nx+(my-gy)*ny<0){nx=-nx;ny=-ny;}const t=String(L),tw=doc.getTextWidth?doc.getTextWidth(t):t.length*1.2;doc.text(t,mx+nx*2.2-tw/2+(Math.abs(nx)>.7?Math.sign(nx)*tw/2:0),my+ny*2.2+.9);}});return y+hh(w);}}]);}
   // espaço: as tabelas ocupam o pé da folha em duas colunas (a da direita para no carimbo); o resto fica para planta e corte
   // tabela: células vazias à esquerda se juntam à seguinte (texto encosta à esquerda); texto que não cabe quebra em linhas
   const TBL_LH=2.6,TABW=ov.tabw||{},TWD={};
@@ -3589,7 +3601,7 @@ function renderDist(doc,sh,ov){ov=ov||{};let coX=null;const LCO=ov.lcol||{},LCf=
     const R_=rows.map(r=>{const cells=[];let pend=0;r.forEach((c,i)=>{const f=CW[i]||0;if(c===''&&i<r.length-1){pend+=f;return;}cells.push({c,w:f+pend,last:i===r.length-1&&r.length>1});pend=0;});
       cells.forEach(x=>{x.l=x.c&&typeof x.c==='object'?null:wrapT(x.c,x.w-3);});const h=Math.max(4.6,...cells.map(x=>x.l?x.l.length*TBL_LH+2:0));return{cells,h};});
     return{hl,hh,R:R_,h:hh+R_.reduce((a,r)=>a+r.h,0)};};
-  const tH=(r,t,w0)=>tbLay(TABW[t[0]]||w0,t[0],r,t[2]).h+4,CH=40;
+  const tH=(r,t,w0)=>t[3]?t[3].h(TABW[t[0]]||w0)+4:tbLay(TABW[t[0]]||w0,t[0],r,t[2]).h+4,TBX=(x,y,w,t)=>t[3]?t[3].draw(x,y,w):tb(x,y,w,t[0],t[1],t[2]),CH=40;
   // retrato: tabelas no pé da folha; paisagem: tabelas numa coluna à direita (duas se não couber), carimbo no canto de baixo
   const RW=118,yTL=M+14,sumH=TB.reduce((a,t)=>a+tH(t[1],t,(PW-ML-M-20)/2),0);let ncol=1;if(LAND){let h=yTL;TB.forEach(t=>{const hh=tH(t[1],t,RW-6);if(h+hh<=PH-M-CH-3)h+=hh;else ncol=2;});}
   const xR=LAND?PW-M-ncol*(RW+3)-3:PW-M,yT=LAND?PH-M-2:Math.min(PH-M-92,(2*(PH-M)-CH-8-sumH)/2-12);
@@ -3739,10 +3751,10 @@ function renderDist(doc,sh,ov){ov=ov||{};let coX=null;const LCO=ov.lcol||{},LCf=
   if(LAND){wA=wB=RW-6;cB=PW-M-RW+3;cA=ncol>1?cB-RW-3:cB;y1=y2=yTL;B_('tit:quant');doc.setFont('helvetica','bold');doc.setFontSize(12);doc.setTextColor(20);doc.text('INFORMAÇÕES / QUANTITATIVO',cA,M+9);
     if(ov.div!==false){B_('moldura');doc.setDrawColor(30);doc.setLineWidth(.3);doc.line(xR,M,xR,PH-M);}
     // coluna da direita até o carimbo; o que não couber vai para a coluna da esquerda
-    TB.forEach(t=>{const[head,rows,cw]=t;B_('tab:'+head);const h=tH(rows,t,wB);if(y2+h<=PH-M-CH-3||ncol<2)y2=tb(cB,y2,TABW[head]||wB,head,rows,cw)+4;else y1=tb(cA,y1,TABW[head]||wA,head,rows,cw)+4;});if(ncol<2)y1=y2;}
+    TB.forEach(t=>{const[head,rows,cw]=t;B_('tab:'+head);const h=tH(rows,t,wB);if(y2+h<=PH-M-CH-3||ncol<2)y2=TBX(cB,y2,TABW[head]||wB,t)+4;else y1=TBX(cA,y1,TABW[head]||wA,t)+4;});if(ncol<2)y1=y2;}
   else{doc.setFont('helvetica','bold');doc.setFontSize(12);doc.setTextColor(20);B_('tit:quant');doc.text('INFORMAÇÕES / QUANTITATIVO',ML+6,yT);
   cA=ML+6;wA=(PW-ML-M-20)/2;cB=cA+wA+8;wB=PW-M-6-cB;y1=yT+4;y2=yT+4;
-  TB.forEach(t=>{const[head,rows,cw]=t;B_('tab:'+head);const h=tH(rows,t,wA),fitsR=y2+h<=PH-M-CH-3;if(fitsR&&(y2<y1||y1+h>PH-M-3))y2=tb(cB,y2,TABW[head]||wB,head,rows,cw)+4;else y1=tb(cA,y1,TABW[head]||wA,head,rows,cw)+4;});}
+  TB.forEach(t=>{const[head,rows,cw]=t;B_('tab:'+head);const h=tH(rows,t,wA),fitsR=y2+h<=PH-M-CH-3;if(fitsR&&(y2<y1||y1+h>PH-M-3))y2=TBX(cB,y2,TABW[head]||wB,t)+4;else y1=TBX(cA,y1,TABW[head]||wA,t)+4;});}
   // ---------- carimbo ----------
   B_('carimbo');const cx0=LAND?(ncol>1?PW-M-RW:xR):cB-1,cw=LAND?PW-M-cx0:wB+6,cy0=PH-M-CH;doc.setDrawColor(30);doc.setLineWidth(.4);doc.setFillColor(255,255,255);doc.rect(cx0,cy0,cw,CH,'FD');
   const lw=38;doc.line(cx0+lw,cy0,cx0+lw,cy0+CH);
@@ -3922,7 +3934,7 @@ const curSheet=L=>L.sheets.find(f=>f.id===L.cur)||L.sheets[0];
 // numeração: folhas do jogo + uma folha de produção por tesoura matriz
 const nTrussSheets=()=>Object.keys(S.groups||{}).length;
 function sheetNo(L,f){const on=L.sheets.filter(x=>x.on),i=on.indexOf(f),N=on.length+nTrussSheets(),pad=v=>String(v).padStart(2,'0');return i<0?'—':pad(i+1)+'/'+pad(N);}
-function sheetOv(L,f){return{noAuto:!!f.noAuto,draft3d:!!(LAYOUT&&LAYOUT.draft3d),tabw:Object.fromEntries(Object.entries(L.blocks).filter(([k,v])=>k.startsWith('tab:')&&v&&v.w).map(([k,v])=>[k.slice(4),v.w])),div:L.div,lcol:L.lcol,vps:(L.vps||[]).filter(v=>!v.sh||v.sh===f.id).map(v=>v.layOwn?v:{...v,lay:vpSheetLay(v,f)}),ori:L.ori,style:L.style,planta:L.blocks.planta,corte:L.blocks.corte,dims:f.dims||{},udims:L.udims,lay:f.lay,lbl:f.lbl,cal:!!f.cal,clay:f.clay||null,titulo:f.titulo,folha:sheetNo(L,f),sheetId:f.id};}
+function sheetOv(L,f){return{det:f.det??(f.tema==='galv'),noAuto:!!f.noAuto,draft3d:!!(LAYOUT&&LAYOUT.draft3d),tabw:Object.fromEntries(Object.entries(L.blocks).filter(([k,v])=>k.startsWith('tab:')&&v&&v.w).map(([k,v])=>[k.slice(4),v.w])),div:L.div,lcol:L.lcol,vps:(L.vps||[]).filter(v=>!v.sh||v.sh===f.id).map(v=>v.layOwn?v:{...v,lay:vpSheetLay(v,f)}),ori:L.ori,style:L.style,planta:L.blocks.planta,corte:L.blocks.corte,dims:f.dims||{},udims:L.udims,lay:f.lay,lbl:f.lbl,cal:!!f.cal,clay:f.clay||null,titulo:f.titulo,folha:sheetNo(L,f),sheetId:f.id};}
 function goSheet(id){const L=LAYOUT?LAYOUT.L:layoutState('dist');L.cur=id;save();if(!LAYOUT){openLayout('dist',S.sheet||{});return;}LAYOUT.sel=LAYOUT.dim=null;LAYOUT.inVP=null;layoutBuild();layoutUI();layoutDraw();renderLTabs();lprompt();}
 // painel da folha atual + lista do jogo
 function sheetPanelHTML(){const L=LAYOUT.L,f=curSheet(L),G=new Set(S.pieces.map(p=>layerOf(p).c));
@@ -3930,6 +3942,7 @@ function sheetPanelHTML(){const L=LAYOUT.L,f=curSheet(L),G=new Set(S.pieces.map(
     <label class="drow"><span>Nome na aba</span><input id="sh-nome" value="${esc(f.nome)}" style="width:150px"></label>
     <label class="drow"><span>Título (carimbo)</span><input id="sh-tit" value="${esc(f.titulo)}" style="width:190px"></label>
     <label class="drow"><span>Tabela de calhas e rufos</span><input id="sh-cal" type="checkbox" ${f.cal?'checked':''}></label>
+    <label class="drow"><span>Desenho das peças de calha/rufo/pingadeira (produção)</span><input id="sh-det" type="checkbox" ${(f.det??(f.tema==='galv'))?'checked':''}></label>
     <label class="drow"><span>Cotas automáticas nesta folha</span><input id="sh-auto" type="checkbox" ${f.noAuto?'':'checked'}></label>
     ${L.sheets.length>1?`<div class="lay-act"><select id="sh-cpf">${L.sheets.filter(x=>x.id!==f.id).map(x=>`<option value="${x.id}">${esc(sheetNo(L,x).slice(0,2))} · ${esc(x.nome)}</option>`).join('')}</select><button class="pbtn" id="sh-cp" title="Troca as cotas desta folha pelas da folha escolhida (depois cada uma segue separada)">Copiar cotas</button></div>`:''}
     <p class="hint">Cada folha tem as suas cotas: o que você acrescenta, move ou apaga aqui não mexe nas outras folhas.</p>
@@ -3943,7 +3956,7 @@ function sheetPanelHTML(){const L=LAYOUT.L,f=curSheet(L),G=new Set(S.pieces.map(
     <div class="lay-act"><select id="sh-new">${Object.entries(SHEET_TEMAS).map(([k,t])=>`<option value="${k}">${esc(t.nome)}</option>`).join('')}</select><button class="pbtn" id="sh-add">+ Folha</button></div>
     <p class="hint">As folhas usam a mesma prancha: mover um bloco, uma janela ou uma cota muda todas. Cada folha muda só as layers, as etiquetas e o título.</p></div>`;}
 function bindSheetPanel(){const L=LAYOUT.L,f=curSheet(L),re=()=>{save();try{layoutBuild();}catch(e){console.error(e);msg('Erro ao redesenhar a folha: '+((e&&e.message)||e),10000);}layoutUI();layoutDraw();renderLTabs();},q=s=>$('lay-sheet').querySelectorAll(s);
-  $('sh-nome').onchange=e=>{f.nome=e.target.value.trim()||f.nome;re();};$('sh-tit').onchange=e=>{f.titulo=e.target.value.trim().toUpperCase();re();};$('sh-cal').onchange=e=>{f.cal=e.target.checked;re();};$('sh-auto').onchange=e=>{if(e.target.checked)delete f.noAuto;else f.noAuto=true;re();};
+  $('sh-nome').onchange=e=>{f.nome=e.target.value.trim()||f.nome;re();};$('sh-tit').onchange=e=>{f.titulo=e.target.value.trim().toUpperCase();re();};$('sh-cal').onchange=e=>{f.cal=e.target.checked;re();};$('sh-det').onchange=e=>{f.det=e.target.checked;re();};$('sh-auto').onchange=e=>{if(e.target.checked)delete f.noAuto;else f.noAuto=true;re();};
   if($('sh-cp'))$('sh-cp').onclick=()=>{const src=L.sheets.find(x=>x.id===$('sh-cpf').value);if(!src)return;f.dims=JSON.parse(JSON.stringify(src.dims||{}));if(src.noAuto)f.noAuto=true;else delete f.noAuto;
     L.udims=L.udims.filter(u=>u.sh!==f.id);let n=0;L.udims.filter(u=>u.sh===src.id).forEach(u=>{const c=JSON.parse(JSON.stringify(u));c.id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);c.sh=f.id;L.udims.push(c);n++;});re();msg(`Cotas copiadas da folha ${src.nome} (${n} acrescentada(s)). Agora cada folha segue separada.`,7000);};if($('sh-div'))$('sh-div').onchange=e=>{if(e.target.checked)delete L.div;else L.div=false;re();};
   q('[data-sl]').forEach(i=>i.onchange=()=>{layTog(f.lay,i.dataset.sl,!i.checked);re();});
