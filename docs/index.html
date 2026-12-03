@@ -378,7 +378,7 @@ td.n{text-align:right;font-family:var(--font-num)}
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script>
 // versão do EcoCAD (muda a cada atualização publicada)
-const APP_VER='2026.12.03-08';
+const APP_VER='2026.12.03-09';
 // ================= dados =================
 // Cada peça pertence a uma vista: top (planta), front (frontal, plano XZ) ou side (lateral, plano YZ).
 // Coordenadas da peça (x1,y1,x2,y2) são as do desenho 2D da sua vista (y da tela para baixo).
@@ -3969,6 +3969,10 @@ function sheetOv(L,f){return{bhid:f.bhid||{},thid:f.thid||{},det:f.det??(f.tema=
 function goSheet(id){const L=LAYOUT?LAYOUT.L:layoutState('dist');L.cur=id;save();if(!LAYOUT){openLayout('dist',S.sheet||{});return;}LAYOUT.sel=LAYOUT.dim=null;LAYOUT.inVP=null;layoutBuild();layoutUI();layoutDraw();renderLTabs();lprompt();}
 // painel da folha atual + lista do jogo
 function sheetPanelHTML(){const L=LAYOUT.L,f=curSheet(L),G=new Set(S.pieces.map(p=>layerOf(p).c));
+  const PL_HTML=`    <h4>Layers · Planta desta folha <span class="hint" style="font-weight:400">(a cor vale só na prancha, em todas as folhas)</span></h4><div class="lay-lyr">${LAYERS.filter(([k])=>G.has(k)).map(([k,nm])=>`<label><input type="checkbox" data-sl="${k}" ${layOnUI(f.lay,k)?'checked':''}> <span style="flex:1">${esc(nm)}</span>${k==='tel'||k==='con'?'':`<input type="color" data-lc="${k}" value="${(L.lcol||{})[k]||LAY_COL_DEF[k]||'#cccccc'}" title="Cor na prancha" style="width:26px;height:18px;padding:0;border:0;background:none">${(L.lcol||{})[k]?`<button class="pbtn" data-lcx="${k}" title="Voltar à cor padrão">↺</button>`:''}`}</label>`).join('')}</div>`,
+  CO_HTML=`    <h4>Layers · Corte desta folha</h4><label class="drow"><span>Iguais ao modelo</span><input id="sh-cm" type="checkbox" ${f.clay?'':'checked'}></label>
+    ${f.clay?`<div class="lay-lyr">${LAYERS.filter(([k])=>G.has(k)).map(([k,nm])=>`<label><input type="checkbox" data-sc="${k}" ${layOnUI(f.clay,k)?'checked':''}> ${esc(nm)}</label>`).join('')}</div>`:''}`,
+  VP_HTML=(L.vps||[]).filter(v=>(!v.sh||v.sh===f.id)&&!(v.not||[]).includes(f.id)).map(v=>`<h4>Layers · Janela ${esc(vpName(v))} <span class="hint" style="font-weight:400">(vale em todas as folhas onde ela aparece)</span></h4><div class="lay-lyr">${LAYERS.filter(([k])=>G.has(k)).map(([k,nm])=>`<label><input type="checkbox" data-vpl="${v.id}|${k}" ${layOnUI(v.lay||{},k)?'checked':''}> ${esc(nm)}</label>`).join('')}</div>`).join('');
   return`<div class="lay-blk"><b>Folha ${sheetNo(L,f)}</b>
     <label class="drow"><span>Nome na aba</span><input id="sh-nome" value="${esc(f.nome)}" style="width:150px"></label>
     <label class="drow"><span>Título (carimbo)</span><input id="sh-tit" value="${esc(f.titulo)}" style="width:190px"></label>
@@ -3980,22 +3984,22 @@ function sheetPanelHTML(){const L=LAYOUT.L,f=curSheet(L),G=new Set(S.pieces.map(
     ${L.sheets.length>1?`<div class="lay-act"><select id="sh-cpf">${L.sheets.filter(x=>x.id!==f.id).map(x=>`<option value="${x.id}">${esc(sheetNo(L,x).slice(0,2))} · ${esc(x.nome)}</option>`).join('')}</select><button class="pbtn" id="sh-cp" title="Troca as cotas desta folha pelas da folha escolhida (depois cada uma segue separada)">Copiar cotas</button></div>`:''}
     <p class="hint">Cada folha tem as suas cotas: o que você acrescenta, move ou apaga aqui não mexe nas outras folhas.</p>
     ${L.ori==='paisagem'?`<label class="drow"><span>Linha vertical da coluna de quantitativos <small class="hint">(todas as folhas)</small></span><input id="sh-div" type="checkbox" ${L.div===false?'':'checked'}></label>`:''}
-    <h4>Layers da planta nesta folha <span class="hint" style="font-weight:400">(a cor vale só na prancha, em todas as folhas)</span></h4><div class="lay-lyr">${LAYERS.filter(([k])=>G.has(k)).map(([k,nm])=>`<label><input type="checkbox" data-sl="${k}" ${layOnUI(f.lay,k)?'checked':''}> <span style="flex:1">${esc(nm)}</span>${k==='tel'||k==='con'?'':`<input type="color" data-lc="${k}" value="${(L.lcol||{})[k]||LAY_COL_DEF[k]||'#cccccc'}" title="Cor na prancha" style="width:26px;height:18px;padding:0;border:0;background:none">${(L.lcol||{})[k]?`<button class="pbtn" data-lcx="${k}" title="Voltar à cor padrão">↺</button>`:''}`}</label>`).join('')}</div>
+    ${(f.bhid||{}).planta?'':PL_HTML}
     <h4>Etiquetas automáticas</h4><div class="lay-lyr">${SHEET_LBL.map(([k,nm])=>`<label><input type="checkbox" data-sb="${k}" ${f.lbl[k]?'checked':''}> ${esc(nm)}</label>`).join('')}</div>
-    <h4>Layers do corte nesta folha</h4><label class="drow"><span>Iguais ao modelo</span><input id="sh-cm" type="checkbox" ${f.clay?'':'checked'}></label>
-    ${f.clay?`<div class="lay-lyr">${LAYERS.filter(([k])=>G.has(k)).map(([k,nm])=>`<label><input type="checkbox" data-sc="${k}" ${layOnUI(f.clay,k)?'checked':''}> ${esc(nm)}</label>`).join('')}</div>`:''}
+    ${(f.bhid||{}).corte?'':CO_HTML}
+    ${VP_HTML}
     <h4>Jogo de pranchas</h4><div class="lay-lyr">${L.sheets.map((x,i)=>`<label class="${x.id===f.id?'on':''}"><input type="checkbox" data-son="${x.id}" ${x.on?'checked':''}> <span data-sgo="${x.id}" style="cursor:pointer;flex:1">${esc(sheetNo(L,x))} · ${esc(x.nome)}</span>
       <button class="pbtn" data-sup="${x.id}" ${i?'':'disabled'} title="Subir">↑</button><button class="pbtn" data-sdel="${x.id}" title="Tirar do jogo">×</button></label>`).join('')}</div>
     <div class="lay-act"><select id="sh-new">${Object.entries(SHEET_TEMAS).map(([k,t])=>`<option value="${k}">${esc(t.nome)}</option>`).join('')}</select><button class="pbtn" id="sh-add">+ Folha</button></div>
-    <p class="hint">As folhas usam a mesma prancha: mover um bloco, uma janela ou uma cota muda todas. Cada folha muda só as layers, as etiquetas e o título.</p></div>`;}
+    <p class="hint">Planta e corte da folha: layers desta folha. Janelas (MVIEW): layers da própria janela, iguais em todas as folhas onde ela aparece.</p></div>`;}
 function bindSheetPanel(){const L=LAYOUT.L,f=curSheet(L),re=()=>{save();try{layoutBuild();}catch(e){console.error(e);msg('Erro ao redesenhar a folha: '+((e&&e.message)||e),10000);}layoutUI();layoutDraw();renderLTabs();},q=s=>$('lay-sheet').querySelectorAll(s);
-  $('sh-nome').onchange=e=>{f.nome=e.target.value.trim()||f.nome;re();};$('sh-tit').onchange=e=>{f.titulo=e.target.value.trim().toUpperCase();re();};$('sh-cal').onchange=e=>{f.cal=e.target.checked;re();};q('[data-bh]').forEach(i=>i.onchange=async()=>{const k=i.dataset.bh;if(i.checked){if(f.bhid)delete f.bhid[k];re();}else{i.checked=true;await partRemove(k);}});q('[data-tb]').forEach(i=>i.onchange=async()=>{const h=i.dataset.tb;if(i.checked){if(f.thid){delete f.thid[h];}re();}else{i.checked=true;await tabRemove([h]);}});$('sh-det').onchange=e=>{f.det=e.target.checked;re();};$('sh-auto').onchange=e=>{if(e.target.checked)delete f.noAuto;else f.noAuto=true;re();};
+  $('sh-nome').onchange=e=>{f.nome=e.target.value.trim()||f.nome;re();};$('sh-tit').onchange=e=>{f.titulo=e.target.value.trim().toUpperCase();re();};$('sh-cal').onchange=e=>{f.cal=e.target.checked;re();};q('[data-bh]').forEach(i=>i.onchange=async()=>{const k=i.dataset.bh;if(i.checked){if(f.bhid)delete f.bhid[k];re();}else{i.checked=true;await partRemove(k);}});q('[data-tb]').forEach(i=>i.onchange=async()=>{const h=i.dataset.tb;if(i.checked){if(f.thid){delete f.thid[h];}re();}else{i.checked=true;await tabRemove([h]);}});$('sh-det').onchange=e=>{f.det=e.target.checked;re();};q('[data-vpl]').forEach(i=>i.onchange=()=>{const[vid,k]=i.dataset.vpl.split('|'),v=L.vps.find(x=>x.id===vid);if(!v)return;v.lay=v.lay||{};v.layOwn=true;layTog(v.lay,k,!i.checked);re();});$('sh-auto').onchange=e=>{if(e.target.checked)delete f.noAuto;else f.noAuto=true;re();};
   if($('sh-cp'))$('sh-cp').onclick=()=>{const src=L.sheets.find(x=>x.id===$('sh-cpf').value);if(!src)return;f.dims=JSON.parse(JSON.stringify(src.dims||{}));if(src.noAuto)f.noAuto=true;else delete f.noAuto;
     L.udims=L.udims.filter(u=>u.sh!==f.id);let n=0;L.udims.filter(u=>u.sh===src.id).forEach(u=>{const c=JSON.parse(JSON.stringify(u));c.id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);c.sh=f.id;L.udims.push(c);n++;});re();msg(`Cotas copiadas da folha ${src.nome} (${n} acrescentada(s)). Agora cada folha segue separada.`,7000);};if($('sh-div'))$('sh-div').onchange=e=>{if(e.target.checked)delete L.div;else L.div=false;re();};
   q('[data-sl]').forEach(i=>i.onchange=()=>{layTog(f.lay,i.dataset.sl,!i.checked);re();});
   q('[data-lc]').forEach(i=>i.onchange=()=>{L.lcol=L.lcol||{};L.lcol[i.dataset.lc]=i.value;re();});q('[data-lcx]').forEach(b=>b.onclick=e=>{e.preventDefault();delete L.lcol[b.dataset.lcx];if(!Object.keys(L.lcol).length)delete L.lcol;re();});
   q('[data-sb]').forEach(i=>i.onchange=()=>{if(i.checked)f.lbl[i.dataset.sb]=true;else delete f.lbl[i.dataset.sb];re();});
-  $('sh-cm').onchange=e=>{if(e.target.checked)delete f.clay;else f.clay={...(S.layOff||{})};re();};q('[data-sc]').forEach(i=>i.onchange=()=>{f.clay=f.clay||{};layTog(f.clay,i.dataset.sc,!i.checked);re();});
+  if($('sh-cm'))$('sh-cm').onchange=e=>{if(e.target.checked)delete f.clay;else f.clay={...(S.layOff||{})};re();};q('[data-sc]').forEach(i=>i.onchange=()=>{f.clay=f.clay||{};layTog(f.clay,i.dataset.sc,!i.checked);re();});
   q('[data-son]').forEach(i=>i.onchange=()=>{const x=L.sheets.find(y=>y.id===i.dataset.son);x.on=i.checked;if(!x.on&&x.id===L.cur){const nx=L.sheets.find(y=>y.on);if(nx)L.cur=nx.id;}re();});
   q('[data-sgo]').forEach(sp=>sp.onclick=e=>{e.preventDefault();goSheet(sp.dataset.sgo);});
   q('[data-sup]').forEach(b=>b.onclick=e=>{e.preventDefault();const i=L.sheets.findIndex(y=>y.id===b.dataset.sup);if(i>0){const t=L.sheets[i];L.sheets[i]=L.sheets[i-1];L.sheets[i-1]=t;}re();});
