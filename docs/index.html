@@ -378,7 +378,7 @@ td.n{text-align:right;font-family:var(--font-num)}
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script>
 // versão do EcoCAD (muda a cada atualização publicada)
-const APP_VER='2026.12.03-01';
+const APP_VER='2026.12.03-02';
 // ================= dados =================
 // Cada peça pertence a uma vista: top (planta), front (frontal, plano XZ) ou side (lateral, plano YZ).
 // Coordenadas da peça (x1,y1,x2,y2) são as do desenho 2D da sua vista (y da tela para baixo).
@@ -3642,7 +3642,10 @@ function renderDist(doc,sh,ov){ov=ov||{};let coX=null;const LCO=ov.lcol||{},LCf=
   const GNp=galvNums(),GCOL=[25,75,120];if(LB.cal)gD.forEach(g=>{const c=GNp.of(g);if(c)along(fpP(g),c,GCOL,N>=125?4.6:5.5,1);});
   S.pieces.filter(p=>p.sh&&!p.sh.part&&!hidP(p)).forEach(p=>{const c0=LCp(p,[226,234,240]);doc.setFillColor(...c0);doc.setDrawColor(...(LCO[layerOf(p).c]?dk(c0):[80,95,110]));doc.setLineWidth(.12);poly(fpP(p),'FD');if(LB.cal){const c=GNp.of(p);if(c)along(fpP(p),c,GCOL,N>=125?4.6:5.5,1);}});
   {const c0=LCf('ctv',null);doc.setDrawColor(...(c0?dk(c0):[220,30,60]));doc.setFillColor(...(c0||[250,215,220]));}doc.setLineWidth(.15);cD.forEach(p=>poly(fpP(p),'FD'));
-  const TKEY=t=>Math.min(...t.ps.map(p=>p.id)),TK=new Map(T.map(t=>[TKEY(t),t])),manT=new Set(UD.filter(u=>u.kind==='tname').map(u=>u.tk));
+  const TKEY=t=>Math.min(...t.ps.map(p=>p.id)),TK=new Map(T.map(t=>[TKEY(t),t])),manT=new Set();
+  // nome posto à mão (NOMEAR): liga à tesoura certa — pela peça (o id guardado), senão pelo plano e pela posição
+  UD.forEach(u=>{if(u.kind!=='tname'||TK.has(u.tk))return;let t=T.find(x=>x.ps.some(p=>p.id===u.tk));if(!t&&u.p){let bd=40;T.forEach(x=>{const d=Math.abs(x.y-u.p[1]);if(d<bd&&u.p[0]>=Math.min(x.x0,x.x1)-30&&u.p[0]<=Math.max(x.x0,x.x1)+30){bd=d;t=x;}});}if(t)u.tk=TKEY(t);});
+  UD.forEach(u=>{if(u.kind==='tname'&&u.blk==='planta')manT.add(u.tk);});
   if(onC('tes'))T.forEach(t=>{if(t.ps.every(p=>hidP(p)))return;t.ps.forEach(p=>{doc.setFillColor(...LCf('tes',soft(rgbH(mat(p.mat).color),.1)));doc.setDrawColor(70,45,20);doc.setLineWidth(.12);poly(fpP(p),'FD');});if(!LB.tes||manT.has(TKEY(t)))return;const b=P(t.x1,t.y+t.th/2);
     doc.setFont('helvetica','bold');doc.setFontSize(N>=125?4.8:6);doc.txTag&&doc.txTag('tr:'+(t.gid||'')+':'+t.ps[0].id);if(t.name){doc.setTextColor(20);doc.text(t.name.toUpperCase(),b[0]-.5,b[1]+2.2,{align:'right'});}else{doc.setTextColor(200,30,30);doc.text('SEM NOME',b[0]-.5,b[1]+2.2,{align:'right'});}doc.txTag&&doc.txTag(null);});
   if(onC('lnh'))lnhL.filter(p=>!hidP(p)).forEach(p=>{const fp=fpP(p),c0=LCf('lnh',null);doc.setFillColor(...(c0||[240,205,155]));doc.setDrawColor(...(c0?dk(c0):[120,80,40]));doc.setLineWidth(.1);poly(fp,'FD');if(LB.lnh)along(fp,'LINHAL '+sec_(mat(p.mat))+'MM',[20,20,20],N>=125?4.6:5.5);});
@@ -3672,7 +3675,11 @@ function renderDist(doc,sh,ov){ov=ov||{};let coX=null;const LCO=ov.lcol||{},LCf=
   chain(xs,(u,v)=>[P(v,by0),P(u,by0)],-8,'pl:cima:');DIM('pl:cima:total',P(bx1,by0),P(bx0,by0),-16,mmTxt(bx1-bx0));chain(xs,(u,v)=>[P(v,by1),P(u,by1)],8,'pl:baixo:');DIM('pl:baixo:total',P(bx1,by1),P(bx0,by1),16,mmTxt(bx1-bx0));
   if(onC('tes'))chain(ty,(u,v)=>[P(bx0,u),P(bx0,v)],-9,'pl:esq:tes:');chain(ys,(u,v)=>[P(bx0,u),P(bx0,v)],-19,'pl:esq:par:');DIM('pl:esq:total',P(bx0,by0),P(bx0,by1),-28,mmTxt(by1-by0));if(onC('tes'))chain(ty,(u,v)=>[P(bx1,u),P(bx1,v)],9,'pl:dir:tes:');
   // cotas acrescentadas no layout (pontos no desenho real, em cm)
-  const udim=(u,F)=>{if(u.kind==='tname'){const t=TK.get(u.tk);if(!t)return;const nm=t.name?t.name.toUpperCase():'SEM NOME',a=F(t.x0,t.y),b2=F(t.x1,t.y);let ux=b2[0]-a[0],uy=b2[1]-a[1];const L=Math.hypot(ux,uy)||1;ux/=L;uy/=L;if(ux<-1e-6||(Math.abs(ux)<1e-6&&uy>0)){ux=-ux;uy=-uy;}
+  const udim=(u,F)=>{if(u.kind==='tname'){if(!LB.tes)return;let t=TK.get(u.tk);
+      // a tesoura foi refeita (outro id): acha a mesma pelo plano e pela posição do nome
+      if(!t)return;
+      // o nome anda junto com a tesoura (se ela mudar de lugar, o nome vai junto, mantendo a posição relativa)
+      if(u.anc){const dx=t.x0-u.anc[0],dy=t.y-u.anc[1];if(Math.abs(dx)>.01||Math.abs(dy)>.01)u.p=[u.p[0]+dx,u.p[1]+dy];}u.anc=[t.x0,t.y];const nm=t.name?t.name.toUpperCase():'SEM NOME',a=F(t.x0,t.y),b2=F(t.x1,t.y);let ux=b2[0]-a[0],uy=b2[1]-a[1];const L=Math.hypot(ux,uy)||1;ux/=L;uy/=L;if(ux<-1e-6||(Math.abs(ux)<1e-6&&uy>0)){ux=-ux;uy=-uy;}
       const c=F(...u.p),fs=u.th?u.th/.3528:(N>=125?4.8:6),h=fs*.3528*.7,ox=uy,oy=-ux;doc.setFont('helvetica','bold');doc.setFontSize(fs);doc.setTextColor(...(t.name?[20,20,20]:[200,30,30]));const w=doc.getTextWidth(nm),g=h/2+.6;
       doc.dimTag&&doc.dimTag('u:'+u.id,c,c,0,0,nm);doc.txTag&&doc.txTag('tr:'+(t.gid||'')+':'+t.ps[0].id);doc.text(nm,c[0]-ux*w/2+ox*(g-h/2),c[1]-uy*w/2+oy*(g-h/2),{angle:-Math.atan2(uy,ux)*180/Math.PI});doc.txTag&&doc.txTag(null);doc.dimTag&&doc.dimTag(null);doc.setTextColor(30);doc.setFont('helvetica','normal');return;}
     if(u.kind==='ldr'){doc.dimTag&&doc.dimTag('u:'+u.id,F(...u.p),F(...u.q),0,0,u.txt);ldrDraw(doc,u,F,u.th?u.th/.3528:Math.max(7,FS()));doc.dimTag&&doc.dimTag(null);return;}const f0=PDIM_FS;PDIM_FS=u.th?u.th/.3528:FS();if(u.kind==='ang'){doc.dimTag&&doc.dimTag('u:'+u.id,F(...u.l1[0]),F(...u.l1[1]),0,0,'');adim(u,F);PDIM_FS=f0;doc.dimTag&&doc.dimTag(null);return;}
@@ -3734,7 +3741,7 @@ function renderDist(doc,sh,ov){ov=ov||{};let coX=null;const LCO=ov.lcol||{},LCf=
         if(LB.cal){const GNv=galvNums();r.on.forEach(p=>{const c=GNv.of(p);if(c)lab(sec(p),c,[25,75,120],1);});}
         if(LB.terca)r.on.forEach(p=>{if(!p.terca)return;const n=TN.of(p);if(n)lab(sec(p),'TERÇA '+String(n).padStart(2,'0'),n===1?[20,20,20]:[215,120,10]);});
         if(LB.lnh)lnhL.forEach(p=>{if(onS.has(p.id))lab(sec(p),'LINHAL '+sec_(mat(p.mat))+'MM',[20,20,20]);});
-        if(LB.tes)T.forEach(t=>{if(!t.ps.some(p=>onS.has(p.id)))return;const b=P(t.x1,t.y+t.th/2);doc.setFont('helvetica','bold');doc.setFontSize((vp.N||50)>=125?4.8:6);
+        const manV=new Set(UD.filter(u=>u.kind==='tname'&&u.blk===bk).map(u=>u.tk));if(LB.tes)T.forEach(t=>{if(!t.ps.some(p=>onS.has(p.id))||manV.has(TKEY(t)))return;const b=P(t.x1,t.y+t.th/2);doc.setFont('helvetica','bold');doc.setFontSize((vp.N||50)>=125?4.8:6);
           if(t.name){doc.setTextColor(20);doc.text(t.name.toUpperCase(),b[0]-.5,b[1]+2.2,{align:'right'});}else{doc.setTextColor(200,30,30);doc.text('SEM NOME',b[0]-.5,b[1]+2.2,{align:'right'});}});}
       // cotas feitas no modelo nesta vista (tamanho de 1:50 levado para a escala da janela)
       if(vp.dims!==false){const f=50/(vp.N||50),sc=k/MF0/10*10,st=S.mdimStyle||{},fs0=(st.txt?st.txt/.3528:8)*f,dtx=(o,t)=>o.txt?String(o.txt).replace(/<>/g,t):t;doc.txTag&&doc.txTag('md');
