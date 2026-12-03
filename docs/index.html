@@ -378,7 +378,7 @@ td.n{text-align:right;font-family:var(--font-num)}
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script>
 // versão do EcoCAD (muda a cada atualização publicada)
-const APP_VER='2026.12.03-04';
+const APP_VER='2026.12.03-05';
 // ================= dados =================
 // Cada peça pertence a uma vista: top (planta), front (frontal, plano XZ) ou side (lateral, plano YZ).
 // Coordenadas da peça (x1,y1,x2,y2) são as do desenho 2D da sua vista (y da tela para baixo).
@@ -3835,9 +3835,19 @@ function vpName(vp){if(vp.src==='3d')return'PERSPECTIVA';const c=vpCut(vp);if(c)
 // a 1ª tesoura atrás da linha de corte entra inteira no corte, junto com o concreto do engaste dela
 function cutPull(on,far,cut){const tv=cut.axis==='front'?'front':'side',fw=far.filter(p=>p.view===tv&&!mat(p.mat).kind);if(!fw.length)return;const dz=p=>Math.abs(p.z-cut.pos),z0=Math.min(...fw.map(dz));
   far.filter(p=>(p.view===tv&&(!mat(p.mat).kind||isPlate(p))&&Math.abs(dz(p)-z0)<=DEPTH_TOL)||(p.eng&&Math.abs(Math.abs(p.eng.y-cut.pos)-z0)<=DEPTH_TOL+1)).forEach(p=>{on.push(p);far.splice(far.indexOf(p),1);});}
-// planta: desenha na ordem da montagem — paredes, tesouras e travamentos, terças, telhas, cumeeiras, calhas/rufos por cima
-function topOrder(ps){const O={tes:1,mad:1,ctv:1.2,lnh:1.2,con:1.3,terca:2,tel:3,cum:3.5,cal:4,ruf:4};const k=p=>{const m=mat(p.mat);if(m.kind==='wall'||m.kind==='slab')return 0;if(m.kind==='fill')return .5;if(p.terca||p.suporte||p.ponta)return 2;if(m.kind==='tile')return 3;if(m.kind==='ridge')return 3.5;if(m.kind==='gutter'||m.kind==='flash')return 4;if(isPlate(p))return 1.5;let c='';try{c=layerOf(p).c;}catch(_){}return O[c]??1;};
-  const kk=new Map(ps.map(p=>[p,k(p)]));return ps.map((p,i)=>[p,i]).sort((a,b)=>kk.get(a[0])-kk.get(b[0])||a[1]-b[1]).map(x=>x[0]);}
+// planta: vista de cima — onde duas peças se cruzam, a que está mais alta naquele ponto é desenhada por cima (nada de ordem inventada)
+function zTopFn(p){let C;try{C=corners3(p);}catch(_){return()=>0;}if(!C||!C.length)return()=>0;let A=C[0],B=C[0],bd=-1;C.forEach(a=>C.forEach(b=>{const d=(a[0]-b[0])**2+(a[1]-b[1])**2;if(d>bd){bd=d;A=a;B=b;}}));
+  const zmax=Math.max(...C.map(c=>c[2])),L=Math.sqrt(bd);if(L<1)return()=>zmax;const ux=(B[0]-A[0])/L,uy=(B[1]-A[1])/L,t=q=>(q[0]-A[0])*ux+(q[1]-A[1])*uy,ts=C.map(t),t0=Math.min(...ts),t1=Math.max(...ts),r=t1-t0,tol=Math.max(.5,r*.15);
+  const zA=Math.max(...C.filter((c,i)=>ts[i]<=t0+tol).map(c=>c[2])),zB=Math.max(...C.filter((c,i)=>ts[i]>=t1-tol).map(c=>c[2]));return(x,y)=>{const f=r>0?Math.max(0,Math.min(1,(t([x,y])-t0)/r)):0;return zA+(zB-zA)*f;};}
+function topOrder(ps){const n=ps.length;if(n<2)return ps.slice();const bb=ps.map(p=>{let C;try{C=corners3(p);}catch(_){C=[];}if(!C.length)return null;const xs=C.map(c=>c[0]),ys=C.map(c=>c[1]);return[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)];}),zf=new Array(n);
+  const Z=i=>zf[i]||(zf[i]=zTopFn(ps[i])),G=100,grid=new Map();bb.forEach((b,i)=>{if(!b)return;for(let gx=Math.floor(b[0]/G);gx<=Math.floor(b[2]/G);gx++)for(let gy=Math.floor(b[1]/G);gy<=Math.floor(b[3]/G);gy++){const k=gx+','+gy;(grid.get(k)||grid.set(k,[]).get(k)).push(i);}});
+  const out=Array.from({length:n},()=>[]),indeg=new Array(n).fill(0),seen=new Set();
+  grid.forEach(list=>{for(let a=0;a<list.length;a++)for(let b=a+1;b<list.length;b++){const i=list[a],j=list[b],key=i<j?i*n+j:j*n+i;if(seen.has(key))continue;seen.add(key);const A=bb[i],B=bb[j],x0=Math.max(A[0],B[0]),x1=Math.min(A[2],B[2]),y0=Math.max(A[1],B[1]),y1=Math.min(A[3],B[3]);
+    if(x1-x0<.3||y1-y0<.3)continue;const cx=(x0+x1)/2,cy=(y0+y1)/2,zi=Z(i)(cx,cy),zj=Z(j)(cx,cy);if(Math.abs(zi-zj)<.05)continue;const lo=zi<zj?i:j,hi=lo===i?j:i;out[lo].push(hi);indeg[hi]++;}});
+  // ordem topológica (de baixo para cima); empate fica na ordem original
+  const res=[],done=new Array(n).fill(false);let ready=[];for(let i=0;i<n;i++)if(!indeg[i])ready.push(i);
+  while(res.length<n){if(!ready.length){let bi=-1;for(let i=0;i<n;i++)if(!done[i]&&(bi<0||indeg[i]<indeg[bi]))bi=i;ready.push(bi);indeg[bi]=0;}ready.sort((a,b)=>a-b);const i=ready.shift();if(done[i])continue;done[i]=true;res.push(ps[i]);out[i].forEach(j=>{if(!done[j]&&--indeg[j]===0)ready.push(j);});}
+  return res;}
 function vpPieces(vp){if(vp.src==='3d')return null;const lay=vp.lay||{},hid=p=>{const L=layerOf(p);return!!(lay[L.c]||lay[L.sub]);},on=[],far=[],cut=vpCut(vp);
   if(vp.src&&vp.src.startsWith('cut:')&&!cut)return null;
   const axis=cut?cut.axis:(vp.src||'top'),mx=cut?cutMirror(cut):1;
