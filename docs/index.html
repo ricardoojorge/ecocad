@@ -378,7 +378,7 @@ td.n{text-align:right;font-family:var(--font-num)}
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script>
 // versão do EcoCAD (muda a cada atualização publicada)
-const APP_VER='2026.12.03-07';
+const APP_VER='2026.12.03-08';
 // ================= dados =================
 // Cada peça pertence a uma vista: top (planta), front (frontal, plano XZ) ou side (lateral, plano YZ).
 // Coordenadas da peça (x1,y1,x2,y2) são as do desenho 2D da sua vista (y da tela para baixo).
@@ -3531,7 +3531,7 @@ function galvNums(){const PL=prodLens(),g=new Map(),kOf=p=>{const it=p.gut?['CAL
 function tercaNums(){const sec=m=>`${fmm(Math.min(m.b,m.h))}X${fmm(Math.max(m.b,m.h))}`,g=new Map();S.pieces.forEach(p=>{if(!p.terca)return;const m=mat(p.mat),L=tercaStock(len3(p)*10),k=sec(m)+'|'+L;const o=g.get(k)||{sec:sec(m),L,q:0};o.q++;g.set(k,o);});
   const rows=[...g.values()].sort((a,b)=>b.L-a.L||a.sec.localeCompare(b.sec));rows.forEach((r,i)=>r.n=i+1);const by=new Map(rows.map(r=>[r.sec+'|'+r.L,r.n]));
   return{rows,of:p=>p.terca?by.get(sec(mat(p.mat))+'|'+tercaStock(len3(p)*10)):null};}
-function renderDist(doc,sh,ov){ov=ov||{};let coX=null;const LCO=ov.lcol||{},LCf=(k,d)=>LCO[k]?rgb(LCO[k]):d,LCp=(p,d)=>LCf(layerOf(p).c,d),dk=c=>c.map(v=>Math.round(v*.55));const ST0=PDIM_ST;PDIM_ST=ov.style||{};const mmTxt=dimTxt;const UD=(ov.udims||[]).filter(u=>!u.sh||u.sh===ov.sheetId),TIT=ov.titulo||'DISTRIBUIÇÃO DE ESTRUTURAS';
+function renderDist(doc,sh,ov){ov=ov||{};let coX=null;const LCO=ov.lcol||{},LCf=(k,d)=>LCO[k]?rgb(LCO[k]):d,LCp=(p,d)=>LCf(layerOf(p).c,d),dk=c=>c.map(v=>Math.round(v*.55));const ST0=PDIM_ST;PDIM_ST=ov.style||{};const mmTxt=dimTxt;const UD=(ov.udims||[]).filter(u=>String(u.blk).startsWith('vp:')?!(u.not||[]).includes(ov.sheetId):(!u.sh||u.sh===ov.sheetId)),TIT=ov.titulo||'DISTRIBUIÇÃO DE ESTRUTURAS';
   const walls=S.pieces.filter(p=>wallInPlan(p)&&!p.poly),fr=S.pieces.filter(p=>p.view==='front'&&!p.post&&!isPlate(p)&&!mat(p.mat).kind&&!p.suporte);
   const LAND=ov.ori==='paisagem',PW=LAND?420:297,PH=LAND?297:420,ML=22,M=8;const B_=n=>doc.block&&doc.block(n);{const bh=ov.bhid||{},sk=new Set();Object.keys(bh).forEach(k=>{if(bh[k]){sk.add(k);sk.add('tit:'+k);}});if(sk.size)doc.sk=sk;}
   doc.setLineJoin&&doc.setLineJoin('round');
@@ -3965,7 +3965,7 @@ const curSheet=L=>L.sheets.find(f=>f.id===L.cur)||L.sheets[0];
 // numeração: folhas do jogo + uma folha de produção por tesoura matriz
 const nTrussSheets=()=>Object.keys(S.groups||{}).length;
 function sheetNo(L,f){const on=L.sheets.filter(x=>x.on),i=on.indexOf(f),N=on.length+nTrussSheets(),pad=v=>String(v).padStart(2,'0');return i<0?'—':pad(i+1)+'/'+pad(N);}
-function sheetOv(L,f){return{bhid:f.bhid||{},thid:f.thid||{},det:f.det??(f.tema==='galv'),noAuto:!!f.noAuto,draft3d:!!(LAYOUT&&LAYOUT.draft3d),tabw:Object.fromEntries(Object.entries(L.blocks).filter(([k,v])=>k.startsWith('tab:')&&v&&v.w).map(([k,v])=>[k.slice(4),v.w])),div:L.div,lcol:L.lcol,vps:(L.vps||[]).filter(v=>(!v.sh||v.sh===f.id)&&!(v.not||[]).includes(f.id)).map(v=>v.layOwn?v:{...v,lay:vpSheetLay(v,f)}),ori:L.ori,style:L.style,planta:L.blocks.planta,corte:L.blocks.corte,dims:f.dims||{},udims:L.udims,lay:f.lay,lbl:f.lbl,cal:!!f.cal,clay:f.clay||null,titulo:f.titulo,folha:sheetNo(L,f),sheetId:f.id};}
+function sheetOv(L,f){return{bhid:f.bhid||{},thid:f.thid||{},det:f.det??(f.tema==='galv'),noAuto:!!f.noAuto,draft3d:!!(LAYOUT&&LAYOUT.draft3d),tabw:Object.fromEntries(Object.entries(L.blocks).filter(([k,v])=>k.startsWith('tab:')&&v&&v.w).map(([k,v])=>[k.slice(4),v.w])),div:L.div,lcol:L.lcol,vps:(L.vps||[]).filter(v=>(!v.sh||v.sh===f.id)&&!(v.not||[]).includes(f.id)),ori:L.ori,style:L.style,planta:L.blocks.planta,corte:L.blocks.corte,dims:f.dims||{},udims:L.udims,lay:f.lay,lbl:f.lbl,cal:!!f.cal,clay:f.clay||null,titulo:f.titulo,folha:sheetNo(L,f),sheetId:f.id};}
 function goSheet(id){const L=LAYOUT?LAYOUT.L:layoutState('dist');L.cur=id;save();if(!LAYOUT){openLayout('dist',S.sheet||{});return;}LAYOUT.sel=LAYOUT.dim=null;LAYOUT.inVP=null;layoutBuild();layoutUI();layoutDraw();renderLTabs();lprompt();}
 // painel da folha atual + lista do jogo
 function sheetPanelHTML(){const L=LAYOUT.L,f=curSheet(L),G=new Set(S.pieces.map(p=>layerOf(p).c));
@@ -4009,7 +4009,9 @@ async function exportSheetSet(){const L=LAYOUT.L,on=L.sheets.filter(f=>f.on);if(
 var LAYOUT=null;
 function layoutState(kind){S.layouts=S.layouts||{};const L=S.layouts[kind]||(S.layouts[kind]={blocks:{}});L.blocks=L.blocks||{};L.udims=L.udims||[];L.vps=L.vps||[];ensureSheets(L);linkSheetDims(L);return L;}
 // cada folha tem as suas cotas (como cada layout do AutoCAD): L.dims aponta para as cotas automáticas da folha atual
-function linkSheetDims(L){if(!L.bv){['planta','corte'].forEach(k=>{const t=(L.blocks||{})[k];if(t&&t.hide){L.sheets.forEach(x=>{x.bhid=x.bhid||{};x.bhid[k]=true;});delete t.hide;}});L.bv=1;}if(!L.tv){Object.keys(L.blocks||{}).forEach(k=>{const t=L.blocks[k];if(k.startsWith('tab:')&&t&&t.hide){L.sheets.forEach(x=>{x.thid=x.thid||{};x.thid[k.slice(4)]=true;});delete t.hide;}});L.tv=1;}
+function linkSheetDims(L){if(!L.av&&L.sheets){const f0=curSheet(L);(L.vps||[]).forEach(v=>{if(!v.layOwn){v.lay={...vpSheetLay(v,v.sh?(L.sheets.find(x=>x.id===v.sh)||f0):f0)};v.layOwn=true;}});
+    const seen=new Map(),nu=[];(L.udims||[]).forEach(u=>{if(!String(u.blk).startsWith('vp:')){nu.push(u);return;}const c={...u};delete c.id;delete c.sh;delete c.not;const k=JSON.stringify(c);const g=seen.get(k);if(g){return;}seen.set(k,u);delete u.sh;nu.push(u);});L.udims=nu;L.av=1;}
+if(!L.bv){['planta','corte'].forEach(k=>{const t=(L.blocks||{})[k];if(t&&t.hide){L.sheets.forEach(x=>{x.bhid=x.bhid||{};x.bhid[k]=true;});delete t.hide;}});L.bv=1;}if(!L.tv){Object.keys(L.blocks||{}).forEach(k=>{const t=L.blocks[k];if(k.startsWith('tab:')&&t&&t.hide){L.sheets.forEach(x=>{x.thid=x.thid||{};x.thid[k.slice(4)]=true;});delete t.hide;}});L.tv=1;}
 const d0=Object.getOwnPropertyDescriptor(L,'dims');if(d0&&d0.get)return;
   if(!L.dv){const base=(d0&&d0.value)||{};L.sheets.forEach(f=>{if(!f.dims)f.dims=JSON.parse(JSON.stringify(base));});
     // cotas feitas antes (valiam em todas as folhas): cada folha fica com a sua cópia, para editar separado
@@ -4231,7 +4233,7 @@ function lautoMode(a,b,c){const x0=Math.min(a[0],b[0]),x1=Math.max(a[0],b[0]),y0
 // cota linear nova: pontos e posição da linha no local do bloco
 function ldimSpec(b,a,b0,mode,lp){const B=lproj(a,b0,mode),dx=B[0]-a[0],dy=B[1]-a[1],L=Math.hypot(dx,dy);if(L<.005)return null;const n=[dy/L,-dx/L];return{b,a,b0,B,mode,off:(lp[0]-a[0])*n[0]+(lp[1]-a[1])*n[1],n};}
 function ladd(sp,txt){if(!sp)return null;const id=Date.now().toString(36)+Math.random().toString(36).slice(2,5);const u={id,blk:sp.b,a:lM(sp.b,sp.a),b:lM(sp.b,sp.b0),mode:sp.mode,off:Math.round(sp.off*10)/10};if(txt)u.txt=txt;lpushU(u);DXS.lastDim='u:'+id;return'u:'+id;}
-const lpushU=u=>{if(DXS.onAdd)DXS.onAdd(u);if(!DXS.ident&&u.sh===undefined)u.sh=DXS.L.cur;DXS.L.udims.push(u);};
+const lpushU=u=>{if(DXS.onAdd)DXS.onAdd(u);if(!DXS.ident&&u.sh===undefined&&!String(u.blk).startsWith('vp:'))u.sh=DXS.L.cur;DXS.L.udims.push(u);};
 const lmeas=(sp)=>{const a=lM(sp.b,sp.a),b=lM(sp.b,sp.b0),p0=PDIM_ST;PDIM_ST=DXS.L.style||{};try{return dimTxt(sp.mode==='h'?Math.abs(b[0]-a[0]):sp.mode==='v'?Math.abs(b[1]-a[1]):Math.hypot(b[0]-a[0],b[1]-a[1]));}finally{PDIM_ST=p0;}};
 function lprompt(){if(!DXS)return;if(DXS.ident&&!DXS.c){refreshLite();return;}const c=DXS.c,pr=$('st-prompt'),bf=$('st-buf');if(!pr)return;
   pr.textContent=(DXS.ident?`[${VNAME[VIEW]}] `:'[Prancha] ')+(c?LNAME[c.n]+' · '+lpr(c):`Command${DXS.last?` (Enter repete ${LNAME[DXS.last]||DXS.last.toUpperCase()})`:''}:`);bf.textContent=DXS.buf||'';}
@@ -4276,10 +4278,14 @@ function lend(m){DXS.c=null;DXS.buf='';if(m)msg(m,5000);DXS.draw();lprompt();}
 // tabela de quantitativo: some só desta folha (as outras folhas não mudam); pergunta se quer tirar das demais também
 // janela (MVIEW): se ela aparece em outras folhas, pergunta se tira só desta ou de todas
 const vpSheets=(L,v)=>v.sh?[v.sh]:L.sheets.map(f=>f.id).filter(id=>!(v.not||[]).includes(id));
+// folhas onde aparece uma anotação feita dentro de uma janela
+function udSheets(u){const L=LAYOUT.L,v=L.vps.find(x=>'vp:'+x.id===u.blk);return v?vpSheets(L,v).filter(id=>!(u.not||[]).includes(id)):[];}
+async function udRemove(us){if(!LAYOUT||!us.length)return;const L=LAYOUT.L,cur=L.cur;const o=await ask('Remover anotação',`<p>Remover ${us.length>1?us.length+' cotas/textos':'esta cota/texto'} da janela nesta folha.</p><label class="drow"><span>Remover também das outras folhas onde a janela aparece</span><input type="checkbox" name="todas"></label>`,'Remover');if(!o||!LAYOUT)return;
+  us.forEach(u=>{if(o.todas)L.udims=L.udims.filter(x=>x!==u);else u.not=[...new Set([...(u.not||[]),cur])];});LAYOUT.dim=null;LAYOUT.dsel=[];lcommitL();msg((us.length>1?'Removidas':'Removida')+(o.todas?' de todas as folhas.':' só desta folha.'));}
 async function vpRemove(ids){if(!LAYOUT||!ids.length)return;const L=LAYOUT.L,cur=L.cur,vs=ids.map(id=>L.vps.find(v=>'vp:'+v.id===id)).filter(Boolean);if(!vs.length)return;
   const multi=vs.filter(v=>vpSheets(L,v).length>1);let all=false;
   if(multi.length){const n=Math.max(...multi.map(v=>vpSheets(L,v).length))-1;const o=await ask('Remover janela',`<p>Remover ${vs.length>1?vs.length+' janelas':'a janela "'+esc(vpName(vs[0]))+'"'} desta folha.</p><label class="drow"><span>Remover também das outras folhas (${n})</span><input type="checkbox" name="todas"></label>`,'Remover');if(!o||!LAYOUT)return;all=!!o.todas;}
-  vs.forEach(v=>{const id='vp:'+v.id;if(all||vpSheets(L,v).length<=1){L.vps=L.vps.filter(x=>x!==v);L.udims=L.udims.filter(u=>u.blk!==id);}else{v.not=[...new Set([...(v.not||[]),cur])];L.udims=L.udims.filter(u=>!(u.blk===id&&u.sh===cur));}});
+  vs.forEach(v=>{const id='vp:'+v.id;if(all||vpSheets(L,v).length<=1){L.vps=L.vps.filter(x=>x!==v);L.udims=L.udims.filter(u=>u.blk!==id);}else{v.not=[...new Set([...(v.not||[]),cur])];}});
   if(LAYOUT.sel&&ids.includes(LAYOUT.sel))LAYOUT.sel=null;if(LAYOUT.inVP&&ids.includes(LAYOUT.inVP))LAYOUT.inVP=null;lcommitL();msg((vs.length>1?'Janelas removidas':'Janela removida')+(all?' de todas as folhas.':multi.length?' só desta folha.':'.'));}
 const PART_N={planta:'a planta',corte:'o corte'};
 async function partRemove(id){if(!LAYOUT)return;const L=LAYOUT.L,f=curSheet(L);const o=await ask('Remover desenho',`<p>Remover ${PART_N[id]} desta folha (${esc(f.nome)}).</p><label class="drow"><span>Remover também das outras folhas</span><input type="checkbox" name="todas"></label><p class="hint">Para trazer de volta: painel da folha → Desenhos nesta folha.</p>`,'Remover');if(!o||!LAYOUT)return;
@@ -4287,7 +4293,7 @@ async function partRemove(id){if(!LAYOUT)return;const L=LAYOUT.L,f=curSheet(L);c
 async function tabRemove(heads){if(!LAYOUT||!heads.length)return;const L=LAYOUT.L,f=curSheet(L),nm=heads.length>1?`${heads.length} tabelas`:`a tabela "${heads[0]}"`;
   const o=await ask('Remover tabela',`<p>Remover ${esc(nm)} desta folha (${esc(f.nome)}).</p><label class="drow"><span>Remover também das outras folhas</span><input type="checkbox" name="todas"></label><p class="hint">Para trazer de volta: painel da folha → Tabelas nesta folha.</p>`,'Remover');if(!o||!LAYOUT)return;
   (o.todas?L.sheets:[f]).forEach(x=>{x.thid=x.thid||{};heads.forEach(h=>x.thid[h]=true);});if(LAYOUT.sel&&heads.includes(LAYOUT.sel.slice(4)))LAYOUT.sel=null;lcommitL();msg(`${heads.length>1?heads.length+' tabelas removidas':'Tabela removida'} ${o.todas?'de todas as folhas':'desta folha'}.`);}
-function lerase(set){let n=0;set.forEach(x=>{const id=x.slice(2);if(x[0]==='d'){const u=luser(id);if(u)DXS.L.udims=DXS.L.udims.filter(v=>v!==u);else(DXS.L.dims[id]=DXS.L.dims[id]||{}).hide=true;n++;}else if(id.startsWith('vp:')&&!DXS.ident){(lerase.vps=lerase.vps||[]).push(id);n++;}else if(id.startsWith('tab:')&&!DXS.ident){(lerase.tabs=lerase.tabs||[]).push(id.slice(4));n++;}else if((id==='planta'||id==='corte'||id==='tit:planta'||id==='tit:corte')&&!DXS.ident){const pid=id.replace('tit:','');setTimeout(()=>partRemove(pid),0);n++;}else{(DXS.L.blocks[id]=DXS.L.blocks[id]||{}).hide=true;n++;}});if(lerase.tabs){const t_=lerase.tabs;lerase.tabs=null;setTimeout(()=>tabRemove(t_),0);}if(lerase.vps){const v_=lerase.vps;lerase.vps=null;setTimeout(()=>vpRemove(v_),0);}
+function lerase(set){let n=0;set.forEach(x=>{const id=x.slice(2);if(x[0]==='d'){const u=luser(id);if(u&&!DXS.ident&&String(u.blk).startsWith('vp:')&&udSheets(u).length>1){(lerase.uds=lerase.uds||[]).push(u);n++;return;}if(u)DXS.L.udims=DXS.L.udims.filter(v=>v!==u);else(DXS.L.dims[id]=DXS.L.dims[id]||{}).hide=true;n++;}else if(id.startsWith('vp:')&&!DXS.ident){(lerase.vps=lerase.vps||[]).push(id);n++;}else if(id.startsWith('tab:')&&!DXS.ident){(lerase.tabs=lerase.tabs||[]).push(id.slice(4));n++;}else if((id==='planta'||id==='corte'||id==='tit:planta'||id==='tit:corte')&&!DXS.ident){const pid=id.replace('tit:','');setTimeout(()=>partRemove(pid),0);n++;}else{(DXS.L.blocks[id]=DXS.L.blocks[id]||{}).hide=true;n++;}});if(lerase.tabs){const t_=lerase.tabs;lerase.tabs=null;setTimeout(()=>tabRemove(t_),0);}if(lerase.vps){const v_=lerase.vps;lerase.vps=null;setTimeout(()=>vpRemove(v_),0);}if(lerase.uds){const u_=lerase.uds;lerase.uds=null;setTimeout(()=>udRemove(u_),0);}
   DXS.dim=DXS.sel=null;DXS.c=null;lcommit();msg(`ERASE: ${n} objeto(s). (Cotas automáticas voltam com "Restaurar cotas"; blocos voltam na lista.)`,6000);}
 function lselAt(q,dimsOnly){const d=DXS.hitDim(q);if(d)return'd:'+d;if(dimsOnly)return null;const b=DXS.hitBlock(q);return b?'b:'+b:null;}
 // clique durante um comando
@@ -4523,8 +4529,7 @@ function vpExtraUI(id,box){const L=LAYOUT.L,re=()=>{save();layoutBuild();layoutU
     <label class="drow"><span>Só nesta folha</span><input id="vp-sh" type="checkbox" ${v.sh?'checked':''}></label>
     ${v.src==='3d'?'':`<label class="drow"><span>Cotas do modelo</span><input id="vp-d" type="checkbox" ${v.dims!==false?'checked':''}></label>`}
     <div class="lay-act"><button class="pbtn" id="vp-fit">Enquadrar</button><button class="pbtn" id="vp-in">Mover o desenho</button><button class="pbtn" id="vp-del">Excluir janela</button></div>
-    <h4>Layers nesta janela</h4><label class="drow"><span>Iguais às da folha</span><input id="vp-lf" type="checkbox" ${v.layOwn?'':'checked'}></label>
-    ${v.layOwn?`${layLayersHTML(v.lay)}<div class="lay-act"><button class="pbtn" id="vp-lm">Igual ao modelo</button></div>`:`<p class="hint">A janela mostra as layers ${!v.src||v.src==='top'||v.src==='3d'?'da planta':'do corte'} marcadas no painel da folha (abaixo). Desmarque para escolher só para esta janela.</p>`}</div>`);
+    <h4>Layers nesta janela</h4><p class="hint">Valem para esta janela em todas as folhas onde ela aparece.</p>${layLayersHTML(v.lay)}<div class="lay-act"><button class="pbtn" id="vp-lm">Igual ao modelo</button><button class="pbtn" id="vp-lsh">Igual à ${!v.src||v.src==='top'||v.src==='3d'?'planta':'corte'} desta folha</button></div></div>`);
     $('vp-src').onchange=e=>{v.src=e.target.value;if(v.src==='3d'){v.cam=cam3Now();v.free=true;vp3Fit(v);re();return;}if((v.src==='front'||v.src==='side')&&v.pl==null)v.pl=VIEWS[v.src].z!=null?toMod(+VIEWS[v.src].z||0):0;vpFit(v);re();};
     if($('vp-pl'))$('vp-pl').onchange=e=>{v.pl=toMod(+e.target.value||0);re();};if($('vp-dep'))$('vp-dep').onchange=e=>{v.dep=e.target.value;re();};
     if($('vp-cam'))$('vp-cam').onclick=()=>{v.cam=cam3Now();re();msg('A janela agora mostra a vista 3D atual do modelo.');};
@@ -4532,7 +4537,7 @@ function vpExtraUI(id,box){const L=LAYOUT.L,re=()=>{save();layoutBuild();layoutU
     $('vp-t').onchange=e=>{v.title=e.target.checked;re();};$('vp-sh').onchange=e=>{if(e.target.checked)v.sh=L.cur;else delete v.sh;delete v.not;re();};if($('vp-d'))$('vp-d').onchange=e=>{v.dims=e.target.checked;re();};
     $('vp-fit').onclick=()=>{vpFit(v);re();};$('vp-in').onclick=()=>vpEnter(id);$('vp-del').onclick=()=>vpRemove([id]);
     box.querySelectorAll('[data-vl]').forEach(i=>i.onchange=()=>{v.lay=v.lay||{};layTog(v.lay,i.dataset.vl,!i.checked);re();});if($('vp-lm'))$('vp-lm').onclick=()=>{v.lay={...(S.layOff||{})};re();};
-    $('vp-lf').onchange=e=>{if(e.target.checked)delete v.layOwn;else{v.layOwn=true;v.lay={...vpSheetLay(v,curSheet(L))};}re();};return;}
+    $('vp-lsh').onclick=()=>{v.lay={...vpSheetLay(v,curSheet(L))};re();};return;}
   if(id==='planta'||id==='corte'){box.insertAdjacentHTML('beforeend',`<div class="lay-blk">${id==='corte'&&(S.cuts||[]).length?`<label class="drow"><span>Corte mostrado</span><select id="vp-cut">${(S.cuts||[]).map(c=>`<option value="${c.id}" ${(t.cut||(S.cuts[0]||{}).id)===c.id?'selected':''}>Corte ${esc(c.name)}</option>`).join('')}</select></label>`:''}
     ${id==='planta'?`<p class="hint">Puxe os grips laranja dos cantos para mudar a área do desenho (mova as tabelas pelo grip do centro delas).</p><div class="lay-act"><button class="pbtn" id="pa-auto" ${t.area?'':'disabled'}>Área automática</button></div>`:''}
     <p class="hint">As layers ${id==='planta'?'da planta':'do corte'} são escolhidas por folha, no painel "Folha" abaixo.</p></div>`);
@@ -4548,22 +4553,22 @@ async function vpAsk(R){const o=await ask('Nova janela (MVIEW)',`<label class="d
   <label class="drow"><span>Plano (mm) — frontal/lateral</span><input name="pl" type="number" step="10" value="${Math.round(activePlane()*10)}"></label>
   <label class="drow"><span>Escala</span><select name="n"><option value="">Enquadrar (escala padrão)</option><option value="livre">Sem escala (só zoom)</option>${VP_SC.map(n=>`<option value="${n}">1:${n}</option>`).join('')}</select></label>
   <p class="hint">A janela mostra o modelo ao vivo: o que mudar no desenho aparece aqui. As layers de cada janela são escolhidas no painel.</p>`,'Criar janela');
-  if(!o||!LAYOUT)return;if(o.src==='3d'){const v={id:Date.now().toString(36),sh:LAYOUT.L.cur,src:'3d',x:R[0],y:R[1],w:R[2]-R[0],h:R[3]-R[1],lay:{...(S.layOff||{})},free:true,cam:cam3Now()};vp3Fit(v);
+  if(!o||!LAYOUT)return;if(o.src==='3d'){const v={id:Date.now().toString(36),sh:LAYOUT.L.cur,src:'3d',x:R[0],y:R[1],w:R[2]-R[0],h:R[3]-R[1],lay:{...(curSheet(LAYOUT.L).lay||{})},layOwn:true,free:true,cam:cam3Now()};vp3Fit(v);
     LAYOUT.L.vps=LAYOUT.L.vps||[];LAYOUT.L.vps.push(v);LAYOUT.sel='vp:'+v.id;save();layoutBuild();layoutUI();layoutDraw();lprompt();msg('Perspectiva criada com a vista 3D atual. Duplo clique dentro para girar/aproximar; ou gire no modelo e use "Usar a vista 3D atual".',8000);return;}
-  const v={id:Date.now().toString(36),sh:LAYOUT.L.cur,src:o.src,pl:o.src==='front'||o.src==='side'?toMod(+o.pl||0):undefined,x:R[0],y:R[1],w:R[2]-R[0],h:R[3]-R[1],lay:{...(S.layOff||{})},dep:'faint'};
+  const v={id:Date.now().toString(36),sh:LAYOUT.L.cur,src:o.src,pl:o.src==='front'||o.src==='side'?toMod(+o.pl||0):undefined,x:R[0],y:R[1],w:R[2]-R[0],h:R[3]-R[1],lay:{...vpSheetLay({src:o.src},curSheet(LAYOUT.L))},layOwn:true,dep:'faint'};
   if(o.n==='livre'){v.free=true;vpFit(v);}else if(o.n){v.N=+o.n;vpFit(v,true);}else vpFit(v);LAYOUT.L.vps=LAYOUT.L.vps||[];LAYOUT.L.vps.push(v);LAYOUT.sel='vp:'+v.id;save();layoutBuild();layoutUI();layoutDraw();lprompt();msg(`Janela criada: ${vpName(v)} ${v.free?'sem escala (roda do mouse dentro da janela ajusta)':'1:'+v.N}.`,6000);}
 function layoutUI(){if(!LAYOUT)return;const id=LAYOUT.sel,box=$('lay-sel'),t=id?(LAYOUT.L.blocks[id]=LAYOUT.L.blocks[id]||{}):null;
   const vp=id==='planta'||id==='corte',SCL=[25,50,75,100,125,150,200,250,300,400,500];
   if(LAYOUT.dim){const dm=LAYOUT.dim,u=dm.startsWith('u:')?LAYOUT.L.udims.find(x=>'u:'+x.id===dm):null;
     box.innerHTML=`<div class="lay-blk"><b>${u&&u.kind==='ldr'?'Linha de chamada':u&&u.kind==='tname'?'Nome da tesoura':'Cota'+(u?' acrescentada':'')}${dselIds().length>1?` · ${dselIds().length} escolhidas`:''}</b><div class="lay-act"><button class="pbtn" data-o="2">Afastar 2 mm</button><button class="pbtn" data-o="-2">Aproximar 2 mm</button></div>
-      ${u?`<label class="drow"><span>Só nesta folha</span><input id="lay-dsh" type="checkbox" ${u.sh?'checked':''}></label>`:''}
+      ${u?`<label class="drow"><span>Só nesta folha</span><input id="lay-dsh" type="checkbox" ${(String(u.blk).startsWith('vp:')?udSheets(u).length<=1:u.sh)?'checked':''}></label>`:''}
       ${u&&u.kind==='tname'?'<div class="lay-act"><button class="pbtn" id="lay-tnall">Escolher todos os nomes</button></div><p class="hint">Com vários nomes escolhidos, puxe o grip azul de qualquer um: todos andam juntos (ou use MOVE).</p>':''}
       ${dimEditHTML(dm)}
       <div class="lay-act"><button class="pbtn" id="lay-ddel">Excluir cota</button>${u?'':'<button class="pbtn" id="lay-d0">Posição automática</button>'}</div></div>`;
     box.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{setDimExtra(dm,dimExtra(dm)+ +b.dataset.o);save();layoutBuild(true);layoutDraw();});
     $('lay-ddel').onclick=layoutDimDel;if($('lay-tnall'))$('lay-tnall').onclick=()=>{const ids=LAYOUT.L.udims.filter(x=>x.kind==='tname'&&LAYOUT.rec.dims['u:'+x.id]).map(x=>'u:'+x.id);LAYOUT.dsel=ids;LAYOUT.dim=ids.includes(dm)?dm:ids[ids.length-1]||null;layoutUI();layoutDraw();msg(`${ids.length} nomes escolhidos.`);};if($('lay-d0'))$('lay-d0').onclick=()=>{delete LAYOUT.L.dims[dm];save();layoutBuild(true);layoutDraw();};
     bindDimEdit(dm,()=>{save();layoutBuild(true);layoutDraw();lmark();});
-    if($('lay-dsh'))$('lay-dsh').onchange=e=>{if(e.target.checked)u.sh=LAYOUT.L.cur;else delete u.sh;save();layoutBuild(true);layoutDraw();};}
+    if($('lay-dsh'))$('lay-dsh').onchange=e=>{if(String(u.blk).startsWith('vp:')){const L=LAYOUT.L,v=L.vps.find(x=>'vp:'+x.id===u.blk);if(e.target.checked&&v)u.not=vpSheets(L,v).filter(id=>id!==L.cur);else delete u.not;}else if(e.target.checked)u.sh=LAYOUT.L.cur;else delete u.sh;save();layoutBuild(true);layoutDraw();};}
   else box.innerHTML=id?`<div class="lay-blk"><b>${esc(blockName(id))}</b>
     <label class="drow"><span>Girar (graus)</span><span><button class="pbtn" data-r="-90">⟲ 90°</button> <input id="lay-rot" type="number" step="1" value="${t.rot||0}" style="width:64px"> <button class="pbtn" data-r="90">⟳ 90°</button></span></label>
     ${vp?`<label class="drow"><span>Escala do desenho</span><select id="lay-n"><option value="">Automática${LAYOUT.info&&id==='planta'&&!LAYOUT.info.free?' (1:'+LAYOUT.info.N+')':''}</option>${id==='planta'?`<option value="livre" ${t.N==='livre'?'selected':''}>Sem escala (ocupa a área)</option>`:''}${SCL.map(n=>`<option value="${n}" ${t.N==n?'selected':''}>1:${n}</option>`).join('')}</select></label>`:''}
