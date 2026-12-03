@@ -378,7 +378,7 @@ td.n{text-align:right;font-family:var(--font-num)}
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script>
 // versão do EcoCAD (muda a cada atualização publicada)
-const APP_VER='2026.12.03-13';
+const APP_VER='2026.12.03-14';
 // ================= dados =================
 // Cada peça pertence a uma vista: top (planta), front (frontal, plano XZ) ou side (lateral, plano YZ).
 // Coordenadas da peça (x1,y1,x2,y2) são as do desenho 2D da sua vista (y da tela para baixo).
@@ -3362,15 +3362,17 @@ async function buildProductionPDF(){
     const ux=[...xs].sort((a,b)=>a-b).filter((v,i,a)=>!i||v-a[i-1]>.5);
     const drows=[];if(ux.length>1)drows.push(ux.slice(1).map((x,i)=>[ux[i],x,mmTxt(x-ux[i])]));
     if(Bot.length){const nodes=ux.filter(x=>x>bx1+.5&&x<=bx2+.5);
-      nodes.slice(1).forEach(x=>{if(Math.abs(bx1-ux[0])<.5&&Math.abs(x-ux[ux.length-1])<.5)return;drows.push([[bx1,x,mmTxt(x-bx1)]]);});}
+      const nb_=nodes.slice(1).filter(x=>!(Math.abs(bx1-ux[0])<.5&&Math.abs(x-ux[ux.length-1])<.5));
+      // tesoura pequena: uma linha de cota por nó a partir do início do banzo; grande: as mesmas medidas acumuladas numa linha só (cota ordenada)
+      if(nb_.length<=4)nb_.forEach(x=>drows.push([[bx1,x,mmTxt(x-bx1)]]));else{const r_=[];r_.ord={x0:bx1,xs:nb_};drows.push(r_);}}
     if(Bot.length>1){const sp=[bx1];for(let i=1;i<Bot.length;i++)sp.push((Math.max(Bot[i-1].x1,Bot[i-1].x2)+Math.min(Bot[i].x1,Bot[i].x2))/2);sp.push(bx2);drows.push(sp.slice(1).map((x,i)=>[sp[i],x,mmTxt(x-sp[i])]));}
     if(ux.length>2)drows.push([[ux[0],ux[ux.length-1],mmTxt(ux[ux.length-1]-ux[0])]]);
     const ROW0=10,ROWD=6,lastOff=ROW0+Math.max(drows.length-1,0)*ROWD;
     // moldura e áreas
     doc.setDrawColor(40);doc.setLineWidth(.4);doc.rect(M,M,PW-2*M,PH-2*M);
     const footH=50,fy=PH-M-footH,area={x:M+4,y:M+4,w:PW-2*M-8,h:fy-M-6},padX=28,padT=24,padB=lastOff+21;
-    const bw=Math.max(x2-x1,1),bh=Math.max(y2-y1,1),k=Math.min((area.w-2*padX)/bw,(area.h-padT-padB)/bh);
-    const ox=area.x+(area.w-bw*k)/2-x1*k,oy=area.y+padT+(area.h-padT-padB-bh*k)/2-y1*k,P=(x,y)=>[ox+x*k,oy+y*k];
+    const bw=Math.max(x2-x1,1),bh=Math.max(y2-y1,1),k=Math.min((area.w-2*padX)/bw,Math.max(area.h*.3,area.h-padT-padB)/bh);
+    const ox=area.x+(area.w-bw*k)/2-x1*k,oy=area.y+padT+(Math.max(area.h*.3,area.h-padT-padB)-bh*k)/2-y1*k,P=(x,y)=>[ox+x*k,oy+y*k];
     doc.setTextColor(30);if(doc.setLineJoin)doc.setLineJoin('round');
     PDIM_OBS=[];
     // peças
@@ -3388,7 +3390,13 @@ async function buildProductionPDF(){
     const LB=4.2; // faixa logo abaixo do banzo inferior reservada aos números dos conectores
     {const rowX=drows.map(r=>r.flatMap(([a,b])=>[a,b]));doc.setFontSize(9.5);
       doc.setFont('helvetica','bold');
-      drows.forEach((r,i)=>{const av=rowX.flatMap((xs_,j)=>j<=i?[]:xs_.filter(x=>rowX.slice(0,j).flat().some(v=>Math.abs(v-x)<.3))).map(x=>ox+x*k),prev=rowX.slice(0,i).flat(),off=ROW0-LB+i*ROWD,
+      drows.forEach((r,i)=>{if(r.ord){const off=ROW0-LB+i*ROWD,yy=yb+LB+off,X0=ox+r.ord.x0*k,RD=[190,30,45];doc.setDrawColor(...RD);doc.setLineWidth(.15);doc.line(X0,yy,ox+r.ord.xs[r.ord.xs.length-1]*k,yy);
+          const tk=x=>{doc.setLineWidth(.3);doc.line(x-.7,yy+.7,x+.7,yy-.7);doc.setLineWidth(.1);doc.setDrawColor(120);doc.line(x,yy-ROWD+1.6,x,yy+.8);doc.setDrawColor(...RD);};tk(X0);
+          doc.setFontSize(7.5);doc.setTextColor(...RD);const used=[];r.ord.xs.forEach(x=>{const X=ox+x*k,t=mmTxt(x-r.ord.x0),w=doc.getTextWidth(t);tk(X);
+            // texto da medida acumulada logo antes do traço; se encostar no anterior, vai para baixo da linha; se ainda encostar, fica só o traço
+            for(const dy of[-1,2.9]){const l=X-w-.8,rr=X-.3;if(used.some(u=>u.dy===dy&&u.l<rr+.5&&l<u.r+.5))continue;used.push({dy,l,r:rr});doc.text(t,X-.8,yy+dy,{align:'right'});break;}});
+          doc.setFontSize(9.5);return;}
+        const av=rowX.flatMap((xs_,j)=>j<=i?[]:xs_.filter(x=>rowX.slice(0,j).flat().some(v=>Math.abs(v-x)<.3))).map(x=>ox+x*k),prev=rowX.slice(0,i).flat(),off=ROW0-LB+i*ROWD,
           es=x=>!i||prev.some(v=>Math.abs(v-x)<.3)?.8:off-ROWD+1.6; // ponto que não existe nas filas de cima: chamada curta, só a partir da fila anterior
         r.forEach(([a,b,t])=>{const A=ox+a*k,B=ox+b*k,w=doc.getTextWidth(t),c=(A+B)/2,ok=sh=>{const l=c+sh-w/2-.7,rr=c+sh+w/2+.7;return!av.some(x=>x>l&&x<rr);};
           let sh=0;if(!ok(0)){sh=null;for(let d=.4;d<(B-A)/2;d+=.4){if(ok(d)&&c+d+w/2<=B-.3){sh=d;break;}if(ok(-d)&&c-d-w/2>=A+.3){sh=-d;break;}}if(sh==null)sh=0;}
