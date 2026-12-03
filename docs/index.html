@@ -378,7 +378,7 @@ td.n{text-align:right;font-family:var(--font-num)}
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script>
 // versão do EcoCAD (muda a cada atualização publicada)
-const APP_VER='2026.12.03-11';
+const APP_VER='2026.12.03-12';
 // ================= dados =================
 // Cada peça pertence a uma vista: top (planta), front (frontal, plano XZ) ou side (lateral, plano YZ).
 // Coordenadas da peça (x1,y1,x2,y2) são as do desenho 2D da sua vista (y da tela para baixo).
@@ -1164,8 +1164,10 @@ function makeRoof(h,RL,c){
   const chains=[];regs.forEach((G,i)=>{const C=chains[chains.length-1];if(C&&adj(regs[i-1].ts[regs[i-1].ts.length-1],G.ts[0]))C.push(G);else chains.push([G]);});
   const regenZ=[];let nNotch=0;
   chains.forEach(CH=>{if(!CH.some(G=>lay.has(G.id)))return;const bs=CH.map(band),Y0=bs[0][0],Y1=bs[bs.length-1][1];
-    const cols=[];for(let y=Y0+c.total/2;y+c.total/2<=Y1+.01;y+=c.util)cols.push(y);if(!cols.length||cols[cols.length-1]+c.total/2<Y1-.01)cols.push(Y1-c.total/2);
-    cols.forEach(yc=>{const ya=yc-c.total/2,yb=yc+c.total/2,ov=CH.map((G,i)=>({G,f:fitAll.get(G.id),a:Math.max(ya,bs[i][0]),b:Math.min(yb,bs[i][1])})).filter(o=>o.b-o.a>.5);if(!ov.length)return;
+    const cols=[],lapM=c.total-c.util;for(let y=Y0+c.total/2;y+c.total/2<=Y1+.01;y+=c.util)cols.push({yc:y,w:c.total});
+    if(!cols.length)cols.push({yc:(Y0+Y1)/2,w:Math.min(c.total,Y1-Y0)});
+    else{const e=cols[cols.length-1].yc+c.total/2;if(e<Y1-.01){const w=Math.min(c.total,Y1-e+lapM);cols.push({yc:Y1-w/2,w});}}
+    cols.forEach(({yc,w:cw})=>{const ya=yc-cw/2,yb=yc+cw/2,ov=CH.map((G,i)=>({G,f:fitAll.get(G.id),a:Math.max(ya,bs[i][0]),b:Math.min(yb,bs[i][1])})).filter(o=>o.b-o.a>.5);if(!ov.length)return;
       // dono da coluna: o pano que cobre a maior faixa da rampa; se ele não foi paginado agora e já tem telhas, a coluna é dele e fica como está
       // faixa de até um recobrimento lateral (110−85 = 25 cm) do outro pano não recorta a telha: vira recobrimento lateral a mais / beiral lateral
       // (nas laterais não tem calha). Se a parte do pano mais comprido é que é só essa faixa, a coluna fica com o pano menor (a coluna do lado cobre a faixa).
@@ -1174,7 +1176,7 @@ function makeRoof(h,RL,c){
       const L=lay.get(own.G.id),sup=supOf.get(own.G.id);regenZ.push(yc);ncol.set(own.G.id,(ncol.get(own.G.id)||0)+1);
       L.tiles.forEach(([ta,tb])=>{const ntc=[];ov.forEach(o=>{if(o===own||wd(o)<=lapL)return;const k0=Math.max(ta,o.f.s0),k1=Math.min(tb,o.f.sEnd);if(k0<=ta+.05&&k1>=tb-.05)return;
           const Lt=tb-ta;ntc.push({y0:o.a-yc,y1:o.b-yc,s0:Math.min(Lt,Math.max(0,k0-ta)),s1:Math.min(Lt,Math.max(0,k1-ta))});});
-        const A=P(ta,off),B=P(tb,off);out.push({view:'front',mat:tm.id,rot:false,x1:A[0],y1:-A[1],x2:B[0],y2:-B[1],z:yc,z2:yc,bw:c.total,rreg:own.G.id,sup,...(ntc.length?{ntc}:{})});if(ntc.length)nNotch++;});});});
+        const A=P(ta,off),B=P(tb,off);out.push({view:'front',mat:tm.id,rot:false,x1:A[0],y1:-A[1],x2:B[0],y2:-B[1],z:yc,z2:yc,bw:cw,...(cw<c.total-.5?{wcut:Math.round(cw*10)}:{}),rreg:own.G.id,sup,...(ntc.length?{ntc}:{})});if(ntc.length)nNotch++;});});});
   fits.forEach(f=>{const L=lay.get(f.G.id);if(!L)return;const nc=ncol.get(f.G.id)||0;
     rep_.push(`${L.tiles.length} fiada${L.tiles.length>1?'s':''} (${L.seq.map(v=>fmm(v)).join(' + ')}${L.cut?`, 1ª cortada ${fmm(L.cut)}`:''}) × ${nc} coluna${nc===1?'':'s'}`);});
   out.forEach(q=>q.roof=key);
@@ -3513,9 +3515,9 @@ async function buildDistPDF(pdf){
 // desenha a prancha num "doc" (PDF de verdade ou o gravador do layout); ov = ajustes do layout (escala da planta/corte)
 // legenda das telhas: número e cor fixos por comprimento (do menor para o maior; com recorte logo depois da mesma medida)
 const TILE_COL=[[170,225,180],[180,205,240],[245,185,200],[245,225,150],[215,185,240],[160,215,220],[240,200,160],[205,205,205]];
-const tileKey=p=>Math.round(Math.hypot(p.x2-p.x1,p.y2-p.y1))*10+(p.ntc&&p.ntc.length?'|r':'');
+const tileKey=p=>Math.round(Math.hypot(p.x2-p.x1,p.y2-p.y1))*10+(p.ntc&&p.ntc.length?'|r':'')+(p.wcut?'|w'+p.wcut:'');
 function tileLegend(){const g=new Map();S.pieces.forEach(p=>{if(p.view!=='front'||mat(p.mat).kind!=='tile')return;const k=tileKey(p);g.set(k,(g.get(k)||0)+1);});
-  const ks=[...g.keys()].sort((a,b)=>parseInt(a)-parseInt(b)||(a.endsWith('|r')?1:-1)),out=new Map();ks.forEach((k,i)=>out.set(k,{n:i+1,L:parseInt(k),r:k.endsWith('|r'),q:g.get(k),col:TILE_COL[i%TILE_COL.length]}));return out;}
+  const ks=[...g.keys()].sort((a,b)=>parseInt(a)-parseInt(b)||a.length-b.length||a.localeCompare(b)),out=new Map();ks.forEach((k,i)=>{const w=/\|w(\d+)/.exec(k);out.set(k,{n:i+1,L:parseInt(k),r:k.includes('|r'),w:w?+w[1]:0,q:g.get(k),col:TILE_COL[i%TILE_COL.length]});});return out;}
 // terças numeradas pelo comprimento (01 = a maior)
 const TERCA_BAR=2500;
 // terça: a madeira vem em 2.500 mm; peça menor é tirada da barra em partes iguais (1.250, 833, 625, 500…) → arredonda para cima nessa série
@@ -3579,7 +3581,7 @@ function renderDist(doc,sh,ov){ov=ov||{};let coX=null;const LCO=ov.lcol||{},LCf=
   const sec_=m=>`${fmm(Math.min(m.b,m.h))}X${fmm(Math.max(m.b,m.h))}`,grp=(list,lbl)=>{const g=new Map();list.forEach(p=>{const m=mat(p.mat),L=barPiece(p)?tercaStock(len3(p)*10):Math.round(len3(p))*10,key=lbl+' - '+sec_(m)+'X'+L+'MM';g.set(key,(g.get(key)||0)+1);});return[...g].sort((a,b)=>b[0].localeCompare(a[0],'pt-BR',{numeric:true}));};
   const TNq=tercaNums(),mc=[...TNq.rows.map(r=>[`TERÇA ${String(r.n).padStart(2,'0')} - ${r.sec}X${r.L}MM`,r.q]),...grp(ctv,'CONTRAV.'),...grp(lnhL,'LINHAL')],nsup=S.pieces.filter(p=>p.suporte&&!p.ponta).length,nsp=S.pieces.filter(p=>p.ponta).length;
   if(mc.length||nsup){const rows=mc.map(([k_,q])=>[k_,un(q)]);if(nsup)rows.push(['SUPORTE 45° (CHAPUZ) DA TERÇA',un(nsup)]);if(nsp)rows.push(['SUPORTE DE MADEIRA NA PAREDE',un(nsp)]);TB.push(['MADEIRA COMPLEMENTAR',rows,[.75,.25]]);}
-  if(tiles.length){const TL=tileLegend(),rows=[...TL.values()].sort((a,b)=>a.n-b.n).map(it=>[{sw:it.col},String(it.n).padStart(2,'0'),`TELHA ${it.L}MM${it.r?' COM RECORTE':''}`,un(it.q)]);
+  if(tiles.length){const TL=tileLegend(),rows=[...TL.values()].sort((a,b)=>a.n-b.n).map(it=>[{sw:it.col},String(it.n).padStart(2,'0'),`TELHA ${it.L}MM${it.r?' COM RECORTE':''}${it.w?` CORTADA NA LARGURA (${it.w}MM)`:''}`,un(it.q)]);
     const rg=new Map();S.pieces.filter(p=>mat(p.mat).kind==='ridge').forEach(p=>rg.set(p.mat,(rg.get(p.mat)||0)+1));rg.forEach((q,id)=>rows.push(['','',String(mat(id).name).toUpperCase(),un(q)]));
     TB.push(['QUANTITATIVO DE TELHAS',rows,[.12,.1,.5,.28]]);}
   const GN=galvNums();if(GN.rows.length&&ov.cal!==false)TB.push(['CALHAS, RUFOS E PINGADEIRAS',GN.rows.map(r=>[r.code,`${r.t} DES. ${r.dev}MM X ${r.L}MM`,un(r.q)]),[.12,.6,.28]]);
