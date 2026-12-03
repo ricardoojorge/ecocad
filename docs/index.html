@@ -378,7 +378,7 @@ td.n{text-align:right;font-family:var(--font-num)}
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script>
 // versão do EcoCAD (muda a cada atualização publicada)
-const APP_VER='2026.12.03-12';
+const APP_VER='2026.12.03-13';
 // ================= dados =================
 // Cada peça pertence a uma vista: top (planta), front (frontal, plano XZ) ou side (lateral, plano YZ).
 // Coordenadas da peça (x1,y1,x2,y2) são as do desenho 2D da sua vista (y da tela para baixo).
@@ -3515,7 +3515,7 @@ async function buildDistPDF(pdf){
 // desenha a prancha num "doc" (PDF de verdade ou o gravador do layout); ov = ajustes do layout (escala da planta/corte)
 // legenda das telhas: número e cor fixos por comprimento (do menor para o maior; com recorte logo depois da mesma medida)
 const TILE_COL=[[170,225,180],[180,205,240],[245,185,200],[245,225,150],[215,185,240],[160,215,220],[240,200,160],[205,205,205]];
-const tileKey=p=>Math.round(Math.hypot(p.x2-p.x1,p.y2-p.y1))*10+(p.ntc&&p.ntc.length?'|r':'')+(p.wcut?'|w'+p.wcut:'');
+const tileKey=p=>Math.round(Math.hypot(p.x2-p.x1,p.y2-p.y1))*10+(p.ntc&&p.ntc.length?'|r':'');
 function tileLegend(){const g=new Map();S.pieces.forEach(p=>{if(p.view!=='front'||mat(p.mat).kind!=='tile')return;const k=tileKey(p);g.set(k,(g.get(k)||0)+1);});
   const ks=[...g.keys()].sort((a,b)=>parseInt(a)-parseInt(b)||a.length-b.length||a.localeCompare(b)),out=new Map();ks.forEach((k,i)=>{const w=/\|w(\d+)/.exec(k);out.set(k,{n:i+1,L:parseInt(k),r:k.includes('|r'),w:w?+w[1]:0,q:g.get(k),col:TILE_COL[i%TILE_COL.length]});});return out;}
 // terças numeradas pelo comprimento (01 = a maior)
@@ -3549,6 +3549,10 @@ function renderDist(doc,sh,ov){ov=ov||{};let coX=null;const LCO=ov.lcol||{},LCf=
   // dentes estampados da chapa (Gang-Nail), igual ao desenho na tela: fileiras de traços curtos no sentido da chapa
   const teeth=(p,MAP,lw)=>{const L=Math.hypot(p.x2-p.x1,p.y2-p.y1)||1,w=dims(p).w,a0=MAP(p.x1,p.y1),a1=MAP(p.x2,p.y2),dl=Math.hypot(a1[0]-a0[0],a1[1]-a0[1]);if(dl<.05)return;const sc=dl/L,ux=(a1[0]-a0[0])/dl,uy=(a1[1]-a0[1])/dl,mx_=(a0[0]+a1[0])/2,my_=(a0[1]+a1[1])/2;
     doc.setDrawColor(95,105,112);doc.setLineWidth(lw);for(let a=-w/2+.6;a<w/2-.1;a+=1.2)for(let b=-L/2+.4;b+.6<=L/2-.2;b+=1.3){const cx=mx_+(ux*b-uy*a)*sc,cy=my_+(uy*b+ux*a)*sc;doc.line(cx,cy,cx+ux*.6*sc,cy+uy*.6*sc);}};
+  // círculos de número que não encavalam: telha inteira primeiro; o que encostar num já posto fica sem número
+  const pCen=fp=>{let A=0,cx=0,cy=0;for(let i=0;i<fp.length;i++){const[a,b]=fp[i],[c,d]=fp[(i+1)%fp.length],k=a*d-c*b;A+=k;cx+=(a+c)*k;cy+=(b+d)*k;}if(Math.abs(A)<1e-9){const n=fp.length||1;return[fp.reduce((s,q)=>s+q[0],0)/n,fp.reduce((s,q)=>s+q[1],0)/n];}return[cx/(3*A),cy/(3*A)];},
+    fitsC=(fp,r)=>{const xs=fp.map(q=>q[0]),ys=fp.map(q=>q[1]);return Math.min(Math.max(...xs)-Math.min(...xs),Math.max(...ys)-Math.min(...ys))>=2*r+.4;};
+  const circFit=(L,r)=>{const ok=[];L.slice().sort((a,b)=>a.pri-b.pri).forEach(c=>{if(ok.some(o=>Math.hypot(o.cx-c.cx,o.cy-c.cy)<2*r+.3))return;ok.push(c);});return ok;};
   const hatch=(pts,sp,deg)=>{const a=deg*Math.PI/180,d=[Math.cos(a),Math.sin(a)],n=[-d[1],d[0]],pr=pts.map(q=>q[0]*n[0]+q[1]*n[1]),lo=Math.min(...pr),hi=Math.max(...pr);
     for(let c=Math.ceil(lo/sp)*sp;c<hi;c+=sp){const ts=[];for(let i=0;i<pts.length;i++){const p0=pts[i],p1=pts[(i+1)%pts.length],s0=p0[0]*n[0]+p0[1]*n[1]-c,s1=p1[0]*n[0]+p1[1]*n[1]-c;if((s0<0)!==(s1<0)){const t=s0/(s0-s1);ts.push((p0[0]+(p1[0]-p0[0])*t)*d[0]+(p0[1]+(p1[1]-p0[1])*t)*d[1]);}}
       ts.sort((u,v)=>u-v);for(let i=0;i+1<ts.length;i+=2)doc.line(n[0]*c+d[0]*ts[i],n[1]*c+d[1]*ts[i],n[0]*c+d[0]*ts[i+1],n[1]*c+d[1]*ts[i+1]);}};
@@ -3581,7 +3585,7 @@ function renderDist(doc,sh,ov){ov=ov||{};let coX=null;const LCO=ov.lcol||{},LCf=
   const sec_=m=>`${fmm(Math.min(m.b,m.h))}X${fmm(Math.max(m.b,m.h))}`,grp=(list,lbl)=>{const g=new Map();list.forEach(p=>{const m=mat(p.mat),L=barPiece(p)?tercaStock(len3(p)*10):Math.round(len3(p))*10,key=lbl+' - '+sec_(m)+'X'+L+'MM';g.set(key,(g.get(key)||0)+1);});return[...g].sort((a,b)=>b[0].localeCompare(a[0],'pt-BR',{numeric:true}));};
   const TNq=tercaNums(),mc=[...TNq.rows.map(r=>[`TERÇA ${String(r.n).padStart(2,'0')} - ${r.sec}X${r.L}MM`,r.q]),...grp(ctv,'CONTRAV.'),...grp(lnhL,'LINHAL')],nsup=S.pieces.filter(p=>p.suporte&&!p.ponta).length,nsp=S.pieces.filter(p=>p.ponta).length;
   if(mc.length||nsup){const rows=mc.map(([k_,q])=>[k_,un(q)]);if(nsup)rows.push(['SUPORTE 45° (CHAPUZ) DA TERÇA',un(nsup)]);if(nsp)rows.push(['SUPORTE DE MADEIRA NA PAREDE',un(nsp)]);TB.push(['MADEIRA COMPLEMENTAR',rows,[.75,.25]]);}
-  if(tiles.length){const TL=tileLegend(),rows=[...TL.values()].sort((a,b)=>a.n-b.n).map(it=>[{sw:it.col},String(it.n).padStart(2,'0'),`TELHA ${it.L}MM${it.r?' COM RECORTE':''}${it.w?` CORTADA NA LARGURA (${it.w}MM)`:''}`,un(it.q)]);
+  if(tiles.length){const TL=tileLegend(),rows=[...TL.values()].sort((a,b)=>a.n-b.n).map(it=>[{sw:it.col},String(it.n).padStart(2,'0'),`TELHA ${it.L}MM${it.r?' COM RECORTE':''}`,un(it.q)]);
     const rg=new Map();S.pieces.filter(p=>mat(p.mat).kind==='ridge').forEach(p=>rg.set(p.mat,(rg.get(p.mat)||0)+1));rg.forEach((q,id)=>rows.push(['','',String(mat(id).name).toUpperCase(),un(q)]));
     TB.push(['QUANTITATIVO DE TELHAS',rows,[.12,.1,.5,.28]]);}
   const GN=galvNums();if(GN.rows.length&&ov.cal!==false)TB.push(['CALHAS, RUFOS E PINGADEIRAS',GN.rows.map(r=>[r.code,`${r.t} DES. ${r.dev}MM X ${r.L}MM`,un(r.q)]),[.12,.6,.28]]);
@@ -3640,8 +3644,9 @@ function renderDist(doc,sh,ov){ov=ov||{};let coX=null;const LCO=ov.lcol||{},LCf=
   doc.setDrawColor(150,120,100);doc.setLineWidth(.08);wD.forEach(w=>hatch(footprint(w).map(q=>P(...q)),1.2,45));
   // telhas: cor e número fixos por comprimento (legenda da tabela)
   const TLG=tileLegend(),tlD=onC('tel')?tiles.filter(p=>!hidP(p)):[];
-  const tlO=[];topOrder(tlD).forEach(p=>{const it=TLG.get(tileKey(p)),fp=fpP(p);doc.setFillColor(...(it?soft(it.col,.2):[230,230,230]));poly(fp,'F');tlO.push(fp);
-    if(LB.tel&&it){const cx=fp.reduce((a,q)=>a+q[0],0)/fp.length,cy=fp.reduce((a,q)=>a+q[1],0)/fp.length;LBL.push({circ:it.n,cx,cy});}});
+  const tlO=[],tlC=[];tileOrder(tlD).forEach(p=>{const it=TLG.get(tileKey(p)),fp=fpP(p);doc.setFillColor(...(it?soft(it.col,.2):[230,230,230]));poly(fp,'F');tlO.push(fp);
+    if(LB.tel&&it&&fitsC(fp,N>=125?1.3:1.7)){const[cx,cy]=pCen(fp);tlC.push({circ:it.n,cx,cy,pri:p.wcut?1:0});}});
+  circFit(tlC,N>=125?1.3:1.7).forEach(c=>LBL.push(c));
   doc.setDrawColor(60);doc.setLineWidth(.1);tlO.forEach(fp=>poly(fp,'D'));
   if(onC('cum'))S.pieces.filter(p=>mat(p.mat).kind==='ridge'&&!hidP(p)).forEach(p=>{doc.setFillColor(...LCf('cum',[215,215,212]));doc.setDrawColor(90);doc.setLineWidth(.1);poly(fpP(p),'FD');});
   gD.forEach(g=>{const fp=fpP(g);doc.setFillColor(...LCf('cal',[232,243,250]));doc.setDrawColor(90);doc.setLineWidth(.2);poly(fp,'FD');});
@@ -3742,7 +3747,7 @@ function renderDist(doc,sh,ov){ov=ov||{};let coX=null;const LCO=ov.lcol||{},LCf=
       if(r.axis==='top'){const fsL=(vp.N||50)>=125?4.6:5.5,onS=new Set(r.on.map(p=>p.id)),lab=(fp,t,col,inn)=>{const xs_=fp.map(q=>q[0]),ys_=fp.map(q=>q[1]),x0=Math.min(...xs_),x1=Math.max(...xs_),y0=Math.min(...ys_),y1=Math.max(...ys_),hz=x1-x0>=y1-y0;
           doc.setFont('helvetica','bold');doc.setFontSize(fsL);doc.setTextColor(...col);let tw=doc.getTextWidth?doc.getTextWidth(t):t.length*1.5;
           if(inn){const f2=inFs({hz,w:x1-x0,h:y1-y0,fs:fsL},tw);if(f2<fsL){doc.setFontSize(f2);tw=tw*f2/fsL;}const ch=f2*.3528*.72,cx=(x0+x1)/2,cy=(y0+y1)/2;if(hz)doc.text(t,cx-tw/2,cy+ch/2);else doc.text(t,cx+ch/2,cy+tw/2,{angle:90});return;}if(hz)doc.text(t,(x0+x1)/2-tw/2,y0-.6);else doc.text(t,x0-.6,(y0+y1)/2+tw/2,{angle:90});};
-        if(LB.tel){const rr=(vp.N||50)>=125?1.3:1.7;r.on.forEach(p=>{if(mat(p.mat).kind!=='tile')return;const it=TLG.get(tileKey(p));if(!it)return;const fp=sec(p),cx=fp.reduce((a,q)=>a+q[0],0)/fp.length,cy=fp.reduce((a,q)=>a+q[1],0)/fp.length,pts=[];
+        if(LB.tel){const rr=(vp.N||50)>=125?1.3:1.7,CC=[];r.on.forEach(p=>{if(mat(p.mat).kind!=='tile')return;const it=TLG.get(tileKey(p));if(!it)return;const fp=sec(p);if(!fitsC(fp,rr))return;const[cx,cy]=pCen(fp);CC.push({it,cx,cy,pri:p.wcut?1:0});});circFit(CC,rr).forEach(({it,cx,cy})=>{const pts=[];
           for(let i=0;i<20;i++){const a=i/20*2*Math.PI;pts.push([cx+Math.cos(a)*rr,cy+Math.sin(a)*rr]);}doc.setFillColor(255,255,255);doc.setDrawColor(40);doc.setLineWidth(.12);poly(pts,'FD');
           doc.setFont('helvetica','bold');doc.setFontSize((vp.N||50)>=125?4.2:5.2);doc.setTextColor(20);doc.text(String(it.n).padStart(2,'0'),cx,cy+rr*.42,{align:'center'});});}
         if(LB.cal){const GNv=galvNums();r.on.forEach(p=>{const c=GNv.of(p);if(c)lab(sec(p),c,[25,75,120],1);});}
@@ -3843,11 +3848,12 @@ function cutPull(on,far,cut){const tv=cut.axis==='front'?'front':'side',fw=far.f
 function zTopFn(p){let C;try{C=corners3(p);}catch(_){return()=>0;}if(!C||!C.length)return()=>0;let A=C[0],B=C[0],bd=-1;C.forEach(a=>C.forEach(b=>{const d=(a[0]-b[0])**2+(a[1]-b[1])**2;if(d>bd){bd=d;A=a;B=b;}}));
   const zmax=Math.max(...C.map(c=>c[2])),L=Math.sqrt(bd);if(L<1)return()=>zmax;const ux=(B[0]-A[0])/L,uy=(B[1]-A[1])/L,t=q=>(q[0]-A[0])*ux+(q[1]-A[1])*uy,ts=C.map(t),t0=Math.min(...ts),t1=Math.max(...ts),r=t1-t0,tol=Math.max(.5,r*.15);
   const zA=Math.max(...C.filter((c,i)=>ts[i]<=t0+tol).map(c=>c[2])),zB=Math.max(...C.filter((c,i)=>ts[i]>=t1-tol).map(c=>c[2]));return(x,y)=>{const f=r>0?Math.max(0,Math.min(1,(t([x,y])-t0)/r)):0;return zA+(zB-zA)*f;};}
+function tileOrder(ps){const k=new Map(ps.map(p=>{let lo=0;try{lo=Math.min(...corners3(p).map(c=>c[2]));}catch(_){}return[p,[Math.round(lo),p.z||0]];}));return ps.slice().sort((a,b)=>{const A=k.get(a),B=k.get(b);return A[0]-B[0]||A[1]-B[1];});}
 function topOrder(ps){const n=ps.length;if(n<2)return ps.slice();const bb=ps.map(p=>{let C;try{C=corners3(p);}catch(_){C=[];}if(!C.length)return null;const xs=C.map(c=>c[0]),ys=C.map(c=>c[1]);return[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)];}),zf=new Array(n);
-  const Z=i=>zf[i]||(zf[i]=zTopFn(ps[i])),G=100,grid=new Map();bb.forEach((b,i)=>{if(!b)return;for(let gx=Math.floor(b[0]/G);gx<=Math.floor(b[2]/G);gx++)for(let gy=Math.floor(b[1]/G);gy<=Math.floor(b[3]/G);gy++){const k=gx+','+gy;(grid.get(k)||grid.set(k,[]).get(k)).push(i);}});
+  const TK_=ps.map(p=>{if(mat(p.mat).kind!=='tile')return null;let lo=0;try{lo=Math.min(...corners3(p).map(c=>c[2]));}catch(_){}return[Math.round(lo),p.z||0];}),Z=i=>zf[i]||(zf[i]=zTopFn(ps[i])),G=100,grid=new Map();bb.forEach((b,i)=>{if(!b)return;for(let gx=Math.floor(b[0]/G);gx<=Math.floor(b[2]/G);gx++)for(let gy=Math.floor(b[1]/G);gy<=Math.floor(b[3]/G);gy++){const k=gx+','+gy;(grid.get(k)||grid.set(k,[]).get(k)).push(i);}});
   const out=Array.from({length:n},()=>[]),indeg=new Array(n).fill(0),seen=new Set();
   grid.forEach(list=>{for(let a=0;a<list.length;a++)for(let b=a+1;b<list.length;b++){const i=list[a],j=list[b],key=i<j?i*n+j:j*n+i;if(seen.has(key))continue;seen.add(key);const A=bb[i],B=bb[j],x0=Math.max(A[0],B[0]),x1=Math.min(A[2],B[2]),y0=Math.max(A[1],B[1]),y1=Math.min(A[3],B[3]);
-    if(x1-x0<.3||y1-y0<.3)continue;const cx=(x0+x1)/2,cy=(y0+y1)/2,zi=Z(i)(cx,cy),zj=Z(j)(cx,cy);if(Math.abs(zi-zj)<.05)continue;const lo=zi<zj?i:j,hi=lo===i?j:i;out[lo].push(hi);indeg[hi]++;}});
+    if(x1-x0<.3||y1-y0<.3)continue;let lo,hi;if(TK_[i]&&TK_[j]){const a=TK_[i],b=TK_[j],c=a[0]-b[0]||a[1]-b[1];if(!c)continue;lo=c<0?i:j;}else{const cx=(x0+x1)/2,cy=(y0+y1)/2,zi=Z(i)(cx,cy),zj=Z(j)(cx,cy);if(Math.abs(zi-zj)<.05)continue;lo=zi<zj?i:j;}hi=lo===i?j:i;out[lo].push(hi);indeg[hi]++;}});
   // ordem topológica (de baixo para cima); empate fica na ordem original
   const res=[],done=new Array(n).fill(false);let ready=[];for(let i=0;i<n;i++)if(!indeg[i])ready.push(i);
   while(res.length<n){if(!ready.length){let bi=-1;for(let i=0;i<n;i++)if(!done[i]&&(bi<0||indeg[i]<indeg[bi]))bi=i;ready.push(bi);indeg[bi]=0;}ready.sort((a,b)=>a-b);const i=ready.shift();if(done[i])continue;done[i]=true;res.push(ps[i]);out[i].forEach(j=>{if(!done[j]&&--indeg[j]===0)ready.push(j);});}
