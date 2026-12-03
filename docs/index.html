@@ -378,7 +378,7 @@ td.n{text-align:right;font-family:var(--font-num)}
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script>
 // versão do EcoCAD (muda a cada atualização publicada)
-const APP_VER='2026.12.03-16';
+const APP_VER='2026.12.03-17';
 // ================= dados =================
 // Cada peça pertence a uma vista: top (planta), front (frontal, plano XZ) ou side (lateral, plano YZ).
 // Coordenadas da peça (x1,y1,x2,y2) são as do desenho 2D da sua vista (y da tela para baixo).
@@ -3423,8 +3423,11 @@ async function buildProductionPDF(){
           if(!(fits&&ok(0,up))){let got=false;for(let d=.4;d<(B-A)/2&&fits;d+=.4){if(ok(d,up)&&c+d+w/2<=B-.3){sh=d;got=true;break;}if(ok(-d,up)&&c-d-w/2>=A+.3){sh=-d;got=true;break;}}
             if(!got&&(BIG||!fits))for(const d of[0,w/2+.8,-(w/2+.8),w+1.6,-(w+1.6),1.5*w+2.4,-(1.5*w+2.4)]){if(ok(d,dn)){tof=tofDn;sh=d;got=true;break;}}if(!got&&ok(0,up))sh=0;}
           (tof?dn:up).push([c+sh-w/2-.7,c+sh+w/2+.7]);pdim(doc,[A,yb+LB],[B,yb+LB],-off,t,sh,es(a),es(b),tof);});});doc.setFont('helvetica','normal');}
+    // tesoura simétrica (as duas águas iguais, espelhadas): montantes só na água da esquerda, diagonais só na da direita (o outro lado é igual)
+    const xcS=(x1+x2)/2,SYM=wood.length>2&&wood.every(p=>{const mx1=2*xcS-p.x1,mx2=2*xcS-p.x2,t=1.5;return wood.some(q=>q.mat===p.mat&&((Math.abs(q.x1-mx1)<t&&Math.abs(q.y1-p.y1)<t&&Math.abs(q.x2-mx2)<t&&Math.abs(q.y2-p.y2)<t)||(Math.abs(q.x2-mx1)<t&&Math.abs(q.y2-p.y1)<t&&Math.abs(q.x1-mx2)<t&&Math.abs(q.y1-p.y2)<t)));});
+    const cxP=p=>(p.x1+p.x2)/2,skipV=p=>SYM&&cxP(p)>xcS+1,skipI=p=>SYM&&cxP(p)<xcS-1;
     // montantes: altura de cada um
-    V.forEach(p=>{const lo=p.y1>p.y2?[p.x1,p.y1]:[p.x2,p.y2],hi=p.y1>p.y2?[p.x2,p.y2]:[p.x1,p.y1],o0=dims(p).w/2*k+3,C=[];if(BIG){plabFree(doc,P(...lo),P(...hi),mmTxt(len3(p)),dims(p).w/2*k+.6);return;}[o0,-o0,o0+4,-o0-4].forEach(o=>[0,-4,4,-8,8,-12,12].forEach(t=>C.push([o,t])));pdimFree(doc,P(...lo),P(...hi),C,mmTxt(len3(p)));});
+    V.forEach(p=>{if(skipV(p))return;const lo=p.y1>p.y2?[p.x1,p.y1]:[p.x2,p.y2],hi=p.y1>p.y2?[p.x2,p.y2]:[p.x1,p.y1],o0=dims(p).w/2*k+3,C=[];if(BIG){plabFree(doc,P(...lo),P(...hi),mmTxt(len3(p)),dims(p).w/2*k+.6);return;}[o0,-o0,o0+4,-o0-4].forEach(o=>[0,-4,4,-8,8,-12,12].forEach(t=>C.push([o,t])));pdimFree(doc,P(...lo),P(...hi),C,mmTxt(len3(p)));});
     // alturas totais nas pontas do banzo inferior
     const vAt=X=>{let t=1e9,b=-1e9;wood.forEach(p=>{const f=shp(p);for(let i=0;i<f.length;i++){const a=f[i],c=f[(i+1)%f.length];if((a[0]-X)*(c[0]-X)<=0&&Math.abs(c[0]-a[0])>1e-9){const y=a[1]+(c[1]-a[1])*(X-a[0])/(c[0]-a[0]);t=Math.min(t,y);b=Math.max(b,y);}}});return t<b?[t,b]:null;};
     // pontas: altura no apoio do lado baixo; do lado alto, altura total da tesoura
@@ -3448,8 +3451,8 @@ async function buildProductionPDF(){
     const RED=[190,30,45];
     lines.forEach(l=>{
       const chord=(()=>{const all=l.ps.flatMap(({a})=>[[a[0],a[1]],[a[2],a[3]]]),lx1=Math.min(...all.map(q=>q[0])),lx2=Math.max(...all.map(q=>q[0])),tw=dims(l.ps[0].p).w;return lx1<=ax1+tw+.5||lx2>=ax2-tw-.5;})();
-      l.ps.forEach(({p,a})=>{const A=P(a[0],a[1]),B=P(a[2],a[3]),s=outSign(p),o0=dims(p).w/2*k+6,C=[];if(BIG&&!chord){plabFree(doc,A,B,mmTxt(Math.hypot(a[2]-a[0],a[3]-a[1])),dims(p).w/2*k+.6);return;}[s*o0,s*(o0+4),-s*o0].forEach(o=>[0,-5,5,-10,10,-15,15].forEach(t=>C.push([o,t])));pdimFree(doc,A,B,C,mmTxt(Math.hypot(a[2]-a[0],a[3]-a[1])));});
-      if(l.ps.length>1&&!(BIG&&!chord)){const all=l.ps.flatMap(({a})=>[[a[0],a[1]],[a[2],a[3]]]),c=Math.cos(l.ang),sn=Math.sin(l.ang),pr=q=>q[0]*c+q[1]*sn;
+      l.ps.forEach(({p,a})=>{if(!chord&&skipI(p))return;const A=P(a[0],a[1]),B=P(a[2],a[3]),s=outSign(p),o0=dims(p).w/2*k+6,C=[];if(BIG&&!chord){plabFree(doc,A,B,mmTxt(Math.hypot(a[2]-a[0],a[3]-a[1])),dims(p).w/2*k+.6);return;}[s*o0,s*(o0+4),-s*o0].forEach(o=>[0,-5,5,-10,10,-15,15].forEach(t=>C.push([o,t])));pdimFree(doc,A,B,C,mmTxt(Math.hypot(a[2]-a[0],a[3]-a[1])));});
+      if(l.ps.length>1&&!(BIG&&!chord)&&!(!chord&&l.ps.every(o=>skipI(o.p)))){const all=l.ps.flatMap(({a})=>[[a[0],a[1]],[a[2],a[3]]]),c=Math.cos(l.ang),sn=Math.sin(l.ang),pr=q=>q[0]*c+q[1]*sn;
         const lo=all.reduce((m,q)=>pr(q)<pr(m)?q:m),hi=all.reduce((m,q)=>pr(q)>pr(m)?q:m),p0=l.ps[0].p,s=outSign(p0);
         pdim(doc,P(...lo),P(...hi),s*(dims(p0).w/2*k+16),mmTxt(Math.hypot(hi[0]-lo[0],hi[1]-lo[1])));}
       // ângulo (só banzo superior: a linha que chega numa ponta da tesoura), com linha de cota em arco
@@ -3499,7 +3502,8 @@ async function buildProductionPDF(){
       doc.setFont('helvetica','normal');doc.setTextColor(30);}
     // nome e quantidade, sempre embaixo da tesoura
     {const nm=String(g.name),qt=`${String(N).padStart(2,'0')} ${N===1?'UNIDADE':'UNIDADES'}`,nx0=ox+ax1*k,ny0=yb+lastOff+10;
-      doc.setTextColor(20);doc.setFont('helvetica','bold');doc.setFontSize(15);doc.text(nm,nx0,ny0);doc.setFontSize(12);doc.text(qt,nx0,ny0+6);doc.setFont('helvetica','normal');}
+      doc.setTextColor(20);doc.setFont('helvetica','bold');doc.setFontSize(15);doc.text(nm,nx0,ny0);doc.setFontSize(12);doc.text(qt,nx0,ny0+6);doc.setFont('helvetica','normal');
+      if(SYM){doc.setFontSize(8);doc.setTextColor(90);doc.text('TESOURA SIMÉTRICA: MONTANTES COTADOS NA ÁGUA DA ESQUERDA E DIAGONAIS NA DA DIREITA — O OUTRO LADO É IGUAL.',nx0,ny0+11);doc.setTextColor(30);}}
     // ---- rodapé ----
     doc.setDrawColor(40);doc.setLineWidth(.3);doc.line(M,fy,PW-M,fy);
     const c1=M,c2=M+95,c3=M+190,cE=PW-M;doc.line(c2,fy,c2,PH-M);doc.line(c3,fy,c3,PH-M);
