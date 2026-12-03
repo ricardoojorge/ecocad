@@ -378,7 +378,7 @@ td.n{text-align:right;font-family:var(--font-num)}
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script>
 // versão do EcoCAD (muda a cada atualização publicada)
-const APP_VER='2026.12.03-05';
+const APP_VER='2026.12.03-06';
 // ================= dados =================
 // Cada peça pertence a uma vista: top (planta), front (frontal, plano XZ) ou side (lateral, plano YZ).
 // Coordenadas da peça (x1,y1,x2,y2) são as do desenho 2D da sua vista (y da tela para baixo).
@@ -3965,7 +3965,7 @@ const curSheet=L=>L.sheets.find(f=>f.id===L.cur)||L.sheets[0];
 // numeração: folhas do jogo + uma folha de produção por tesoura matriz
 const nTrussSheets=()=>Object.keys(S.groups||{}).length;
 function sheetNo(L,f){const on=L.sheets.filter(x=>x.on),i=on.indexOf(f),N=on.length+nTrussSheets(),pad=v=>String(v).padStart(2,'0');return i<0?'—':pad(i+1)+'/'+pad(N);}
-function sheetOv(L,f){return{thid:f.thid||{},det:f.det??(f.tema==='galv'),noAuto:!!f.noAuto,draft3d:!!(LAYOUT&&LAYOUT.draft3d),tabw:Object.fromEntries(Object.entries(L.blocks).filter(([k,v])=>k.startsWith('tab:')&&v&&v.w).map(([k,v])=>[k.slice(4),v.w])),div:L.div,lcol:L.lcol,vps:(L.vps||[]).filter(v=>!v.sh||v.sh===f.id).map(v=>v.layOwn?v:{...v,lay:vpSheetLay(v,f)}),ori:L.ori,style:L.style,planta:L.blocks.planta,corte:L.blocks.corte,dims:f.dims||{},udims:L.udims,lay:f.lay,lbl:f.lbl,cal:!!f.cal,clay:f.clay||null,titulo:f.titulo,folha:sheetNo(L,f),sheetId:f.id};}
+function sheetOv(L,f){return{thid:f.thid||{},det:f.det??(f.tema==='galv'),noAuto:!!f.noAuto,draft3d:!!(LAYOUT&&LAYOUT.draft3d),tabw:Object.fromEntries(Object.entries(L.blocks).filter(([k,v])=>k.startsWith('tab:')&&v&&v.w).map(([k,v])=>[k.slice(4),v.w])),div:L.div,lcol:L.lcol,vps:(L.vps||[]).filter(v=>(!v.sh||v.sh===f.id)&&!(v.not||[]).includes(f.id)).map(v=>v.layOwn?v:{...v,lay:vpSheetLay(v,f)}),ori:L.ori,style:L.style,planta:L.blocks.planta,corte:L.blocks.corte,dims:f.dims||{},udims:L.udims,lay:f.lay,lbl:f.lbl,cal:!!f.cal,clay:f.clay||null,titulo:f.titulo,folha:sheetNo(L,f),sheetId:f.id};}
 function goSheet(id){const L=LAYOUT?LAYOUT.L:layoutState('dist');L.cur=id;save();if(!LAYOUT){openLayout('dist',S.sheet||{});return;}LAYOUT.sel=LAYOUT.dim=null;LAYOUT.inVP=null;layoutBuild();layoutUI();layoutDraw();renderLTabs();lprompt();}
 // painel da folha atual + lista do jogo
 function sheetPanelHTML(){const L=LAYOUT.L,f=curSheet(L),G=new Set(S.pieces.map(p=>layerOf(p).c));
@@ -4273,10 +4273,17 @@ function lstart(n){const L=DXS;if(n==='undo'){lundo(false);return;}if(n==='redo'
   L.c=c;DXS.draw();lprompt();}
 function lend(m){DXS.c=null;DXS.buf='';if(m)msg(m,5000);DXS.draw();lprompt();}
 // tabela de quantitativo: some só desta folha (as outras folhas não mudam); pergunta se quer tirar das demais também
+// janela (MVIEW): se ela aparece em outras folhas, pergunta se tira só desta ou de todas
+const vpSheets=(L,v)=>v.sh?[v.sh]:L.sheets.map(f=>f.id).filter(id=>!(v.not||[]).includes(id));
+async function vpRemove(ids){if(!LAYOUT||!ids.length)return;const L=LAYOUT.L,cur=L.cur,vs=ids.map(id=>L.vps.find(v=>'vp:'+v.id===id)).filter(Boolean);if(!vs.length)return;
+  const multi=vs.filter(v=>vpSheets(L,v).length>1);let all=false;
+  if(multi.length){const n=Math.max(...multi.map(v=>vpSheets(L,v).length))-1;const o=await ask('Remover janela',`<p>Remover ${vs.length>1?vs.length+' janelas':'a janela "'+esc(vpName(vs[0]))+'"'} desta folha.</p><label class="drow"><span>Remover também das outras folhas (${n})</span><input type="checkbox" name="todas"></label>`,'Remover');if(!o||!LAYOUT)return;all=!!o.todas;}
+  vs.forEach(v=>{const id='vp:'+v.id;if(all||vpSheets(L,v).length<=1){L.vps=L.vps.filter(x=>x!==v);L.udims=L.udims.filter(u=>u.blk!==id);}else{v.not=[...new Set([...(v.not||[]),cur])];L.udims=L.udims.filter(u=>!(u.blk===id&&u.sh===cur));}});
+  if(LAYOUT.sel&&ids.includes(LAYOUT.sel))LAYOUT.sel=null;if(LAYOUT.inVP&&ids.includes(LAYOUT.inVP))LAYOUT.inVP=null;lcommitL();msg((vs.length>1?'Janelas removidas':'Janela removida')+(all?' de todas as folhas.':multi.length?' só desta folha.':'.'));}
 async function tabRemove(heads){if(!LAYOUT||!heads.length)return;const L=LAYOUT.L,f=curSheet(L),nm=heads.length>1?`${heads.length} tabelas`:`a tabela "${heads[0]}"`;
   const o=await ask('Remover tabela',`<p>Remover ${esc(nm)} desta folha (${esc(f.nome)}).</p><label class="drow"><span>Remover também das outras folhas</span><input type="checkbox" name="todas"></label><p class="hint">Para trazer de volta: painel da folha → Tabelas nesta folha.</p>`,'Remover');if(!o||!LAYOUT)return;
   (o.todas?L.sheets:[f]).forEach(x=>{x.thid=x.thid||{};heads.forEach(h=>x.thid[h]=true);});if(LAYOUT.sel&&heads.includes(LAYOUT.sel.slice(4)))LAYOUT.sel=null;lcommitL();msg(`${heads.length>1?heads.length+' tabelas removidas':'Tabela removida'} ${o.todas?'de todas as folhas':'desta folha'}.`);}
-function lerase(set){let n=0;set.forEach(x=>{const id=x.slice(2);if(x[0]==='d'){const u=luser(id);if(u)DXS.L.udims=DXS.L.udims.filter(v=>v!==u);else(DXS.L.dims[id]=DXS.L.dims[id]||{}).hide=true;n++;}else if(id.startsWith('vp:')){DXS.L.vps=DXS.L.vps.filter(v=>'vp:'+v.id!==id);DXS.L.udims=DXS.L.udims.filter(u=>u.blk!==id);n++;}else if(id.startsWith('tab:')&&!DXS.ident){(lerase.tabs=lerase.tabs||[]).push(id.slice(4));n++;}else{(DXS.L.blocks[id]=DXS.L.blocks[id]||{}).hide=true;n++;}});if(lerase.tabs){const t_=lerase.tabs;lerase.tabs=null;setTimeout(()=>tabRemove(t_),0);}
+function lerase(set){let n=0;set.forEach(x=>{const id=x.slice(2);if(x[0]==='d'){const u=luser(id);if(u)DXS.L.udims=DXS.L.udims.filter(v=>v!==u);else(DXS.L.dims[id]=DXS.L.dims[id]||{}).hide=true;n++;}else if(id.startsWith('vp:')&&!DXS.ident){(lerase.vps=lerase.vps||[]).push(id);n++;}else if(id.startsWith('tab:')&&!DXS.ident){(lerase.tabs=lerase.tabs||[]).push(id.slice(4));n++;}else{(DXS.L.blocks[id]=DXS.L.blocks[id]||{}).hide=true;n++;}});if(lerase.tabs){const t_=lerase.tabs;lerase.tabs=null;setTimeout(()=>tabRemove(t_),0);}if(lerase.vps){const v_=lerase.vps;lerase.vps=null;setTimeout(()=>vpRemove(v_),0);}
   DXS.dim=DXS.sel=null;DXS.c=null;lcommit();msg(`ERASE: ${n} objeto(s). (Cotas automáticas voltam com "Restaurar cotas"; blocos voltam na lista.)`,6000);}
 function lselAt(q,dimsOnly){const d=DXS.hitDim(q);if(d)return'd:'+d;if(dimsOnly)return null;const b=DXS.hitBlock(q);return b?'b:'+b:null;}
 // clique durante um comando
@@ -4518,8 +4525,8 @@ function vpExtraUI(id,box){const L=LAYOUT.L,re=()=>{save();layoutBuild();layoutU
     if($('vp-pl'))$('vp-pl').onchange=e=>{v.pl=toMod(+e.target.value||0);re();};if($('vp-dep'))$('vp-dep').onchange=e=>{v.dep=e.target.value;re();};
     if($('vp-cam'))$('vp-cam').onclick=()=>{v.cam=cam3Now();re();msg('A janela agora mostra a vista 3D atual do modelo.');};
     if($('vp-n'))$('vp-n').onchange=e=>{if(e.target.value==='livre'){v.free=true;vpFit(v);}else{delete v.free;v.N=+e.target.value;}re();};$('vp-w').onchange=e=>{v.w=Math.max(20,+e.target.value||v.w);re();};$('vp-h').onchange=e=>{v.h=Math.max(20,+e.target.value||v.h);re();};
-    $('vp-t').onchange=e=>{v.title=e.target.checked;re();};$('vp-sh').onchange=e=>{if(e.target.checked)v.sh=L.cur;else delete v.sh;re();};if($('vp-d'))$('vp-d').onchange=e=>{v.dims=e.target.checked;re();};
-    $('vp-fit').onclick=()=>{vpFit(v);re();};$('vp-in').onclick=()=>vpEnter(id);$('vp-del').onclick=()=>{L.vps=L.vps.filter(x=>x!==v);L.udims=L.udims.filter(u=>u.blk!==id);LAYOUT.sel=null;re();};
+    $('vp-t').onchange=e=>{v.title=e.target.checked;re();};$('vp-sh').onchange=e=>{if(e.target.checked)v.sh=L.cur;else delete v.sh;delete v.not;re();};if($('vp-d'))$('vp-d').onchange=e=>{v.dims=e.target.checked;re();};
+    $('vp-fit').onclick=()=>{vpFit(v);re();};$('vp-in').onclick=()=>vpEnter(id);$('vp-del').onclick=()=>vpRemove([id]);
     box.querySelectorAll('[data-vl]').forEach(i=>i.onchange=()=>{v.lay=v.lay||{};layTog(v.lay,i.dataset.vl,!i.checked);re();});if($('vp-lm'))$('vp-lm').onclick=()=>{v.lay={...(S.layOff||{})};re();};
     $('vp-lf').onchange=e=>{if(e.target.checked)delete v.layOwn;else{v.layOwn=true;v.lay={...vpSheetLay(v,curSheet(L))};}re();};return;}
   if(id==='planta'||id==='corte'){box.insertAdjacentHTML('beforeend',`<div class="lay-blk">${id==='corte'&&(S.cuts||[]).length?`<label class="drow"><span>Corte mostrado</span><select id="vp-cut">${(S.cuts||[]).map(c=>`<option value="${c.id}" ${(t.cut||(S.cuts[0]||{}).id)===c.id?'selected':''}>Corte ${esc(c.name)}</option>`).join('')}</select></label>`:''}
