@@ -378,7 +378,7 @@ td.n{text-align:right;font-family:var(--font-num)}
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script>
 // versão do EcoCAD (muda a cada atualização publicada)
-const APP_VER='2026.12.03-20';
+const APP_VER='2026.12.03-21';
 // ================= dados =================
 // Cada peça pertence a uma vista: top (planta), front (frontal, plano XZ) ou side (lateral, plano YZ).
 // Coordenadas da peça (x1,y1,x2,y2) são as do desenho 2D da sua vista (y da tela para baixo).
@@ -3379,16 +3379,18 @@ async function buildProductionPDF(){
     const SYM=webs.length>1&&Math.abs((ax1+ax2)/2-xcS)<2&&[.1,.2,.3,.4,.45].every(f=>Math.abs(topAt(xcS-f*span)-topAt(xcS+f*span))<1.5)&&webs.every(p=>{const t=2,mx1=2*xcS-p.x1,mx2=2*xcS-p.x2;
       return webs.some(q=>Math.abs(dims(q).w-dims(p).w)<.2&&((Math.abs(q.x1-mx1)<t&&Math.abs(q.y1-p.y1)<t&&Math.abs(q.x2-mx2)<t&&Math.abs(q.y2-p.y2)<t)||(Math.abs(q.x2-mx1)<t&&Math.abs(q.y2-p.y1)<t&&Math.abs(q.x1-mx2)<t&&Math.abs(q.y1-p.y2)<t)));});
     const drows=[];
-    if(SYM&&Bot.length){
-      // nós do banzo inferior: eixo do montante (a ponta da diagonal que chega junto dele é o mesmo nó); depois as pontas do banzo e da tesoura
+    if(Bot.length){
+      // nós do banzo inferior: eixo do montante (a ponta da diagonal que chega junto dele é o mesmo nó)
       const vx=V.map(p=>(Math.min(...shx(p))+Math.max(...shx(p)))/2),cand=ux.filter(x=>x>bx1+.5&&x<bx2-.5).map(x=>{const v=vx.find(c=>Math.abs(c-x)<15);return v!=null?v:x;});
-      const nd=[...new Set(cand.map(x=>Math.round(x*10)/10))].sort((a,b)=>a-b).filter((v,i,a)=>!i||v-a[i-1]>8);if(!nd.some(x=>Math.abs(x-xcS)<1))nd.push(xcS);nd.sort((a,b)=>a-b);
+      // ponto mais alto da tesoura (cumeeira): as cotas acumuladas saem dele para os dois lados, como nas pranchas da empresa
+      const wy=wood.flatMap(p=>shp(p)),yT0=Math.min(...wy.map(q=>q[1])),hxs=wy.filter(q=>q[1]<=yT0+.3).map(q=>q[0]);let xa=hxs.reduce((a,v)=>a+v,0)/(hxs.length||1);
+      const va=vx.find(c=>Math.abs(c-xa)<15);if(va!=null)xa=va;if(xa<bx1+1)xa=bx1;if(xa>bx2-1)xa=bx2;
+      const nd=[...new Set(cand.map(x=>Math.round(x*10)/10))].sort((a,b)=>a-b).filter((v,i,a)=>!i||v-a[i-1]>8);if(xa>bx1&&xa<bx2&&!nd.some(x=>Math.abs(x-xa)<1))nd.push(xa);nd.sort((a,b)=>a-b);
       const ch=[ux[0],bx1,...nd,bx2,ux[ux.length-1]].sort((a,b)=>a-b).filter((v,i,a)=>!i||v-a[i-1]>.5);drows.push(ch.slice(1).map((x,i)=>[ch[i],x,mmTxt(x-ch[i])]));
-      // do eixo (cumeeira) até cada nó, nos dois lados; a 1ª já está na linha de cima
-      const ds=nd.filter(x=>x>xcS+1).map(x=>x-xcS);ds.slice(1).forEach(d=>drows.push([[xcS-d,xcS,mmTxt(d)],[xcS,xcS+d,mmTxt(d)]]));
-      const de=bx2-xcS;if(!ds.some(d=>Math.abs(d-de)<.5))drows.push([[bx1,xcS,mmTxt(xcS-bx1)],[xcS,bx2,mmTxt(de)]]);}
-    else{if(ux.length>1)drows.push(ux.slice(1).map((x,i)=>[ux[i],x,mmTxt(x-ux[i])]));
-      if(Bot.length){const nodes=ux.filter(x=>x>bx1+.5&&x<=bx2+.5);nodes.slice(1).forEach(x=>{if(Math.abs(bx1-ux[0])<.5&&Math.abs(x-ux[ux.length-1])<.5)return;drows.push([[bx1,x,mmTxt(x-bx1)]]);});}}
+      const Ld=nd.filter(x=>x<xa-1).map(x=>xa-x).sort((a,b)=>a-b),Rd=nd.filter(x=>x>xa+1).map(x=>x-xa).sort((a,b)=>a-b);
+      for(let r=1;r<Math.max(Ld.length,Rd.length);r++){const row=[];if(Ld[r]!=null)row.push([xa-Ld[r],xa,mmTxt(Ld[r])]);if(Rd[r]!=null)row.push([xa,xa+Rd[r],mmTxt(Rd[r])]);if(row.length)drows.push(row);}
+      const er=[];if(xa-bx1>1)er.push([bx1,xa,mmTxt(xa-bx1)]);if(bx2-xa>1)er.push([xa,bx2,mmTxt(bx2-xa)]);if(er.length)drows.push(er);}
+    else if(ux.length>1)drows.push(ux.slice(1).map((x,i)=>[ux[i],x,mmTxt(x-ux[i])]));
     if(Bot.length>1){const sp=[bx1];for(let i=1;i<Bot.length;i++)sp.push((Math.max(Bot[i-1].x1,Bot[i-1].x2)+Math.min(Bot[i].x1,Bot[i].x2))/2);sp.push(bx2);drows.push(sp.slice(1).map((x,i)=>[sp[i],x,mmTxt(x-sp[i])]));}
     if(ux.length>2)drows.push([[ux[0],ux[ux.length-1],mmTxt(ux[ux.length-1]-ux[0])]]);
     // linha repetida (mesmos pontos de outra) não entra de novo
@@ -3396,13 +3398,13 @@ async function buildProductionPDF(){
     const BIG=!SYM&&ux.length>10,ROW0=10,ROWD=6,ROWO=15,rowOff=[];
     {const kE=(PW-2*M-8-56)/Math.max(x2-x1,1);doc.setFont('helvetica','bold');doc.setFontSize(PDIM_FS);const tight=r=>!r.ord&&r.some(([a,b,t])=>doc.getTextWidth(t)+1.2>(b-a)*kE);
       let o=ROW0;drows.forEach((r,i)=>{if(i)o+=r.ord?ROWO:ROWD+(tight(drows[i-1])||BIG?3.5:0);rowOff.push(o);});doc.setFont('helvetica','normal');}
-    {const avail=(PH-M-50)-M-6-24-(rowOff.length?rowOff[rowOff.length-1]:ROW0)-21,need=28;if(avail<need&&rowOff.length>1){const L0=rowOff[rowOff.length-1]-ROW0,L1=Math.max(L0-(need-avail),(rowOff.length-1)*4.6),f=L1/L0;for(let i=1;i<rowOff.length;i++)rowOff[i]=ROW0+(rowOff[i]-ROW0)*f;}}
+    {const avail=(PH-M-50)-M-6-24-(rowOff.length?rowOff[rowOff.length-1]:ROW0)-21,need=Math.min(28,Math.max(14,(PH-M-50-M-6-24-21)*.3));if(avail<need&&rowOff.length>1){const L0=rowOff[rowOff.length-1]-ROW0,L1=Math.max(L0-(need-avail),(rowOff.length-1)*4.6),f=L1/L0;for(let i=1;i<rowOff.length;i++)rowOff[i]=ROW0+(rowOff[i]-ROW0)*f;}}
     const lastOff=rowOff.length?rowOff[rowOff.length-1]:ROW0;
     // moldura e áreas
     doc.setDrawColor(40);doc.setLineWidth(.4);doc.rect(M,M,PW-2*M,PH-2*M);
     const footH=50,fy=PH-M-footH,area={x:M+4,y:M+4,w:PW-2*M-8,h:fy-M-6},padX=28,padT=24,padB=lastOff+21;
-    const bw=Math.max(x2-x1,1),bh=Math.max(y2-y1,1),k=Math.min((area.w-2*padX)/bw,Math.max(area.h*.3,area.h-padT-padB)/bh);
-    const ox=area.x+(area.w-bw*k)/2-x1*k,oy=area.y+padT+(Math.max(area.h*.3,area.h-padT-padB)-bh*k)/2-y1*k,P=(x,y)=>[ox+x*k,oy+y*k];
+    const bw=Math.max(x2-x1,1),bh=Math.max(y2-y1,1),k=Math.min((area.w-2*padX)/bw,Math.max(10,area.h-padT-padB)/bh);
+    const ox=area.x+(area.w-bw*k)/2-x1*k,oy=area.y+padT+(Math.max(10,area.h-padT-padB)-bh*k)/2-y1*k,P=(x,y)=>[ox+x*k,oy+y*k];
     doc.setTextColor(30);if(doc.setLineJoin)doc.setLineJoin('round');
     PDIM_OBS=[];
     // peças
