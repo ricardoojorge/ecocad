@@ -379,7 +379,7 @@ td.n{text-align:right;font-family:var(--font-num)}
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script>
 // versão do EcoCAD (muda a cada atualização publicada)
-const APP_VER='2026.12.03-22';
+const APP_VER='2026.12.03-23';
 // ================= dados =================
 // Cada peça pertence a uma vista: top (planta), front (frontal, plano XZ) ou side (lateral, plano YZ).
 // Coordenadas da peça (x1,y1,x2,y2) são as do desenho 2D da sua vista (y da tela para baixo).
@@ -3448,7 +3448,7 @@ async function buildProductionPDF(){
             doc.text(t,X-.5,yy-gap_,{angle:90});PDIM_OBS.push([[X-th_-.5,yy-gap_],[X-.3,yy-gap_],[X-.3,yy-gap_-w],[X-th_-.5,yy-gap_-w]]);});
           doc.setTextColor(30);doc.setFont('helvetica','normal');return;}
         const av=rowX.flatMap((xs_,j)=>j<=i?[]:xs_.filter(x=>rowX.slice(0,j).flat().some(v=>Math.abs(v-x)<.3))).map(x=>ox+x*k),
-          es=x=>!i||prev.some(v=>Math.abs(v-x)<.3)?.8:off-offP+.8; // ponto que não existe nas filas de cima: chamada curta, só a partir da fila anterior
+          es=x=>{for(let j=i-1;j>=0;j--)if(!drows[j].ord&&drows[j].some(([a_,b_])=>x>Math.min(a_,b_)-.3&&x<Math.max(a_,b_)+.3))return rowOff[j]-LB+.8;return .8;}; // chamada de cota para na fila de cima mais próxima que passa pelo ponto: nunca cruza outra linha de cota
         doc.setFont('helvetica',dst('bold')?'bold':'normal');doc.setFontSize(fs0);const up=[],dn=[];
         r.forEach(([a,b,t])=>{const A=ox+a*k,B=ox+b*k,w=doc.getTextWidth(t),c=(A+B)/2,ok=(sh,L)=>{const l=c+sh-w/2-.7,rr=c+sh+w/2+.7;return!av.some(x=>x>l&&x<rr)&&!L.some(q=>q[0]<rr&&l<q[1]);};
           let sh=0,tof=0;const fits=w+1<=B-A;
