@@ -165,6 +165,7 @@ td.n{text-align:right;font-family:var(--font-num)}
 .lyr button{display:block;border:1px solid var(--line);background:transparent;border-radius:4px;padding:2px 6px;font-size:11.5px;cursor:pointer}
 .lyr button:hover{background:var(--panel)}
 .menu-list hr{border:0;border-top:1px solid var(--line);margin:4px 0;width:100%}
+.pvw{position:fixed;inset:0;z-index:55;background:rgba(10,14,13,.6);display:flex;flex-direction:column}.pvw-bar{display:flex;gap:8px;align-items:center;padding:8px 12px;background:var(--panel,#fff);border-bottom:1px solid var(--line,#ccc);flex-wrap:wrap}.pvw-bar b{flex:1;min-width:140px}.pvw-pages{flex:1;overflow:auto;padding:16px;display:flex;flex-direction:column;align-items:center;gap:14px}.pvw-pages canvas{background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.35);max-width:none}.pvw-pages iframe{width:100%;height:100%;border:0;background:#fff}
 .dlg{position:fixed;inset:0;z-index:50;background:rgba(10,14,13,.45);display:grid;place-items:center;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 .dlg-box{background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:18px;width:min(460px,100%);max-height:calc(100vh - 24px);overflow:auto;display:flex;flex-direction:column;gap:12px;box-shadow:0 20px 50px rgba(0,0,0,.3)}
 .dlg-box h3{font-size:15px;color:var(--fg);text-transform:none;letter-spacing:0}
@@ -378,7 +379,7 @@ td.n{text-align:right;font-family:var(--font-num)}
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script>
 // versão do EcoCAD (muda a cada atualização publicada)
-const APP_VER='2026.12.03-21';
+const APP_VER='2026.12.03-22';
 // ================= dados =================
 // Cada peça pertence a uma vista: top (planta), front (frontal, plano XZ) ou side (lateral, plano YZ).
 // Coordenadas da peça (x1,y1,x2,y2) são as do desenho 2D da sua vista (y da tela para baixo).
@@ -2929,6 +2930,20 @@ async function offer(filename,data,opts){
 }
 const loadScript=src=>new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>rej(new Error('não foi possível carregar a biblioteca ('+src.split('/').slice(-3,-1).join(' ')+'). Verifique a internet.'));document.head.appendChild(s);});
 let jspdfP,pdfjsP;
+// pré-visualização de PDF antes de salvar (páginas desenhadas com o pdf.js; se ele não carregar, o visualizador do navegador)
+function pdfPreview(blob,filename,title){return new Promise(async res=>{const ov=document.createElement('div');ov.className='pvw';
+  ov.innerHTML=`<div class="pvw-bar"><b>${esc(title||'Pré-visualização')}</b><span class="hint" id="pvw-n"></span><button class="pbtn" id="pvw-zo" title="Diminuir">−</button><button class="pbtn" id="pvw-zi" title="Aumentar">+</button><button class="pbtn" id="pvw-no">Fechar</button><button class="pbtn acc" id="pvw-ok">Salvar PDF</button></div><div class="pvw-pages" id="pvw-pg"><p class="hint">Carregando…</p></div>`;
+  document.body.appendChild(ov);const pg=ov.querySelector('#pvw-pg');let url=null,z=1,doc=null;
+  const done=async ok=>{document.removeEventListener('keydown',kd,true);ov.remove();if(url)URL.revokeObjectURL(url);if(ok)await offer(filename,blob);res(!!ok);};
+  const kd=e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();done(false);}};document.addEventListener('keydown',kd,true);
+  ov.querySelector('#pvw-no').onclick=()=>done(false);ov.querySelector('#pvw-ok').onclick=()=>done(true);
+  const draw=async()=>{if(!doc)return;pg.innerHTML='';const W=Math.min(pg.clientWidth-32,1400)*z,dpr=Math.min(2,window.devicePixelRatio||1);
+    for(let i=1;i<=doc.numPages;i++){const p=await doc.getPage(i),v0=p.getViewport({scale:1}),sc=W/v0.width,v=p.getViewport({scale:sc*dpr}),cv=document.createElement('canvas');cv.width=v.width;cv.height=v.height;cv.style.width=(v.width/dpr)+'px';cv.style.height=(v.height/dpr)+'px';pg.appendChild(cv);
+      await p.render({canvasContext:cv.getContext('2d'),viewport:v}).promise;if(!ov.isConnected)return;}};
+  ov.querySelector('#pvw-zi').onclick=()=>{z=Math.min(3,z*1.25);draw();};ov.querySelector('#pvw-zo').onclick=()=>{z=Math.max(.4,z/1.25);draw();};
+  if(!(blob instanceof Blob))blob=new Blob([blob],{type:'application/pdf'});
+  try{const L=await Promise.race([getPdfjs(),new Promise((_,rj)=>setTimeout(()=>rj(new Error('pdf.js demorou')),8000))]);doc=await L.getDocument({data:new Uint8Array(await blob.arrayBuffer())}).promise;ov.querySelector('#pvw-n').textContent=`${doc.numPages} página${doc.numPages>1?'s':''}`;await draw();}
+  catch(e){console.warn(e);url=URL.createObjectURL(blob);pg.innerHTML=`<iframe src="${url}"></iframe>`;ov.querySelector('#pvw-zi').hidden=ov.querySelector('#pvw-zo').hidden=true;}});}
 const getJsPDF=()=>jspdfP||(jspdfP=loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js').then(()=>window.jspdf.jsPDF).catch(e=>{jspdfP=null;throw e;}));
 const PDFJS='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
 const getPdfjs=()=>pdfjsP||(pdfjsP=loadScript(PDFJS+'pdf.worker.min.js').then(()=>loadScript(PDFJS+'pdf.min.js')).then(()=>{const L=window.pdfjsLib;L.GlobalWorkerOptions.workerSrc=PDFJS+'pdf.worker.min.js';return L;}).catch(e=>{pdfjsP=null;throw e;}));
@@ -4832,7 +4847,7 @@ async function doExport(kind){
     if(kind==='ifc')return await(DESK?offer(b+'.ifc',exportIFC()):offer(b+'-ifc.zip',makeZip([{name:b+'.ifc',data:exportIFC()}])));
     if(kind==='pdf'){msg('Gerando PDF…',15000);return await offer(b+'.pdf',await buildPDF());}
     if(kind==='dist'){await buildDistPDF(true);return;}
-    if(kind==='prod'){const blob=await buildProductionPDF();if(blob)return await offer(b+'-producao.pdf',blob);return;}
+    if(kind==='prod'){const blob=await buildProductionPDF();if(blob)return await pdfPreview(blob,b+'-producao.pdf','Pranchas de produção');return;}
     if(kind==='all'){msg('Gerando arquivos…',15000);const files=[{name:b+'.ecocad.json',data:projectJSON()},{name:b+'-3d.dxf',data:exportDXF3D()},{name:b+'-vistas.dxf',data:exportDXF2D()},{name:b+'.ifc',data:exportIFC()}];
       try{files.push({name:b+'.pdf',data:new Uint8Array(await (await buildPDF()).arrayBuffer())});}catch(e){msg('PDF ficou de fora: '+e.message,8000);}
       return await offer(b+'-pacote.zip',makeZip(files));}
