@@ -378,7 +378,7 @@ td.n{text-align:right;font-family:var(--font-num)}
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script>
 // versão do EcoCAD (muda a cada atualização publicada)
-const APP_VER='2026.12.03-14';
+const APP_VER='2026.12.03-16';
 // ================= dados =================
 // Cada peça pertence a uma vista: top (planta), front (frontal, plano XZ) ou side (lateral, plano YZ).
 // Coordenadas da peça (x1,y1,x2,y2) são as do desenho 2D da sua vista (y da tela para baixo).
@@ -3319,6 +3319,20 @@ async function dimStyleDlg(ctx){const isM=ctx.ident,ss=ctx.ss||1,st0=ctx.L.style
 const draw0=()=>{try{draw();}catch(_){}};
 let PDIM_OBS=null,PDIM_FS=9.5,PDIM_MIN=1.2; // cotas automáticas menores que 1,2 mm no papel não saem; as do usuário saem sempre
 // colisão de polígonos convexos (ou segmento) por eixos separadores
+// caixa do texto e linha de uma cota (mesma conta do pdim), para escolher um lugar livre antes de desenhar
+function pdimTB(doc,A,B,off,txt,tsh=0,tof=0){const dx=B[0]-A[0],dy=B[1]-A[1],L=Math.hypot(dx,dy);if(L<PDIM_MIN)return null;const ux=dx/L,uy=dy/L,nx=uy,ny=-ux,a=[A[0]+nx*off,A[1]+ny*off],b=[B[0]+nx*off,B[1]+ny*off];
+  let tx=ux,ty=uy;if(tx<-1e-6||(Math.abs(tx)<1e-6&&ty>0)){tx=-tx;ty=-ty;}doc.setFont('helvetica',dst('bold')?'bold':'normal');doc.setFontSize(PDIM_FS);const w=doc.getTextWidth(txt),ox=ty,oy=-tx,gap=+dst('gap')+tof,
+  sx=(a[0]+b[0])/2-tx*w/2+tx*tsh+ox*gap,sy=(a[1]+b[1])/2-ty*w/2+ty*tsh+oy*gap,hh=2.5,s0=[sx-ox*.3,sy-oy*.3];
+  return{q:[s0,[s0[0]+tx*w,s0[1]+ty*w],[s0[0]+tx*w+ox*hh,s0[1]+ty*w+oy*hh],[s0[0]+ox*hh,s0[1]+oy*hh]],ln:[a,b]};}
+// desenha a cota no 1º lugar (afastamento, deslize) em que o texto não encosta em outra cota nem a linha dela passa por cima de um texto
+function pdimFree(doc,A,B,cands,txt){const O=PDIM_OBS||[],txts=O.filter(o=>o.length===4);let pick=cands[0];
+  for(const c of cands){const t=pdimTB(doc,A,B,c[0],txt,c[1]||0);if(!t)break;if(O.some(o=>satHit(o,t.q)))continue;if(txts.some(o=>satHit(o,t.ln)))continue;pick=c;break;}
+  pdim(doc,A,B,pick[0],txt,pick[1]||0);}
+function plabFree(doc,A,B,txt,base){const dx=B[0]-A[0],dy=B[1]-A[1],L=Math.hypot(dx,dy);if(L<.5)return;let tx=dx/L,ty=dy/L;if(Math.abs(tx)<.5?ty>0:tx<0){tx=-tx;ty=-ty;}
+  const ox=ty,oy=-tx,O=PDIM_OBS||[];doc.setFont('helvetica',dst('bold')?'bold':'normal');doc.setFontSize(PDIM_FS);const w=doc.getTextWidth(txt),hh=PDIM_FS*.3528*.72,mx=(A[0]+B[0])/2,my=(A[1]+B[1])/2;
+  const box=(o,t)=>{const sx=mx-tx*w/2+tx*t+ox*o,sy=my-ty*w/2+ty*t+oy*o;return{sx,sy,q:[[sx-ox*.3,sy-oy*.3],[sx+tx*w-ox*.3,sy+ty*w-oy*.3],[sx+tx*w+ox*(hh+.3),sy+ty*w+oy*(hh+.3)],[sx+ox*(hh+.3),sy+oy*(hh+.3)]]};};
+  let pick=null;const TS=[0];for(let t=2;t<=L/2+4;t+=2)TS.push(-t,t);for(const o of[base,-base-hh,base+hh+.8,-base-2*hh-.8])for(const t of TS){if(Math.abs(t)+w/2>L/2+4)continue;const b=box(o,t);if(!O.some(q=>satHit(q,b.q))){pick=b;break;}}if(!pick)pick=box(base,0);
+  doc.setTextColor(...rgb(dst('tclr')));doc.text(txt,pick.sx,pick.sy,{angle:-Math.atan2(ty,tx)*180/Math.PI});doc.setTextColor(30);doc.setFont('helvetica','normal');O.push(pick.q);}
 function satHit(A,B){for(const Q of[A,B]){const n=Q.length;for(let i=0;i<n;i++){const p=Q[i],q=Q[(i+1)%n],nx=p[1]-q[1],ny=q[0]-p[0];if(Math.abs(nx)+Math.abs(ny)<1e-9)continue;
   let a1=1e9,a2=-1e9,b1=1e9,b2=-1e9;A.forEach(v=>{const d=v[0]*nx+v[1]*ny;a1=Math.min(a1,d);a2=Math.max(a2,d);});B.forEach(v=>{const d=v[0]*nx+v[1]*ny;b1=Math.min(b1,d);b2=Math.max(b2,d);});if(a2<b1||b2<a1)return false;}}return true;}
 async function buildProductionPDF(){
@@ -3367,7 +3381,8 @@ async function buildProductionPDF(){
       if(nb_.length<=4)nb_.forEach(x=>drows.push([[bx1,x,mmTxt(x-bx1)]]));else{const r_=[];r_.ord={x0:bx1,xs:nb_};drows.push(r_);}}
     if(Bot.length>1){const sp=[bx1];for(let i=1;i<Bot.length;i++)sp.push((Math.max(Bot[i-1].x1,Bot[i-1].x2)+Math.min(Bot[i].x1,Bot[i].x2))/2);sp.push(bx2);drows.push(sp.slice(1).map((x,i)=>[sp[i],x,mmTxt(x-sp[i])]));}
     if(ux.length>2)drows.push([[ux[0],ux[ux.length-1],mmTxt(ux[ux.length-1]-ux[0])]]);
-    const ROW0=10,ROWD=6,lastOff=ROW0+Math.max(drows.length-1,0)*ROWD;
+    const BIG=ux.length>10,ROW0=10,ROWD=BIG?9:6,ROWO=15,rowOff=[];{let o=ROW0;drows.forEach((r,i)=>{if(i)o+=r.ord?ROWO:ROWD;rowOff.push(o);});}
+    const lastOff=rowOff.length?rowOff[rowOff.length-1]:ROW0;
     // moldura e áreas
     doc.setDrawColor(40);doc.setLineWidth(.4);doc.rect(M,M,PW-2*M,PH-2*M);
     const footH=50,fy=PH-M-footH,area={x:M+4,y:M+4,w:PW-2*M-8,h:fy-M-6},padX=28,padT=24,padB=lastOff+21;
@@ -3390,19 +3405,26 @@ async function buildProductionPDF(){
     const LB=4.2; // faixa logo abaixo do banzo inferior reservada aos números dos conectores
     {const rowX=drows.map(r=>r.flatMap(([a,b])=>[a,b]));doc.setFontSize(9.5);
       doc.setFont('helvetica','bold');
-      drows.forEach((r,i)=>{if(r.ord){const off=ROW0-LB+i*ROWD,yy=yb+LB+off,X0=ox+r.ord.x0*k,RD=[190,30,45];doc.setDrawColor(...RD);doc.setLineWidth(.15);doc.line(X0,yy,ox+r.ord.xs[r.ord.xs.length-1]*k,yy);
-          const tk=x=>{doc.setLineWidth(.3);doc.line(x-.7,yy+.7,x+.7,yy-.7);doc.setLineWidth(.1);doc.setDrawColor(120);doc.line(x,yy-ROWD+1.6,x,yy+.8);doc.setDrawColor(...RD);};tk(X0);
-          doc.setFontSize(7.5);doc.setTextColor(...RD);const used=[];r.ord.xs.forEach(x=>{const X=ox+x*k,t=mmTxt(x-r.ord.x0),w=doc.getTextWidth(t);tk(X);
-            // texto da medida acumulada logo antes do traço; se encostar no anterior, vai para baixo da linha; se ainda encostar, fica só o traço
-            for(const dy of[-1,2.9]){const l=X-w-.8,rr=X-.3;if(used.some(u=>u.dy===dy&&u.l<rr+.5&&l<u.r+.5))continue;used.push({dy,l,r:rr});doc.text(t,X-.8,yy+dy,{align:'right'});break;}});
-          doc.setFontSize(9.5);return;}
-        const av=rowX.flatMap((xs_,j)=>j<=i?[]:xs_.filter(x=>rowX.slice(0,j).flat().some(v=>Math.abs(v-x)<.3))).map(x=>ox+x*k),prev=rowX.slice(0,i).flat(),off=ROW0-LB+i*ROWD,
-          es=x=>!i||prev.some(v=>Math.abs(v-x)<.3)?.8:off-ROWD+1.6; // ponto que não existe nas filas de cima: chamada curta, só a partir da fila anterior
-        r.forEach(([a,b,t])=>{const A=ox+a*k,B=ox+b*k,w=doc.getTextWidth(t),c=(A+B)/2,ok=sh=>{const l=c+sh-w/2-.7,rr=c+sh+w/2+.7;return!av.some(x=>x>l&&x<rr);};
-          let sh=0;if(!ok(0)){sh=null;for(let d=.4;d<(B-A)/2;d+=.4){if(ok(d)&&c+d+w/2<=B-.3){sh=d;break;}if(ok(-d)&&c-d-w/2>=A+.3){sh=-d;break;}}if(sh==null)sh=0;}
-          pdim(doc,[A,yb+LB],[B,yb+LB],-off,t,sh,es(a),es(b));});});doc.setFont('helvetica','normal');}
+      // mesmo estilo de cota em todas as linhas (cor, traço, letra); texto que não cabe ou encosta no vizinho vai para baixo da linha; acumulada: texto em pé
+      const fs0=PDIM_FS,th_=fs0*.3528*.72,gap_=+dst('gap'),tofDn=-(2*gap_+th_+.2);
+      drows.forEach((r,i)=>{const off=rowOff[i]-LB,offP=i?rowOff[i-1]-LB:0,prev=rowX.slice(0,i).flat();
+        if(r.ord){const yy=yb+LB+off,X0=ox+r.ord.x0*k,XN=ox+r.ord.xs[r.ord.xs.length-1]*k,dc=rgb(dst('clr'));
+          doc.setDrawColor(...dc);doc.setFillColor(...dc);doc.setLineWidth(+dst('lw'));doc.line(X0,yy,XN,yy);PDIM_OBS.push([[X0,yy],[XN,yy]]);
+          const ext=x=>{doc.setDrawColor(...rgb(dst('eclr')));doc.setLineWidth(.12);doc.line(x,yb+LB+(prev.length?offP:0)+.8,x,yy+ +dst('exe'));doc.setDrawColor(...dc);doc.setLineWidth(+dst('lw'));dimArrow(doc,[x,yy],[1,0],[0,-1]);};ext(X0);
+          doc.setFont('helvetica',dst('bold')?'bold':'normal');doc.setFontSize(fs0);doc.setTextColor(...rgb(dst('tclr')));let lastX=-1e9;
+          r.ord.xs.forEach(x=>{const X=ox+x*k,t=mmTxt(x-r.ord.x0),w=doc.getTextWidth(t);ext(X);if(X-lastX<th_+.6)return;lastX=X;
+            doc.text(t,X-.5,yy-gap_,{angle:90});PDIM_OBS.push([[X-th_-.5,yy-gap_],[X-.3,yy-gap_],[X-.3,yy-gap_-w],[X-th_-.5,yy-gap_-w]]);});
+          doc.setTextColor(30);doc.setFont('helvetica','normal');return;}
+        const av=rowX.flatMap((xs_,j)=>j<=i?[]:xs_.filter(x=>rowX.slice(0,j).flat().some(v=>Math.abs(v-x)<.3))).map(x=>ox+x*k),
+          es=x=>!i||prev.some(v=>Math.abs(v-x)<.3)?.8:off-offP+.8; // ponto que não existe nas filas de cima: chamada curta, só a partir da fila anterior
+        doc.setFont('helvetica',dst('bold')?'bold':'normal');doc.setFontSize(fs0);const up=[],dn=[];
+        r.forEach(([a,b,t])=>{const A=ox+a*k,B=ox+b*k,w=doc.getTextWidth(t),c=(A+B)/2,ok=(sh,L)=>{const l=c+sh-w/2-.7,rr=c+sh+w/2+.7;return!av.some(x=>x>l&&x<rr)&&!L.some(q=>q[0]<rr&&l<q[1]);};
+          let sh=0,tof=0;const fits=w+1<=B-A;
+          if(!(fits&&ok(0,up))){let got=false;for(let d=.4;d<(B-A)/2&&fits;d+=.4){if(ok(d,up)&&c+d+w/2<=B-.3){sh=d;got=true;break;}if(ok(-d,up)&&c-d-w/2>=A+.3){sh=-d;got=true;break;}}
+            if(!got&&(BIG||!fits))for(const d of[0,w/2+.8,-(w/2+.8),w+1.6,-(w+1.6),1.5*w+2.4,-(1.5*w+2.4)]){if(ok(d,dn)){tof=tofDn;sh=d;got=true;break;}}if(!got&&ok(0,up))sh=0;}
+          (tof?dn:up).push([c+sh-w/2-.7,c+sh+w/2+.7]);pdim(doc,[A,yb+LB],[B,yb+LB],-off,t,sh,es(a),es(b),tof);});});doc.setFont('helvetica','normal');}
     // montantes: altura de cada um
-    V.forEach(p=>{const lo=p.y1>p.y2?[p.x1,p.y1]:[p.x2,p.y2],hi=p.y1>p.y2?[p.x2,p.y2]:[p.x1,p.y1];pdim(doc,P(...lo),P(...hi),dims(p).w/2*k+3,mmTxt(len3(p)));});
+    V.forEach(p=>{const lo=p.y1>p.y2?[p.x1,p.y1]:[p.x2,p.y2],hi=p.y1>p.y2?[p.x2,p.y2]:[p.x1,p.y1],o0=dims(p).w/2*k+3,C=[];if(BIG){plabFree(doc,P(...lo),P(...hi),mmTxt(len3(p)),dims(p).w/2*k+.6);return;}[o0,-o0,o0+4,-o0-4].forEach(o=>[0,-4,4,-8,8,-12,12].forEach(t=>C.push([o,t])));pdimFree(doc,P(...lo),P(...hi),C,mmTxt(len3(p)));});
     // alturas totais nas pontas do banzo inferior
     const vAt=X=>{let t=1e9,b=-1e9;wood.forEach(p=>{const f=shp(p);for(let i=0;i<f.length;i++){const a=f[i],c=f[(i+1)%f.length];if((a[0]-X)*(c[0]-X)<=0&&Math.abs(c[0]-a[0])>1e-9){const y=a[1]+(c[1]-a[1])*(X-a[0])/(c[0]-a[0]);t=Math.min(t,y);b=Math.max(b,y);}}});return t<b?[t,b]:null;};
     // pontas: altura no apoio do lado baixo; do lado alto, altura total da tesoura
@@ -3425,8 +3447,9 @@ async function buildProductionPDF(){
       let gr=lines.find(l=>Math.abs(l.ang-ang)<.01&&Math.abs((a[0]-l.a[0])*Math.sin(l.ang)-(a[1]-l.a[1])*Math.cos(l.ang))<.8);if(!gr){gr={ang,a,ps:[]};lines.push(gr);}gr.ps.push({p,a});});
     const RED=[190,30,45];
     lines.forEach(l=>{
-      l.ps.forEach(({p,a})=>{const A=P(a[0],a[1]),B=P(a[2],a[3]),s=outSign(p);pdim(doc,A,B,s*(dims(p).w/2*k+6),mmTxt(Math.hypot(a[2]-a[0],a[3]-a[1])));});
-      if(l.ps.length>1){const all=l.ps.flatMap(({a})=>[[a[0],a[1]],[a[2],a[3]]]),c=Math.cos(l.ang),sn=Math.sin(l.ang),pr=q=>q[0]*c+q[1]*sn;
+      const chord=(()=>{const all=l.ps.flatMap(({a})=>[[a[0],a[1]],[a[2],a[3]]]),lx1=Math.min(...all.map(q=>q[0])),lx2=Math.max(...all.map(q=>q[0])),tw=dims(l.ps[0].p).w;return lx1<=ax1+tw+.5||lx2>=ax2-tw-.5;})();
+      l.ps.forEach(({p,a})=>{const A=P(a[0],a[1]),B=P(a[2],a[3]),s=outSign(p),o0=dims(p).w/2*k+6,C=[];if(BIG&&!chord){plabFree(doc,A,B,mmTxt(Math.hypot(a[2]-a[0],a[3]-a[1])),dims(p).w/2*k+.6);return;}[s*o0,s*(o0+4),-s*o0].forEach(o=>[0,-5,5,-10,10,-15,15].forEach(t=>C.push([o,t])));pdimFree(doc,A,B,C,mmTxt(Math.hypot(a[2]-a[0],a[3]-a[1])));});
+      if(l.ps.length>1&&!(BIG&&!chord)){const all=l.ps.flatMap(({a})=>[[a[0],a[1]],[a[2],a[3]]]),c=Math.cos(l.ang),sn=Math.sin(l.ang),pr=q=>q[0]*c+q[1]*sn;
         const lo=all.reduce((m,q)=>pr(q)<pr(m)?q:m),hi=all.reduce((m,q)=>pr(q)>pr(m)?q:m),p0=l.ps[0].p,s=outSign(p0);
         pdim(doc,P(...lo),P(...hi),s*(dims(p0).w/2*k+16),mmTxt(Math.hypot(hi[0]-lo[0],hi[1]-lo[1])));}
       // ângulo (só banzo superior: a linha que chega numa ponta da tesoura), com linha de cota em arco
