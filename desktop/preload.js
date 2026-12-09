@@ -9,6 +9,8 @@ contextBridge.exposeInMainWorld('ecocadDesktop', {
   openProject: () => ipcRenderer.invoke('open-project'),
   recentList: () => ipcRenderer.invoke('recent-list'),
   recentOpen: p => ipcRenderer.invoke('recent-open', p),
+  recentThumb: dataUrl => ipcRenderer.invoke('recent-thumb', dataUrl),
+  recentRemove: p => ipcRenderer.invoke('recent-remove', p),
   onOpenFile: cb => ipcRenderer.on('open-file', (_e, f) => cb(f)),
   tempSave: text => ipcRenderer.invoke('temp-save', text),
   tempLoad: () => ipcRenderer.invoke('temp-load'),

@@ -171,10 +171,39 @@ td.n{text-align:right;font-family:var(--font-num)}
 .dlg-box h3{font-size:15px;color:var(--fg);text-transform:none;letter-spacing:0}
 .dlg-box p{margin:0;line-height:1.45;font-size:13.5px}
 #dlg-b{display:flex;flex-direction:column;gap:10px}
-.rec-list{display:flex;flex-direction:column;gap:4px;max-height:340px;overflow:auto}
-.rec{display:flex;gap:8px;align-items:flex-start;padding:7px 8px;border:1px solid var(--line);border-radius:6px;cursor:pointer;font-size:13px}
-.rec:hover{background:var(--plan)}.rec:has(input:checked){border-color:var(--acc,#c47a1f)}
-.rec span{display:flex;flex-direction:column;gap:2px;min-width:0}.rec small{color:var(--mut,#777);font-size:11.5px;overflow-wrap:anywhere}
+.st{position:fixed;inset:0;z-index:45;display:grid;grid-template-columns:250px 1fr;background:#2f3744;color:#e8edf3;font-family:var(--font-ui)}
+.st[hidden]{display:none}
+.st-side{background:#262d38;display:flex;flex-direction:column;gap:12px;padding:34px 20px 20px;border-right:1px solid #1d232c}
+.st-brand{font-size:22px;font-weight:700;letter-spacing:.02em}.st-brand span{color:#e1a23a}
+.st-ver{font-size:12px;color:#93a0b0;margin:-8px 0 14px}
+.st-btn{display:block;width:100%;text-align:left;padding:10px 14px;border:1px solid #7d8899;border-radius:3px;background:transparent;color:#fff;font-size:15px;cursor:pointer}
+.st-btn:hover{background:#3a4352;border-color:#aab4c2}.st-btn.acc{background:#e1a23a;border-color:#e1a23a;color:#1a1205;font-weight:600}.st-btn.acc:hover{background:#eab14e}
+.st-nav{margin:20px -20px 0;display:flex;flex-direction:column}.st-nav span{padding:11px 22px;font-size:15px}.st-nav .on{background:#3a4352;font-weight:600;border-left:3px solid #e1a23a;padding-left:19px}
+.st-foot{margin-top:auto;font-size:12px;color:#93a0b0;line-height:1.5}
+.st-main{display:flex;flex-direction:column;min-width:0;min-height:0;padding:26px 34px 0}
+.st-head{display:flex;align-items:center;gap:14px;flex-wrap:wrap}.st-head h2{font-size:24px;font-weight:400;margin:0;flex:1}
+.st-x{background:transparent;border:0;color:#c8d0da;font-size:26px;line-height:1;cursor:pointer;padding:2px 8px;border-radius:4px}.st-x:hover{background:#3a4352;color:#fff}
+.st-tools{display:flex;align-items:center;gap:14px;margin:22px 0 16px;flex-wrap:wrap;font-size:14px;color:#c8d0da}
+.st-vw{display:flex;gap:2px}.st-vw button{background:transparent;border:0;color:#c8d0da;padding:5px;border-radius:3px;cursor:pointer;display:grid}.st-vw button.on{background:#4b6fa8;color:#fff}
+.st-tools select,.st-tools input{background:transparent;color:#fff;border:0;border-bottom:1px solid #7d8899;padding:5px 2px;font-size:14px}
+.st-tools select option{background:#2f3744}
+.st-tools input{margin-left:auto;width:240px}.st-tools input::placeholder{color:#93a0b0}
+.st-list{flex:1;overflow:auto;padding:2px 4px 30px 2px;display:grid;grid-template-columns:repeat(auto-fill,minmax(208px,1fr));gap:16px;align-content:start}
+.st-card{position:relative;background:#3d4655;border:1px solid transparent;cursor:pointer;display:flex;flex-direction:column;min-width:0}
+.st-card:hover,.st-card:focus-visible{border-color:#6f9be0;background:#455061;outline:0}
+.st-th{aspect-ratio:16/9;background:#1f252e;display:grid;place-items:center;overflow:hidden}.st-th img{width:100%;height:100%;object-fit:cover;display:block}
+.st-th svg{width:64px;height:64px;color:#6b7686}
+.st-ic{padding:8px 14px 0;color:#e1a23a;font-size:11px;font-weight:700;letter-spacing:.06em}
+.st-nm{padding:6px 14px 0;font-weight:600;font-size:15px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.st-dt{padding:4px 14px 14px;font-size:13px;color:#c8d0da;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.st-rm{position:absolute;top:6px;right:6px;width:26px;height:26px;border-radius:50%;border:0;background:rgba(20,24,30,.75);color:#fff;font-size:16px;cursor:pointer;opacity:0}
+.st-card:hover .st-rm{opacity:1}.st-rm:hover{background:#c0392b}
+.st-list.rows{grid-template-columns:1fr;gap:2px}
+.st-list.rows .st-card{flex-direction:row;align-items:center}.st-list.rows .st-th{width:96px;flex:none}.st-list.rows .st-ic{display:none}
+.st-list.rows .st-nm{flex:1;padding:0 14px;-webkit-line-clamp:1}.st-list.rows .st-dt{padding:0 50px 0 14px;width:290px}
+.st-empty{grid-column:1/-1;color:#93a0b0;font-size:15px;padding:40px 0;line-height:1.6}
+@media (max-width:700px){.st{grid-template-columns:1fr}.st-side{display:none}.st-main{padding:16px}}
+.ltab.home{font-weight:600}
 .drow{display:grid;grid-template-columns:1fr 130px;gap:8px;align-items:center;font-size:13px}
 .drow input,.drow select{padding:5px 6px;border:1px solid var(--line);border-radius:4px;background:var(--plan);min-width:0;width:100%}
 .dopt{display:grid;grid-template-columns:18px 1fr;gap:6px;align-items:start;font-size:13px;line-height:1.4;cursor:pointer}
@@ -375,6 +404,14 @@ td.n{text-align:right;font-family:var(--font-num)}
   </aside>
 </main>
 <div class="ltabs" id="ltabs"></div>
+<div id="start" class="st" hidden><aside class="st-side"><div class="st-brand">Eco<span>CAD</span> 3D</div><div class="st-ver" id="st-ver"></div>
+  <button class="st-btn acc" id="st-open">Abrir…</button><button class="st-btn" id="st-new">Novo</button>
+  <nav class="st-nav"><span class="on">Recentes</span></nav><div class="st-foot">Ecoteto &amp; Madeiras<br>Esc fecha esta tela · comando INICIO volta aqui</div></aside>
+  <section class="st-main"><div class="st-head"><h2>Recentes</h2><button class="st-x" id="st-x" title="Fechar (Esc)">×</button></div>
+  <div class="st-tools"><div class="st-vw"><button id="st-vl" title="Lista"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor"><rect x="2" y="4" width="16" height="2"/><rect x="2" y="9" width="16" height="2"/><rect x="2" y="14" width="16" height="2"/></svg></button><button id="st-vg" title="Miniaturas"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor"><rect x="2" y="2" width="7" height="7"/><rect x="11" y="2" width="7" height="7"/><rect x="2" y="11" width="7" height="7"/><rect x="11" y="11" width="7" height="7"/></svg></button></div>
+   <span>Ordenar por</span><select id="st-sort"><option value="at">Último aberto</option><option value="mtime">Último salvo</option><option value="name">Nome</option></select>
+   <input id="st-q" type="search" placeholder="Pesquisar"></div>
+  <div class="st-list" id="st-list"></div></section></div>
 <div class="cmdline"><span class="xy" id="st-xy">0, 0</span><span class="prompt"><span id="st-prompt"></span> <span class="buf" id="st-buf"></span><span class="caret"></span></span><span class="msg" id="st-msg"></span><button class="pbtn" id="cmd-x" hidden>Cancelar · Esc</button></div>
 <input type="file" id="file-in" hidden>
 <div id="dlg" class="dlg" hidden><form id="dlg-form" class="dlg-box" novalidate><h3 id="dlg-t"></h3><div id="dlg-b"></div><div class="dlg-act"><button type="button" class="pbtn" id="dlg-no">Cancelar</button><button type="submit" class="pbtn acc" id="dlg-ok">OK</button></div></form></div>
@@ -383,7 +420,7 @@ td.n{text-align:right;font-family:var(--font-num)}
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script>
 // versão do EcoCAD (muda a cada atualização publicada)
-const APP_VER='2026.12.09-1';
+const APP_VER='2026.12.09-2';
 // ================= dados =================
 // Cada peça pertence a uma vista: top (planta), front (frontal, plano XZ) ou side (lateral, plano YZ).
 // Coordenadas da peça (x1,y1,x2,y2) são as do desenho 2D da sua vista (y da tela para baixo).
@@ -639,7 +676,7 @@ const ALIAS={lay:'layers',layer:'layers',layers:'layers',camadas:'layers',cal:'g
   ar:'array',array:'array',o:'offset',offset:'offset',tr:'trim',trim:'trim',ex:'extend',extend:'extend',
   f:'fillet',fillet:'fillet',ma:'matchprop',matchprop:'matchprop',di:'dist',dist:'dist',
   en:'fit',encaixe:'fit',e:'erase',erase:'erase',u:'undo',undo:'undo',z:'zoom',zoom:'zoom',
-  matrizes:'groups',tm:'groups',matriz:'groups',religar:'relink',vincular:'relink',rel:'relink',pd:'distsheet',distribuicao:'distsheet',prancha1:'distsheet',novo:'newp',new:'newp',imp:'import',import:'import',exp:'export',export:'export',save:'save',qsave:'save',open:'open',
+  matrizes:'groups',tm:'groups',matriz:'groups',religar:'relink',vincular:'relink',rel:'relink',pd:'distsheet',distribuicao:'distsheet',prancha1:'distsheet',novo:'newp',new:'newp',inicio:'start',start:'start',recentes:'start',imp:'import',import:'import',exp:'export',export:'export',save:'save',qsave:'save',open:'open',
   iso:'isolate',isolar:'isolate',oc:'hide',ocultar:'hide',hide:'hide',mt:'showall',mostrar:'showall',unhide:'showall',unisolate:'showall',pp:'prodsheet',prancha:'prodsheet',em:'splice',emenda:'splice',br:'splice',ea:'autosplice',emendas:'autosplice',j:'weld',join:'weld',sd:'weld',soldar:'weld',rec:'rect',rectang:'rect',rect:'rect',cn:'plate',conector:'plate',g:'group',group:'group',xl:'grid',xline:'grid',grade:'grid',sc:'scale',scale:'scale',rm:'refmove',refmove:'refmove',rc:'refcal',refcal:'refcal',
   pla:'v-top',planta:'v-top',fr:'v-front',frontal:'v-front',la:'v-side',lateral:'v-side'};
 // comandos de cota do AutoCAD também no modelo (mesmos da prancha)
@@ -746,6 +783,7 @@ function run(name){
   if(name==='export'){toggleExp(true);return;}
   if(name==='save'){saveProject();return;}
   if(name==='newp'){cmd=null;newProject();return;}
+  if(name==='start'){cmd=null;showStart();return;}
   if(name==='open'){cmd=null;(async()=>{if(!DESK){openPicker('.json,.ecocad');return;}if(!(await guardDirty('abrir outro projeto')))return;const f=await DESK.openProject();if(f)await openProjectText(f.name,f.text,true);})().catch(e=>msg('Erro ao abrir: '+((e&&e.message)||e),8000));return;}
   if(name==='showall'){finish(false);const had=hiddenIds.size||isoIds;hiddenIds.clear();isoIds=null;planeSig='';refresh();msg(had?'Tudo visível de novo.':'Nada estava oculto.');return;}
   finish(false);
@@ -2969,7 +3007,7 @@ function makeZip(files){
 
 // ---- projeto ----
 function projectJSON(){return JSON.stringify({app:'EcoCAD 3D',formato:1,salvoEm:new Date().toISOString(),...S,name:S.name||'',groups:S.groups||{},cuts:S.cuts||[]});}
-async function saveProject(saveAs){const ok=await offer(fileBase()+(DESK?'.ecocad':'.ecocad.json'),projectJSON(),{project:true,saveAs:!!saveAs});if(ok&&!DESK)clearRecovery();return ok;}
+async function saveProject(saveAs){const ok=await offer(fileBase()+(DESK?'.ecocad':'.ecocad.json'),projectJSON(),{project:true,saveAs:!!saveAs});if(ok&&!DESK)clearRecovery();if(ok&&DESK)pushThumb();return ok;}
 // Salvar / Não salvar / Cancelar
 function askSave(title,body){return new Promise(res=>{const act=document.querySelector('#dlg .dlg-act'),b=document.createElement('button');b.type='button';b.className='pbtn';b.textContent='Não salvar';act.insertBefore(b,$('dlg-ok'));
   const p=ask(title,body,'Salvar');b.onclick=()=>{b.remove();$('dlg').hidden=true;$('dlg-form').onsubmit=null;$('dlg-no').onclick=null;res('nao');};p.then(v=>{b.remove();if(v)res('salvar');else res('cancelar');});});}
@@ -2978,7 +3016,7 @@ async function guardDirty(acao){if(!dirty||!S.pieces.length)return true;const r=
   if(r==='cancelar')return false;if(r==='salvar')return !!(await saveProject());return true;}
 async function newProject(){if(!(await guardDirty('começar um desenho novo')))return;const mats=S.mats,keep=Object.fromEntries(LIB_KEYS.map(k=>[k,S[k]]));
   loadProject({mats,pieces:[],mat:S.mat,nid:1,name:'',...keep});clearRecovery();if(DESK&&DESK.newProject)DESK.newProject().catch(()=>{});msg('Desenho novo.');}
-async function openProjectText(name,text,ok){const o=JSON.parse(text);if(!ok&&!(await guardDirty('abrir '+name)))return false;openedFile=true;loadProject(o);clearRecovery();msg(`Projeto ${name} aberto.`,5000);return true;}
+async function openProjectText(name,text,ok){const o=JSON.parse(text);if(!ok&&!(await guardDirty('abrir '+name)))return false;openedFile=true;loadProject(o);clearRecovery();if(typeof hideStart==='function')hideStart();msg(`Projeto ${name} aberto.`,5000);if(DESK)setTimeout(pushThumb,1500);return true;}
 if(DESK&&DESK.onOpenFile)DESK.onOpenFile(f=>{openProjectText(f.name,f.text).catch(e=>msg('Erro ao abrir: '+e.message,8000));});
 function loadProject(o){
   if(!o||!Array.isArray(o.pieces))throw new Error('o arquivo não é um projeto do EcoCAD 3D.');
@@ -4147,8 +4185,8 @@ const d0=Object.getOwnPropertyDescriptor(L,'dims');if(d0&&d0.get)return;
 // abas embaixo (Modelo / Prancha 01), como no AutoCAD
 function renderLTabs(){const bar=$('ltabs');if(!bar)return;const has=S.layouts&&S.layouts.dist;
   const L=has?layoutState('dist'):null;
-  bar.innerHTML=`<button class="ltab${LAYOUT?'':' on'}" data-lt="model">Modelo</button>`+(L?L.sheets.filter(f=>f.on).map(f=>`<button class="ltab${LAYOUT&&L.cur===f.id?' on':''}" data-lt="${f.id}">${esc(sheetNo(L,f).slice(0,2))} · ${esc(f.nome)}</button>`).join(''):'');
-  bar.querySelectorAll('[data-lt]').forEach(b=>b.onclick=()=>{if(b.dataset.lt==='model')closeLayout();else goSheet(b.dataset.lt);});}
+  bar.innerHTML=(DESK&&DESK.recentList?`<button class="ltab home" data-lt="home" title="Início: projetos recentes (INICIO)">Início</button>`:'')+`<button class="ltab${LAYOUT?'':' on'}" data-lt="model">Modelo</button>`+(L?L.sheets.filter(f=>f.on).map(f=>`<button class="ltab${LAYOUT&&L.cur===f.id?' on':''}" data-lt="${f.id}">${esc(sheetNo(L,f).slice(0,2))} · ${esc(f.nome)}</button>`).join(''):'');
+  bar.querySelectorAll('[data-lt]').forEach(b=>b.onclick=()=>{if(b.dataset.lt==='home'){showStart();return;}if(b.dataset.lt==='model')closeLayout();else goSheet(b.dataset.lt);});}
 function placeLayoutOv(){const ov=$('lay-ov'),m=document.querySelector('main');if(!ov||!m)return;const r=m.getBoundingClientRect();Object.assign(ov.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px'});}
 function openLayout(kind,sh){const L=layoutState(kind);LAYOUT={kind,sh,L,sel:null,dim:null,c:null,buf:'',undo:[],redo:[],snapS:null,z:1,vp:[0,0],ident:false,ss:1,
     k:()=>layoutView().k,org:()=>{const v=layoutView();return[v.ox,v.oy];},host:()=>$('lay-cv').parentElement,fs:b=>b==='planta'?(LAYOUT.info.N>=125?6.5:LAYOUT.info.N>=75?7.5:8.5):7.5,
@@ -4957,15 +4995,40 @@ async function checkRecovery(){if(openedFile||S.pieces.length)return;let o=null,
   if(!o||!Array.isArray(o.pieces)||!o.pieces.length||openedFile)return;
   const r=await ask('Recuperar desenho?',`<p>O EcoCAD foi fechado com alterações não salvas${o.name?` em <b>${esc(o.name)}</b>`:''}${when?` (${new Date(when).toLocaleString('pt-BR')})`:''}: ${o.pieces.length} peças.</p><p class="hint">Se não recuperar, a cópia é descartada e o programa fica em branco para você abrir o projeto.</p>`,'Recuperar');
   if(openedFile)return;if(r){loadProject(o);msg('Desenho recuperado. Salve o projeto (Ctrl+S) para guardar no computador.',8000);}else clearRecovery();}
-// programa do Windows: ao abrir em branco, mostra os últimos projetos para reabrir
-async function showRecents(){if(!(DESK&&DESK.recentList)||openedFile||S.pieces.length)return;let R=[];try{R=(await DESK.recentList())||[];}catch(e){}
-  if(!R.length||openedFile||S.pieces.length)return;
-  const fd=t=>{try{return new Date(t).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'});}catch(e){return'';}};
-  const p=ask('Arquivos recentes',`<p class="hint">Escolha um projeto para reabrir (duplo clique abre direto), ou comece em branco.</p><div class="rec-list">${R.map((r,i)=>`<label class="rec"><input type="radio" name="rf" value="${i}" ${i?'':'checked'}><span><b>${esc(r.name)}</b><small>${esc(r.dir||'')}${r.mtime?' · salvo em '+fd(r.mtime):''}</small></span></label>`).join('')}</div>`,'Abrir');
-  const no=$('dlg-no'),no0=no.textContent;no.textContent='Começar em branco';
-  setTimeout(()=>document.querySelectorAll('#dlg-b .rec').forEach(l=>l.ondblclick=()=>{l.querySelector('input').checked=true;$('dlg-form').requestSubmit();}),0);
-  const r=await p;no.textContent=no0;if(!r||openedFile)return;const f=R[+r.rf];if(!f)return;
-  try{const o=await DESK.recentOpen(f.path);if(o&&o.text)await openProjectText(o.name,o.text,true);else msg('Não achei o arquivo '+f.name+' (foi movido ou apagado?).',8000);}catch(e){msg('Erro ao abrir: '+e.message,8000);}}
+// tela de início do programa do Windows (como o Start do AutoCAD): últimos projetos com miniatura
+const ST={R:[],view:'grid',sort:'at',q:''};try{ST.view=localStorage.getItem('ecocad-stv')||'grid';ST.sort=localStorage.getItem('ecocad-sts')||'at';}catch(e){}
+const stDate=t=>{try{const d=new Date(t);return d.toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'})+(d.getFullYear()!==new Date().getFullYear()?' de '+d.getFullYear():'');}catch(e){return'';}};
+const stFull=t=>{try{return new Date(t).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'});}catch(e){return'';}};
+const ST_PH='<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3"><rect x="6" y="10" width="52" height="44" rx="3"/><path d="M6 46l16-16 12 12 8-8 16 16"/><circle cx="44" cy="22" r="5"/></svg>';
+function stRender(){const el=$('st-list');if(!el)return;$('st-vg').classList.toggle('on',ST.view==='grid');$('st-vl').classList.toggle('on',ST.view!=='grid');el.classList.toggle('rows',ST.view!=='grid');$('st-sort').value=ST.sort;
+  const q=ST.q.trim().toLowerCase(),L=ST.R.map((r,i)=>({...r,i})).filter(r=>!q||(r.name+' '+r.dir).toLowerCase().includes(q));
+  L.sort((a,b)=>ST.sort==='name'?a.name.localeCompare(b.name,'pt-BR',{numeric:true}):String(b[ST.sort]||'').localeCompare(String(a[ST.sort]||'')));
+  el.innerHTML=L.length?L.map(r=>`<div class="st-card" tabindex="0" data-i="${r.i}" title="${esc(r.path)}\nAberto: ${esc(stFull(r.at))} · Salvo: ${esc(stFull(r.mtime))}"><div class="st-th">${r.thumb?`<img src="${r.thumb}" alt="">`:ST_PH}</div><div class="st-ic">ECOCAD</div><div class="st-nm">${esc(r.name.replace(/\.ecocad(\.json)?$/i,''))}</div><div class="st-dt">${esc(stDate(ST.sort==='mtime'?r.mtime:r.at||r.mtime))}</div><button class="st-rm" data-rm="${r.i}" title="Tirar da lista (o arquivo continua no computador)">×</button></div>`).join('')
+    :`<div class="st-empty">${ST.R.length?'Nenhum projeto com esse nome.':'Nenhum projeto recente ainda.<br>Use <b>Abrir…</b> para escolher um arquivo ou <b>Novo</b> para começar. Os projetos que você abrir e salvar aparecem aqui.'}</div>`;
+  el.querySelectorAll('.st-card').forEach(c=>{c.onclick=e=>{if(e.target.closest('[data-rm]'))return;stOpen(ST.R[+c.dataset.i]);};c.onkeydown=e=>{if(e.key==='Enter')stOpen(ST.R[+c.dataset.i]);};});
+  el.querySelectorAll('[data-rm]').forEach(b=>b.onclick=async e=>{e.stopPropagation();const r=ST.R[+b.dataset.rm];if(!r)return;try{await DESK.recentRemove(r.path);}catch(er){}ST.R=ST.R.filter(x=>x!==r);stRender();});}
+function hideStart(){const st=$('start');if(st)st.hidden=true;}
+async function stOpen(r){if(!r)return;if(!(await guardDirty('abrir '+r.name)))return;try{const o=await DESK.recentOpen(r.path);if(o&&o.text){hideStart();await openProjectText(o.name,o.text,true);}else{msg('Não achei o arquivo '+r.name+' (foi movido ou apagado?).',8000);ST.R=ST.R.filter(x=>x!==r);stRender();}}catch(e){msg('Erro ao abrir: '+e.message,8000);}}
+async function showStart(){if(!(DESK&&DESK.recentList)){msg('A tela de início é do programa do Windows (versão 1.0.3 ou mais nova).',6000);return;}
+  const st=$('start');try{ST.R=(await DESK.recentList())||[];}catch(e){ST.R=[];}
+  try{$('st-ver').textContent='Versão '+APP_VER;}catch(e){}
+  st.hidden=false;stRender();setTimeout(()=>{const c=st.querySelector('.st-card');(c||$('st-open')).focus();},0);}
+function bindStart(){const st=$('start');if(!st||st.dataset.b)return;st.dataset.b=1;
+  $('st-x').onclick=hideStart;st.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('dlg').hidden){e.stopPropagation();hideStart();}});
+  $('st-open').onclick=async()=>{if(!(await guardDirty('abrir outro projeto')))return;try{const f=await DESK.openProject();if(f){hideStart();await openProjectText(f.name,f.text,true);}}catch(e){msg('Erro ao abrir: '+e.message,8000);}};
+  $('st-new').onclick=async()=>{const had=S.pieces.length;if(had){await newProject();if(S.pieces.length)return;}hideStart();};
+  $('st-vg').onclick=()=>{ST.view='grid';try{localStorage.setItem('ecocad-stv','grid');}catch(e){}stRender();};
+  $('st-vl').onclick=()=>{ST.view='rows';try{localStorage.setItem('ecocad-stv','rows');}catch(e){}stRender();};
+  $('st-sort').onchange=e=>{ST.sort=e.target.value;try{localStorage.setItem('ecocad-sts',ST.sort);}catch(er){}stRender();};
+  $('st-q').oninput=e=>{ST.q=e.target.value;stRender();};}
+bindStart();
+// miniatura do projeto (imagem do 3D) para a tela de início
+function projThumb(){try{if(!S.pieces.length)return null;renderer.render(scene,cam);const el=renderer.domElement,cw=el.width,ch=el.height;if(cw<10||ch<10)return null;
+  const W=480,H=270,c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');const gr=g.createLinearGradient(0,0,0,H);gr.addColorStop(0,'#3a4452');gr.addColorStop(1,'#232a33');g.fillStyle=gr;g.fillRect(0,0,W,H);
+  const k=Math.max(W/cw,H/ch)*.98;g.drawImage(el,(W-cw*k)/2,(H-ch*k)/2,cw*k,ch*k);return c.toDataURL('image/jpeg',.82);}catch(e){return null;}}
+function pushThumb(){if(!(DESK&&DESK.recentThumb))return;const u=projThumb();if(u)DESK.recentThumb(u).catch(()=>{});}
+// ao abrir o programa em branco: tela de início
+async function showRecents(){if(!(DESK&&DESK.recentList)||openedFile||S.pieces.length)return;await showStart();}
 setTimeout(()=>checkRecovery().catch(()=>{}).then(()=>showRecents()).catch(()=>{}),700);renderLTabs();
 // fechar: grava a recuperação na hora; no navegador o próprio navegador pergunta se quer sair
 addEventListener('beforeunload',e=>{if(!dirty||!S.pieces.length)return;if(!(DESK&&DESK.tempSave))writeRecovery();if(!DESK){e.preventDefault();e.returnValue='';}});

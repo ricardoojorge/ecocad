@@ -36,6 +36,8 @@ const recFile = () => path.join(app.getPath('temp'), 'EcoCAD', 'recuperacao.ecoc
 // últimos projetos abertos/salvos (até 10), para escolher ao abrir o programa
 const recentsFile = () => path.join(app.getPath('userData'), 'recentes.json');
 const samePath = (a, b) => path.resolve(a).toLowerCase() === path.resolve(b).toLowerCase();
+// miniatura de cada projeto (imagem do 3D na hora de salvar/abrir), guardada à parte
+const thumbFile = p => path.join(app.getPath('userData'), 'miniaturas', require('crypto').createHash('sha1').update(path.resolve(p).toLowerCase()).digest('hex') + '.jpg');
 function readRecents() {
   try { const L = JSON.parse(fs.readFileSync(recentsFile(), 'utf8')); return Array.isArray(L) ? L.filter(r => r && typeof r.path === 'string') : []; } catch (e) { return []; }
 }
@@ -175,9 +177,25 @@ function setupIpc() {
   ipcMain.handle('recent-list', async () => {
     const out = [];
     for (const r of readRecents()) {
-      try { const st = await fs.promises.stat(r.path); if (st.isFile()) out.push({ path: r.path, name: path.basename(r.path), dir: path.dirname(r.path), at: r.at, mtime: st.mtime.toISOString() }); } catch (e) { /* movido ou apagado */ }
+      try {
+        const st = await fs.promises.stat(r.path); if (!st.isFile()) continue;
+        let thumb = null; try { thumb = 'data:image/jpeg;base64,' + (await fs.promises.readFile(thumbFile(r.path))).toString('base64'); } catch (e) { /* sem miniatura ainda */ }
+        out.push({ path: r.path, name: path.basename(r.path), dir: path.dirname(r.path), at: r.at, mtime: st.mtime.toISOString(), thumb });
+      } catch (e) { /* movido ou apagado */ }
     }
     return out;
+  });
+  // miniatura do projeto aberto agora (a página manda a imagem do 3D)
+  ipcMain.handle('recent-thumb', async (_e, dataUrl) => {
+    try {
+      const m = /^data:image\/(?:jpeg|png);base64,(.+)$/.exec(String(dataUrl || ''));
+      if (!m || !projectPath) return false;
+      const f = thumbFile(projectPath); await fs.promises.mkdir(path.dirname(f), { recursive: true }); await fs.promises.writeFile(f, Buffer.from(m[1], 'base64')); return true;
+    } catch (e) { return false; }
+  });
+  // tirar da lista de recentes (o arquivo continua no disco)
+  ipcMain.handle('recent-remove', async (_e, p) => {
+    try { const L = readRecents().filter(r => !samePath(r.path, p)); fs.writeFileSync(recentsFile(), JSON.stringify(L, null, 1)); try { await fs.promises.unlink(thumbFile(p)); } catch (e) {} return true; } catch (e) { return false; }
   });
   // reabrir um projeto da lista (só caminhos que estão na lista)
   ipcMain.handle('recent-open', async (_e, p) => {
