@@ -171,6 +171,10 @@ td.n{text-align:right;font-family:var(--font-num)}
 .dlg-box h3{font-size:15px;color:var(--fg);text-transform:none;letter-spacing:0}
 .dlg-box p{margin:0;line-height:1.45;font-size:13.5px}
 #dlg-b{display:flex;flex-direction:column;gap:10px}
+.rec-list{display:flex;flex-direction:column;gap:4px;max-height:340px;overflow:auto}
+.rec{display:flex;gap:8px;align-items:flex-start;padding:7px 8px;border:1px solid var(--line);border-radius:6px;cursor:pointer;font-size:13px}
+.rec:hover{background:var(--plan)}.rec:has(input:checked){border-color:var(--acc,#c47a1f)}
+.rec span{display:flex;flex-direction:column;gap:2px;min-width:0}.rec small{color:var(--mut,#777);font-size:11.5px;overflow-wrap:anywhere}
 .drow{display:grid;grid-template-columns:1fr 130px;gap:8px;align-items:center;font-size:13px}
 .drow input,.drow select{padding:5px 6px;border:1px solid var(--line);border-radius:4px;background:var(--plan);min-width:0;width:100%}
 .dopt{display:grid;grid-template-columns:18px 1fr;gap:6px;align-items:start;font-size:13px;line-height:1.4;cursor:pointer}
@@ -379,7 +383,7 @@ td.n{text-align:right;font-family:var(--font-num)}
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script>
 // versão do EcoCAD (muda a cada atualização publicada)
-const APP_VER='2026.12.07-1';
+const APP_VER='2026.12.09-1';
 // ================= dados =================
 // Cada peça pertence a uma vista: top (planta), front (frontal, plano XZ) ou side (lateral, plano YZ).
 // Coordenadas da peça (x1,y1,x2,y2) são as do desenho 2D da sua vista (y da tela para baixo).
@@ -4953,7 +4957,16 @@ async function checkRecovery(){if(openedFile||S.pieces.length)return;let o=null,
   if(!o||!Array.isArray(o.pieces)||!o.pieces.length||openedFile)return;
   const r=await ask('Recuperar desenho?',`<p>O EcoCAD foi fechado com alterações não salvas${o.name?` em <b>${esc(o.name)}</b>`:''}${when?` (${new Date(when).toLocaleString('pt-BR')})`:''}: ${o.pieces.length} peças.</p><p class="hint">Se não recuperar, a cópia é descartada e o programa fica em branco para você abrir o projeto.</p>`,'Recuperar');
   if(openedFile)return;if(r){loadProject(o);msg('Desenho recuperado. Salve o projeto (Ctrl+S) para guardar no computador.',8000);}else clearRecovery();}
-setTimeout(()=>checkRecovery().catch(()=>{}),700);renderLTabs();
+// programa do Windows: ao abrir em branco, mostra os últimos projetos para reabrir
+async function showRecents(){if(!(DESK&&DESK.recentList)||openedFile||S.pieces.length)return;let R=[];try{R=(await DESK.recentList())||[];}catch(e){}
+  if(!R.length||openedFile||S.pieces.length)return;
+  const fd=t=>{try{return new Date(t).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'});}catch(e){return'';}};
+  const p=ask('Arquivos recentes',`<p class="hint">Escolha um projeto para reabrir (duplo clique abre direto), ou comece em branco.</p><div class="rec-list">${R.map((r,i)=>`<label class="rec"><input type="radio" name="rf" value="${i}" ${i?'':'checked'}><span><b>${esc(r.name)}</b><small>${esc(r.dir||'')}${r.mtime?' · salvo em '+fd(r.mtime):''}</small></span></label>`).join('')}</div>`,'Abrir');
+  const no=$('dlg-no'),no0=no.textContent;no.textContent='Começar em branco';
+  setTimeout(()=>document.querySelectorAll('#dlg-b .rec').forEach(l=>l.ondblclick=()=>{l.querySelector('input').checked=true;$('dlg-form').requestSubmit();}),0);
+  const r=await p;no.textContent=no0;if(!r||openedFile)return;const f=R[+r.rf];if(!f)return;
+  try{const o=await DESK.recentOpen(f.path);if(o&&o.text)await openProjectText(o.name,o.text,true);else msg('Não achei o arquivo '+f.name+' (foi movido ou apagado?).',8000);}catch(e){msg('Erro ao abrir: '+e.message,8000);}}
+setTimeout(()=>checkRecovery().catch(()=>{}).then(()=>showRecents()).catch(()=>{}),700);renderLTabs();
 // fechar: grava a recuperação na hora; no navegador o próprio navegador pergunta se quer sair
 addEventListener('beforeunload',e=>{if(!dirty||!S.pieces.length)return;if(!(DESK&&DESK.tempSave))writeRecovery();if(!DESK){e.preventDefault();e.returnValue='';}});
 // programa do computador: o X da janela pergunta se quer salvar

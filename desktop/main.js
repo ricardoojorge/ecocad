@@ -33,6 +33,23 @@ let closeGuard = false, allowClose = false; // a página pergunta "salvar altera
 // cópia de recuperação do desenho (só enquanto há alteração não salva) — arquivo na pasta temporária do Windows
 const recFile = () => path.join(app.getPath('temp'), 'EcoCAD', 'recuperacao.ecocad');
 
+// últimos projetos abertos/salvos (até 10), para escolher ao abrir o programa
+const recentsFile = () => path.join(app.getPath('userData'), 'recentes.json');
+const samePath = (a, b) => path.resolve(a).toLowerCase() === path.resolve(b).toLowerCase();
+function readRecents() {
+  try { const L = JSON.parse(fs.readFileSync(recentsFile(), 'utf8')); return Array.isArray(L) ? L.filter(r => r && typeof r.path === 'string') : []; } catch (e) { return []; }
+}
+function addRecent(p) {
+  if (!p) return;
+  try {
+    const L = readRecents().filter(r => !samePath(r.path, p));
+    L.unshift({ path: p, at: new Date().toISOString() });
+    fs.mkdirSync(path.dirname(recentsFile()), { recursive: true });
+    fs.writeFileSync(recentsFile(), JSON.stringify(L.slice(0, 10), null, 1));
+    if (app.addRecentDocument) app.addRecentDocument(p); // também aparece no ícone da barra de tarefas (botão direito)
+  } catch (e) { /* lista de recentes é só conveniência */ }
+}
+
 const cacheFile = () => path.join(app.getPath('userData'), 'app', 'index.html');
 
 async function refreshApp() {
@@ -74,6 +91,7 @@ function sendFile(p) {
     const text = fs.readFileSync(p, 'utf8');
     projectPath = p;
     lastDir = path.dirname(p);
+    addRecent(p);
     win.webContents.send('open-file', { name: path.basename(p), path: p, text });
   } catch (e) {
     dialog.showErrorBox('EcoCAD 3D', 'Não foi possível abrir ' + p + '\n' + e.message);
@@ -130,7 +148,7 @@ function setupIpc() {
       const buf = typeof data === 'string' ? Buffer.from(data, 'utf8') : Buffer.from(data);
       fs.writeFileSync(target, buf);
       lastDir = path.dirname(target);
-      if (opts.project) projectPath = target;
+      if (opts.project) { projectPath = target; addRecent(target); }
       return { ok: true, path: target, name: path.basename(target) };
     } catch (e) {
       return { ok: false, err: e.message };
@@ -149,7 +167,28 @@ function setupIpc() {
     const text = fs.readFileSync(p, 'utf8');
     projectPath = p;
     lastDir = path.dirname(p);
+    addRecent(p);
     return { name: path.basename(p), path: p, text };
+  });
+
+  // lista dos últimos projetos que ainda existem no disco
+  ipcMain.handle('recent-list', async () => {
+    const out = [];
+    for (const r of readRecents()) {
+      try { const st = await fs.promises.stat(r.path); if (st.isFile()) out.push({ path: r.path, name: path.basename(r.path), dir: path.dirname(r.path), at: r.at, mtime: st.mtime.toISOString() }); } catch (e) { /* movido ou apagado */ }
+    }
+    return out;
+  });
+  // reabrir um projeto da lista (só caminhos que estão na lista)
+  ipcMain.handle('recent-open', async (_e, p) => {
+    if (!p || !readRecents().some(r => samePath(r.path, p))) return null;
+    try {
+      const text = await fs.promises.readFile(p, 'utf8');
+      projectPath = p;
+      lastDir = path.dirname(p);
+      addRecent(p);
+      return { name: path.basename(p), path: p, text };
+    } catch (e) { return null; }
   });
 }
 
