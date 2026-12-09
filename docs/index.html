@@ -42,7 +42,26 @@ input,select{box-sizing:border-box;max-width:100%}
 .bar .lbl{font-size:11px;letter-spacing:.04em}
 #f-zend[hidden]{display:none}
 .field input{width:60px;padding:4px 6px;border:1px solid var(--line);border-radius:4px;background:var(--plan);font-family:var(--font-num);font-size:13px}
-main{flex:1;min-height:0;display:grid;--mid:minmax(0,1fr) 6px minmax(0,1fr);grid-template-columns:230px var(--mid) 260px}
+main{flex:1;min-height:0;display:grid;position:relative;--mid:minmax(0,1fr) 6px minmax(0,1fr);grid-template-columns:auto 230px var(--mid) 260px auto}
+main.noL aside.l,main.noR aside.r{display:none}
+.vdock{display:flex;flex-direction:column;align-items:center;gap:6px;padding:6px 4px;background:var(--panel);border-right:1px solid var(--line);z-index:31;min-width:0}
+.vdock:empty{padding:0;border:0}#dock-r{border-right:0;border-left:1px solid var(--line)}
+.vdock .grp{flex-direction:column;align-items:center}.vdock .pname{display:none}
+.vdock .field{flex-direction:column;gap:3px}.vdock .field input{width:54px}
+.vdock .menu-list{top:0;left:calc(100% + 6px);right:auto}#dock-r .menu-list{left:auto;right:calc(100% + 6px)}
+.vdock .ib[data-tip]:hover::after,.vdock .ib[data-tip]:focus-visible::after{top:50%;left:calc(100% + 8px);transform:translateY(-50%)}
+#dock-r .ib[data-tip]:hover::after,#dock-r .ib[data-tip]:focus-visible::after{left:auto;right:calc(100% + 8px)}
+.pres{position:absolute;top:0;bottom:0;width:7px;margin-left:-3px;cursor:col-resize;z-index:32;touch-action:none}
+.pres:hover,.pres.drag{background:var(--accent);opacity:.6}.pres[hidden]{display:none}
+body.tb-arr .bar .grp,body.tb-arr .bar>.field,body.tb-arr .vdock .grp,body.tb-arr .vdock>.field{outline:2px dashed var(--accent);outline-offset:1px;cursor:grab}
+body.tb-arr .grp>*,body.tb-arr .bar>.field>*,body.tb-arr .vdock>.field>*{pointer-events:none}
+body.tb-arr .vdock{min-width:34px;min-height:60px;padding:6px 4px;background:repeating-linear-gradient(45deg,var(--panel),var(--panel) 6px,var(--grid) 6px,var(--grid) 12px)}
+.tb-drop{outline:3px solid var(--sel)!important}
+.win-menu{min-width:300px;max-height:75vh;overflow:auto}.win-menu h4{margin:6px 8px 2px}
+.win-menu .wrow{display:grid;grid-template-columns:1fr 112px;gap:6px;align-items:center;padding:2px 8px;font-size:13px}.win-menu .wrow label{display:flex;gap:7px;align-items:center;cursor:pointer;white-space:nowrap}
+.win-menu select{font-size:12.5px;padding:2px 4px;border:1px solid var(--line);border-radius:4px;background:var(--plan)}
+.win-menu .row2{display:flex;gap:6px;padding:6px 8px}.win-menu .row2 button{flex:1;display:block;text-align:center;border:1px solid var(--line);background:var(--plan)}
+@media (max-width:1100px){.vdock,.pres{display:none}}
 .split{cursor:col-resize;background:var(--line);position:relative;touch-action:none}
 .split:hover,.split.drag{background:var(--accent)}
 .split::after{content:'';position:absolute;inset:0 -4px}
@@ -93,13 +112,16 @@ td.n{text-align:right;font-family:var(--font-num)}
 .pbtn{border:1px solid var(--line);background:var(--plan);border-radius:5px;padding:6px 10px;cursor:pointer;font-weight:500}
 .pbtn.acc{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
 .pbtn.del{color:#c2402c}
+.libh{display:flex;align-items:center;justify-content:space-between;gap:6px}.libh .pbtn{padding:2px 9px;font-size:12px}.libh .pbtn.on{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+.libbar{display:flex;flex-wrap:wrap;gap:4px;margin-top:-6px}.libbar[hidden]{display:none}.libbar .pbtn{flex:1 1 auto;font-size:12px;padding:4px 6px}
+.mrow{display:flex;gap:3px;align-items:stretch}.mrow>.mat{flex:1;min-width:0}.mrow .pbtn{padding:0 7px;font-size:13px}
 .hint{font-size:12px;color:var(--muted);line-height:1.45;margin:0}
 .keys{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;font-size:12px}
 .keys code{font-family:var(--font-num);font-size:11px;font-weight:600;color:var(--accent)}
-@media (max-width:1100px){main{grid-template-columns:200px var(--mid)}aside.r{grid-column:1/-1;border-left:0;border-top:1px solid var(--line)}}
+@media (max-width:1100px){main{grid-template-columns:200px var(--mid)!important}aside.r{grid-column:1/-1;border-left:0;border-top:1px solid var(--line)}}
 @media (max-width:760px){
   body{height:auto;min-height:100%}
-  main{grid-template-columns:1fr;grid-auto-rows:auto}
+  main{grid-template-columns:1fr!important;grid-auto-rows:auto}
   .split{display:none}
   .view{height:360px;border-right:0;border-bottom:1px solid var(--line)}
   aside.l{border-right:0;border-bottom:1px solid var(--line)}
@@ -215,8 +237,9 @@ td.n{text-align:right;font-family:var(--font-num)}
 .refbox .drow{grid-template-columns:auto 1fr}
 .dlg[hidden],.menu-list[hidden]{display:none}
 </style>
-<div class="bar">
+<div class="bar" id="topbar">
   <div class="brand">Eco<span>CAD</span> 3D</div>
+  <div class="menu" id="win-wrap"><button class="btn ib" id="win-btn" data-ic="win" data-tip="Janelas e barras de ferramentas · JANELAS"></button><div class="menu-list osn left win-menu" id="win-menu" hidden></div></div>
   <div class="grp">
     <input id="pname" class="pname" placeholder="Nome do projeto" aria-label="Nome do projeto">
     <button class="btn ib" id="f-open" data-ic="open" data-tip="Abrir projeto · Ctrl+O"></button>
@@ -284,8 +307,10 @@ td.n{text-align:right;font-family:var(--font-num)}
 </div>
 
 <main>
+  <div class="vdock" id="dock-l"></div>
   <aside class="l">
-    <h3>Biblioteca de peças</h3>
+    <div class="libh"><h3>Biblioteca de peças</h3><button class="pbtn" id="lib-ed" title="Editar, apagar e ordenar as peças, paredes e conectores; exportar / importar a lista">Editar</button></div>
+    <div class="libbar" id="lib-bar" hidden><button class="pbtn" id="lib-exp" title="Salva a biblioteca num arquivo (para guardar ou mandar para outro computador)">Exportar lista</button><button class="pbtn" id="lib-imp" title="Carrega uma lista exportada">Importar lista</button><button class="pbtn" id="lib-def" title="Volta para a lista padrão do EcoCAD">Lista padrão</button></div>
     <div class="mats" id="mats"></div>
     <h3>Paredes e lajes</h3>
     <div class="mats" id="builds"></div>
@@ -363,7 +388,10 @@ td.n{text-align:right;font-family:var(--font-num)}
       <code>PLA / FR / LA</code><span>Vista Planta / Frontal / Lateral</span>
       <code>IMP / EXP</code><span>Importar / Exportar</span>
       <code>Ctrl+S / Ctrl+Shift+S / Ctrl+O</code><span>Salvar / Salvar como / Abrir projeto</span>
-      <code>NOVO</code><span>Desenho novo em branco (pergunta se quer salvar o atual)</span>
+      <code>NOVO</code><span>Desenho novo: pergunta se quer salvar o atual e pede os dados do projeto</span>
+      <code>DADOS</code><span>Dados do projeto (cliente, obra, projetista, revisão)</span>
+      <code>INICIO</code><span>Tela de início com os projetos recentes (programa do Windows)</span>
+      <code>JANELAS</code><span>Mostrar/ocultar painéis e barras; barras em cima, à esquerda ou à direita</span>
       <code>RM / RC</code><span>Mover / Calibrar referência</span>
     </div>
     <p class="hint">Digite o atalho e tecle Enter ou Espaço. Enter vazio repete o último comando; botão direito vale como Enter; Esc cancela. Janela da esquerda para a direita pega o que está dentro; da direita para a esquerda, o que cruza. Shift + clique tira da seleção.</p>
@@ -402,6 +430,8 @@ td.n{text-align:right;font-family:var(--font-num)}
     <div class="tot" id="tot"></div>
     <button class="pbtn" id="copy">Copiar lista</button>
   </aside>
+  <div class="vdock" id="dock-r"></div>
+  <div class="pres" id="pres-l" title="Arraste para mudar a largura · duplo clique volta ao padrão"></div><div class="pres" id="pres-r" title="Arraste para mudar a largura · duplo clique volta ao padrão"></div>
 </main>
 <div class="ltabs" id="ltabs"></div>
 <div id="start" class="st" hidden><aside class="st-side"><div class="st-brand">Eco<span>CAD</span> 3D</div><div class="st-ver" id="st-ver"></div>
@@ -420,7 +450,7 @@ td.n{text-align:right;font-family:var(--font-num)}
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script>
 // versão do EcoCAD (muda a cada atualização publicada)
-const APP_VER='2026.12.09-2';
+const APP_VER='2026.12.09-3';
 // ================= dados =================
 // Cada peça pertence a uma vista: top (planta), front (frontal, plano XZ) ou side (lateral, plano YZ).
 // Coordenadas da peça (x1,y1,x2,y2) são as do desenho 2D da sua vista (y da tela para baixo).
@@ -461,9 +491,14 @@ function push(r){const R=r&&S.refs&&S.refs[VIEW];
 let quotaWarned=false,dirty=false,recT=null;
 // cada alteração só marca "não salvo"; a cópia de recuperação é gravada alguns segundos depois, quando o programa está parado
 function save(){dirty=true;clearTimeout(recT);recT=setTimeout(()=>{const go=()=>writeRecovery();window.requestIdleCallback?requestIdleCallback(go,{timeout:5000}):go();},3000);}
+// itens apagados da biblioteca (não voltam ao abrir outro projeto, a não ser que o projeto use)
+let LIBDEL=new Set((LIB&&Array.isArray(LIB.del))?LIB.del:[]);
+const matUsed=id=>S.pieces.some(p=>p.mat===id);
 function saveLib(){try{let lib=null;try{lib=JSON.parse(localStorage.getItem('ecocad-lib')||'null');}catch(e){}
-  const mats=((lib&&lib.mats)||[]).filter(m=>!S.mats.some(q=>q.id===m.id)).concat(S.mats);
-  localStorage.setItem('ecocad-lib',JSON.stringify({mats,...Object.fromEntries(LIB_KEYS.map(k=>[k,S[k]]))}));}catch(e){}}
+  const mats=((lib&&lib.mats)||[]).filter(m=>!S.mats.some(q=>q.id===m.id)).concat(S.mats).filter(m=>!LIBDEL.has(m.id)||matUsed(m.id));
+  localStorage.setItem('ecocad-lib',JSON.stringify({mats,del:[...LIBDEL],...Object.fromEntries(LIB_KEYS.map(k=>[k,S[k]]))}));}catch(e){}}
+// biblioteca guardada (para juntar com as peças do projeto aberto)
+function libStored(){try{const l=JSON.parse(localStorage.getItem('ecocad-lib')||'null');return l&&Array.isArray(l.mats)?l.mats.filter(m=>!LIBDEL.has(m.id)):[];}catch(e){return[];}}
 function writeRecovery(){saveLib();if(!dirty)return;const txt=projectJSON();
   if(DESK&&DESK.tempSave){DESK.tempSave(txt).catch(()=>{});return;}
   try{localStorage.setItem('ecocad3d',txt);}catch(e){
@@ -676,7 +711,7 @@ const ALIAS={lay:'layers',layer:'layers',layers:'layers',camadas:'layers',cal:'g
   ar:'array',array:'array',o:'offset',offset:'offset',tr:'trim',trim:'trim',ex:'extend',extend:'extend',
   f:'fillet',fillet:'fillet',ma:'matchprop',matchprop:'matchprop',di:'dist',dist:'dist',
   en:'fit',encaixe:'fit',e:'erase',erase:'erase',u:'undo',undo:'undo',z:'zoom',zoom:'zoom',
-  matrizes:'groups',tm:'groups',matriz:'groups',religar:'relink',vincular:'relink',rel:'relink',pd:'distsheet',distribuicao:'distsheet',prancha1:'distsheet',novo:'newp',new:'newp',inicio:'start',start:'start',recentes:'start',imp:'import',import:'import',exp:'export',export:'export',save:'save',qsave:'save',open:'open',
+  matrizes:'groups',tm:'groups',matriz:'groups',religar:'relink',vincular:'relink',rel:'relink',pd:'distsheet',distribuicao:'distsheet',prancha1:'distsheet',novo:'newp',new:'newp',inicio:'start',start:'start',recentes:'start',dados:'pinfo',projeto:'pinfo',janelas:'janelas',janela:'janelas',imp:'import',import:'import',exp:'export',export:'export',save:'save',qsave:'save',open:'open',
   iso:'isolate',isolar:'isolate',oc:'hide',ocultar:'hide',hide:'hide',mt:'showall',mostrar:'showall',unhide:'showall',unisolate:'showall',pp:'prodsheet',prancha:'prodsheet',em:'splice',emenda:'splice',br:'splice',ea:'autosplice',emendas:'autosplice',j:'weld',join:'weld',sd:'weld',soldar:'weld',rec:'rect',rectang:'rect',rect:'rect',cn:'plate',conector:'plate',g:'group',group:'group',xl:'grid',xline:'grid',grade:'grid',sc:'scale',scale:'scale',rm:'refmove',refmove:'refmove',rc:'refcal',refcal:'refcal',
   pla:'v-top',planta:'v-top',fr:'v-front',frontal:'v-front',la:'v-side',lateral:'v-side'};
 // comandos de cota do AutoCAD também no modelo (mesmos da prancha)
@@ -784,6 +819,8 @@ function run(name){
   if(name==='save'){saveProject();return;}
   if(name==='newp'){cmd=null;newProject();return;}
   if(name==='start'){cmd=null;showStart();return;}
+  if(name==='pinfo'){cmd=null;editProjectInfo();return;}
+  if(name==='janelas'){cmd=null;toggleWinMenu(true);return;}
   if(name==='open'){cmd=null;(async()=>{if(!DESK){openPicker('.json,.ecocad');return;}if(!(await guardDirty('abrir outro projeto')))return;const f=await DESK.openProject();if(f)await openProjectText(f.name,f.text,true);})().catch(e=>msg('Erro ao abrir: '+((e&&e.message)||e),8000));return;}
   if(name==='showall'){finish(false);const had=hiddenIds.size||isoIds;hiddenIds.clear();isoIds=null;planeSig='';refresh();msg(had?'Tudo visível de novo.':'Nada estava oculto.');return;}
   finish(false);
@@ -1888,15 +1925,13 @@ async function askWallH(m){
   const f=await ask('Altura da parede',`<p>${esc(m.name)} · espessura ${fmm(m.h)} mm. Vale para as paredes que você desenhar na Planta a partir de agora.</p><label class="drow"><span>Altura (mm)</span><input name="h" type="number" step="any" min="1" value="${fmm(wallH(m))}"></label>`,'Desenhar');
   if(!f)return false;const v=parseFloat(String(f.h).replace(',','.'));if(v>0){S.wallH=S.wallH||{};S.wallH[m.id]=toMod(v);save();}return true;}
 function renderBuilds(){
-  const box=$('builds'),L=S.mats.filter(m=>m.kind);box.innerHTML='';
+  const box=$('builds'),L=S.mats.filter(m=>m.kind&&!(LIBDEL.has(m.id)&&!matUsed(m.id)));box.innerHTML='';
   if(!L.length){box.innerHTML='<p class="hint">Nenhuma parede ou laje cadastrada. Escolha o tipo, informe espessura e largura (mm) e clique em Cadastrar.</p>';return;}
   L.forEach(m=>{const used=S.pieces.filter(p=>p.mat===m.id).length,row=document.createElement('div');row.style.cssText='display:flex;gap:4px;align-items:stretch';
     const b=document.createElement('button');b.className='mat'+(m.id===S.mat?' on':'');b.style.flex='1';
     b.innerHTML=`<span class="sw" style="background:${m.color}"></span><span><b>${esc(m.name)}</b><br><small>espessura ${fmm(m.h)} mm</small></span><em>${m.kind==='wall'?'parede':'laje'}</em>`;
-    b.onclick=async()=>{S.mat=m.id;save();renderMats();if(m.kind==='wall'){if(!await askWallH(m))return;run('pline');}else if(m.kind==='fill')run('engaste');else run('slab');};row.appendChild(b);
-    if(!used){const x=document.createElement('button');x.className='pbtn del';x.textContent='×';x.title='Remover da biblioteca';x.setAttribute('aria-label','Remover '+m.name);
-      x.onclick=()=>{S.mats=S.mats.filter(q=>q!==m);if(S.mat===m.id)S.mat=(S.mats.find(q=>!q.plate&&!q.kind)||S.mats[0]).id;save();renderMats();};row.appendChild(x);}
-    box.appendChild(row);});
+    b.onclick=async()=>{S.mat=m.id;save();renderMats();if(m.kind==='wall'){if(!await askWallH(m))return;run('pline');}else if(m.kind==='fill')run('engaste');else run('slab');};
+    box.appendChild(libRow(m,b));});
 }
 $('nb-add').onclick=()=>{const k=$('nb-k').value,e=parseFloat($('nb-e').value);
   if(!(e>0)){msg('Informe a espessura em mm.');return;}
@@ -1905,30 +1940,75 @@ $('nb-add').onclick=()=>{const k=$('nb-k').value,e=parseFloat($('nb-e').value);
   const m={id:'bd'+Date.now().toString(36),name:nm,kind:k,b:BW_DEF,h:toMod(e),len:0,color:k==='wall'?'#c9b49c':'#b8bec3'};
   S.mats.push(m);S.mat=m.id;$('nb-e').value='';save();renderMats();msg(`${nm} cadastrada. Desenhe com L nas vistas Frontal ou Lateral: parede = linha vertical (altura), laje = linha horizontal (vão). A largura de cada uma se ajusta nas Propriedades.`,9000);};
 function renderPlates(){
-  const box=$('plates'),L=S.mats.filter(m=>m.plate);box.innerHTML='';
+  const box=$('plates'),L=S.mats.filter(m=>m.plate&&!(LIBDEL.has(m.id)&&!matUsed(m.id)));box.innerHTML='';
   if(!L.length){box.innerHTML='<p class="hint">Nenhum conector cadastrado. Informe largura e comprimento da chapa (mm) e clique em Cadastrar.</p>';return;}
   L.forEach(m=>{const used=S.pieces.filter(p=>p.mat===m.id).length,row=document.createElement('div');row.style.cssText='display:flex;gap:4px;align-items:stretch';
     const b=document.createElement('button');b.className='mat'+(m.id===S.plate?' on':'');b.style.flex='1';
     b.innerHTML=`<span class="sw" style="background:${m.color}"></span><span><b>${esc(m.name)}</b><br><small>${fmm(m.h)}×${fmm(m.len)} mm · aço ${fmmT(m.b)} mm</small></span>${used?`<em>${used}</em>`:''}`;
-    b.onclick=()=>{S.plate=m.id;save();renderPlates();run('plate');};row.appendChild(b);
-    if(!used){const x=document.createElement('button');x.className='pbtn del';x.textContent='×';x.title='Remover da biblioteca';x.setAttribute('aria-label','Remover '+m.name);
-      x.onclick=()=>{S.mats=S.mats.filter(q=>q!==m);if(S.plate===m.id)S.plate=null;save();renderPlates();};row.appendChild(x);}
-    box.appendChild(row);});
+    b.onclick=()=>{S.plate=m.id;save();renderPlates();run('plate');};
+    box.appendChild(libRow(m,b));});
 }
 $('np-add').onclick=()=>{const w=parseFloat($('np-w').value),l=parseFloat($('np-l').value),t=parseFloat(String($('np-t').value).replace(',','.'))||0.95;
   if(!(w>0&&l>0)){msg('Informe largura e comprimento da chapa em mm.');return;}
   if(S.mats.some(m=>m.plate&&Math.abs(m.h*10-w)<.05&&Math.abs(m.len*10-l)<.05&&Math.abs(m.b*10-t)<.005)){msg('Esse conector já está cadastrado.');return;}
   const m={id:'pl'+Date.now().toString(36),name:`GN ${w}×${l}`,b:toMod(t),h:toMod(w),len:toMod(l),color:'#a7b1b8',plate:true};
   S.mats.push(m);S.plate=m.id;['np-w','np-l'].forEach(i=>$(i).value='');save();renderPlates();msg(`Conector ${m.name} cadastrado. Use CN ou clique nele para aplicar.`,6000);};
+// ---- edição da biblioteca: ✎ editar, ↑ subir, × apagar (botão Editar no topo da biblioteca) ----
+let LIBED=false;
+function libRow(m,b){const row=document.createElement('div');row.className='mrow';row.appendChild(b);
+  if(!LIBED)return row;
+  const mk=(t,tip,fn,cls)=>{const x=document.createElement('button');x.type='button';x.className='pbtn'+(cls?' '+cls:'');x.textContent=t;x.title=tip;x.setAttribute('aria-label',tip+' '+m.name);x.onclick=e=>{e.stopPropagation();fn();};row.appendChild(x);};
+  mk('✎','Editar',()=>libEdit(m));mk('↑','Subir na lista',()=>libUp(m));mk('×','Apagar da biblioteca',()=>libDel(m),'del');return row;}
+const catSame=(a,b)=>catOf(a)===catOf(b);
+function libUp(m){const i=S.mats.indexOf(m);for(let j=i-1;j>=0;j--)if(catSame(S.mats[j],m)&&!LIBDEL.has(S.mats[j].id)){S.mats.splice(i,1);S.mats.splice(j,0,m);break;}save();saveLib();renderMats();}
+async function libDel(m){const n=S.pieces.filter(p=>p.mat===m.id).length;
+  if(n){msg(`${m.name} está em ${n} peça(s) deste desenho. Troque essas peças por outra (MA ou Propriedades) ou apague-as antes de tirar da biblioteca.`,9000);return;}
+  if(!(await ask('Apagar da biblioteca?',`<p>Tirar <b>${esc(m.name)}</b> da biblioteca? Os projetos já salvos que usam esta peça continuam abrindo normalmente.</p>`,'Apagar')))return;
+  S.mats=S.mats.filter(q=>q!==m);LIBDEL.add(m.id);if(S.mat===m.id)S.mat=(S.mats.find(q=>!q.plate&&!q.kind)||S.mats[0]).id;if(S.plate===m.id)S.plate=null;save();saveLib();renderMats();msg(m.name+' apagada da biblioteca.');}
+const toHex=c=>{try{const x=document.createElement('canvas').getContext('2d');x.fillStyle='#000';x.fillStyle=c;const v=x.fillStyle;return /^#/.test(v)?v:'#c99a5b';}catch(e){return'#c99a5b';}};
+async function libEdit(m){const n=S.pieces.filter(p=>p.mat===m.id).length,K=catOf(m),num=v=>String(Math.round((v||0)*100)/10);
+  const row=(lb,nm,v,extra='')=>`<label class="drow"><span>${lb}</span><input name="${nm}" value="${esc(String(v))}" ${extra}></label>`;
+  const body=(K==='plate'?row('Nome','name',m.name)+row('Largura da chapa (mm)','h',num(m.h),'type="number" step="any" min="1"')+row('Comprimento (mm)','len',num(m.len),'type="number" step="any" min="1"')+row('Espessura do aço (mm)','b',String(Math.round(m.b*1000)/100),'type="number" step="0.01" min="0.1"')
+    :K==='wall'||K==='slab'||K==='fill'?row('Nome','name',m.name)+row('Espessura (mm)','h',num(m.h),'type="number" step="any" min="1"')
+    :K==='wood'?row('Nome','name',m.name)+row('Largura (mm)','b',num(m.b),'type="number" step="any" min="1"')+row('Altura (mm)','h',num(m.h),'type="number" step="any" min="1"')+row('Compr. fixo (mm, 0 = livre)','len',num(m.len||0),'type="number" step="any" min="0"')+`<label class="dopt"><input type="checkbox" name="post" value="1" ${m.post?'checked':''}><span>É pilar (desenha em pé)</span></label>`
+    :row('Nome','name',m.name))
+    +`<label class="drow"><span>Cor</span><input name="color" type="color" value="${toHex(m.color)}" style="height:30px;padding:2px"></label>`
+    +(n?`<p class="hint">Esta peça está em ${n} peça(s) do desenho: elas mudam junto.</p>`:'');
+  const f=await ask('Editar '+m.name,body,'Salvar');if(!f)return;
+  const nb=v=>{const x=parseFloat(String(v).replace(',','.'));return x>0?x:null;};push();
+  if(f.name&&f.name.trim())m.name=f.name.trim();if(f.color)m.color=f.color;
+  if(K==='plate'){const w=nb(f.h),l=nb(f.len),t=nb(f.b);if(w)m.h=toMod(w);if(l)m.len=toMod(l);if(t)m.b=t/10;}
+  else if(K==='wood'){const b=nb(f.b),h=nb(f.h),l=parseFloat(String(f.len).replace(',','.'))||0;if(b)m.b=toMod(b);if(h)m.h=toMod(h);m.len=l>0?toMod(l):0;if(f.post)m.post=true;else delete m.post;}
+  else if(f.h&&nb(f.h))m.h=toMod(nb(f.h));
+  save();saveLib();renderMats();changed();msg(m.name+' atualizada.');}
+// lista da biblioteca num arquivo: para guardar, levar para outro computador ou virar a lista padrão
+function libJSON(){return JSON.stringify({ecocadLib:1,salvoEm:new Date().toISOString(),mats:S.mats.filter(m=>!LIBDEL.has(m.id)),cfg:Object.fromEntries(LIB_KEYS.filter(k=>k!=='sheet').map(k=>[k,S[k]]))},null,1);}
+async function libImport(text){let o;try{o=JSON.parse(text);}catch(e){msg('Arquivo inválido.');return;}const M=Array.isArray(o&&o.mats)?o.mats:Array.isArray(o)?o:null;
+  if(!M||!M.length||!M.every(m=>m&&m.id&&m.name)){msg('Esse arquivo não é uma lista de biblioteca do EcoCAD.',7000);return;}
+  const f=await ask('Importar lista',`<p>${M.length} itens no arquivo.</p><label class="dopt"><input type="radio" name="md" value="rep" checked><span><b>Substituir</b> a biblioteca por esta lista (peças usadas neste desenho ficam)</span></label><label class="dopt"><input type="radio" name="md" value="add"><span><b>Juntar</b>: acrescenta só o que ainda não tem</span></label>${o.cfg?'<label class="dopt"><input type="checkbox" name="cfg" value="1" checked><span>Usar também os padrões dos diálogos que vieram na lista (telhas, calhas, emendas…)</span></label>':''}`,'Importar');
+  if(!f)return;
+  if(f.md==='rep'){const keep=S.mats.filter(m=>matUsed(m.id)&&!M.some(q=>q.id===m.id));S.mats.forEach(m=>{if(!M.some(q=>q.id===m.id)&&!matUsed(m.id))LIBDEL.add(m.id);});S.mats=M.map(m=>({...m})).concat(keep);}
+  else S.mats=S.mats.concat(M.filter(m=>!S.mats.some(q=>q.id===m.id)).map(m=>({...m})));
+  M.forEach(m=>LIBDEL.delete(m.id));
+  if(f.cfg&&o.cfg)Object.entries(o.cfg).forEach(([k,v])=>{if(LIB_KEYS.includes(k)&&k!=='sheet'&&v!=null)S[k]=v;});
+  if(!S.mats.some(m=>m.id===S.mat))S.mat=(S.mats.find(m=>!m.plate&&!m.post&&!m.kind)||S.mats[0]).id;
+  save();saveLib();renderMats();changed();msg('Lista importada: '+M.length+' itens.',6000);}
+function bindLib(){$('lib-ed').onclick=()=>{LIBED=!LIBED;renderMats();};
+  $('lib-exp').onclick=()=>offer('biblioteca-ecocad.json',libJSON());
+  $('lib-imp').onclick=()=>{const i=document.createElement('input');i.type='file';i.accept='.json,application/json';i.onchange=async()=>{const fl=i.files&&i.files[0];if(fl)await libImport(await fl.text());};i.click();};
+  $('lib-def').onclick=async()=>{if(!(await ask('Voltar à lista padrão?','<p>A biblioteca volta a ser a lista padrão do EcoCAD. Peças usadas neste desenho continuam.</p>','Voltar ao padrão')))return;
+    const D=DEF_MATS.map(m=>({...m}));S.mats.forEach(m=>{if(!D.some(q=>q.id===m.id)&&!matUsed(m.id))LIBDEL.add(m.id);});D.forEach(m=>LIBDEL.delete(m.id));
+    S.mats=D.concat(S.mats.filter(m=>matUsed(m.id)&&!D.some(q=>q.id===m.id)));if(!S.mats.some(m=>m.id===S.mat))S.mat=(S.mats.find(m=>!m.plate&&!m.post&&!m.kind)||S.mats[0]).id;save();saveLib();renderMats();changed();msg('Biblioteca na lista padrão.');};}
 function renderMats(){S.mats.forEach(m=>{if((m.kind==='gutter'||m.kind==='flash')&&/galvanizada|n\s*[º°o]\.?\s*\d/i.test(m.name||''))m.name=chapaN(m.name);});
   $('mats').innerHTML='';renderPlates();
   renderBuilds();
-  S.mats.filter(m=>!m.plate&&!m.kind).forEach(m=>{
+  S.mats.filter(m=>!m.plate&&!m.kind&&!(LIBDEL.has(m.id)&&!matUsed(m.id))).forEach(m=>{
     const b=document.createElement('button');b.className='mat'+(m.id===S.mat?' on':'');
-    b.innerHTML=`<span class="sw" style="background:${m.color}"></span><span><b>${m.name}</b><br><small>${fmm(m.b)}×${fmm(m.h)} mm${m.len?' · '+fmm(m.len)+' mm':''}</small></span>${m.post?'<em>pilar</em>':m.len?'<em>pronta</em>':''}`;
+    b.innerHTML=`<span class="sw" style="background:${m.color}"></span><span><b>${esc(m.name)}</b><br><small>${fmm(m.b)}×${fmm(m.h)} mm${m.len?' · '+fmm(m.len)+' mm':''}</small></span>${m.post?'<em>pilar</em>':m.len?'<em>pronta</em>':''}`;
     b.onclick=()=>{S.mat=m.id;save();renderMats();run(m.post?'post':'line');};
-    $('mats').appendChild(b);
+    $('mats').appendChild(libRow(m,b));
   });
+  $('lib-ed').classList.toggle('on',LIBED);$('lib-ed').textContent=LIBED?'Pronto':'Editar';$('lib-bar').hidden=!LIBED;
 }
 $('nm-add').onclick=()=>{
   const name=$('nm-name').value.trim(),b=toMod(+$('nm-b').value),h=toMod(+$('nm-h').value),len=toMod(+$('nm-len').value||0);
@@ -3015,13 +3095,16 @@ function askSave(title,body){return new Promise(res=>{const act=document.querySe
 async function guardDirty(acao){if(!dirty||!S.pieces.length)return true;const r=await askSave('Salvar alterações?',`<p>O desenho <b>${esc(S.name||'sem nome')}</b> tem alterações que não foram salvas. Salvar antes de ${acao}?</p>`);
   if(r==='cancelar')return false;if(r==='salvar')return !!(await saveProject());return true;}
 async function newProject(){if(!(await guardDirty('começar um desenho novo')))return;const mats=S.mats,keep=Object.fromEntries(LIB_KEYS.map(k=>[k,S[k]]));
-  loadProject({mats,pieces:[],mat:S.mat,nid:1,name:'',...keep});clearRecovery();if(DESK&&DESK.newProject)DESK.newProject().catch(()=>{});msg('Desenho novo.');}
+  loadProject({mats,pieces:[],mat:S.mat,nid:1,name:'',...keep});clearRecovery();if(DESK&&DESK.newProject)DESK.newProject().catch(()=>{});
+  const r=await askSheetInfo('proj','Começar',{title:'Novo projeto',intro:'Preencha os dados do projeto novo.',fresh:true,nome:true});
+  if(!r){S.sheet={emp:(keep.sheet||{}).emp,proj:(keep.sheet||{}).proj,notes:(keep.sheet||{}).notes,logo:(keep.sheet||{}).logo};}
+  clearTimeout(recT);dirty=false;msg(r?`Projeto novo: ${S.name||'sem nome'}. Os dados vão para o carimbo das pranchas (comando DADOS muda depois).`:'Desenho novo. Os dados do projeto podem ser preenchidos depois com o comando DADOS.',7000);}
 async function openProjectText(name,text,ok){const o=JSON.parse(text);if(!ok&&!(await guardDirty('abrir '+name)))return false;openedFile=true;loadProject(o);clearRecovery();if(typeof hideStart==='function')hideStart();msg(`Projeto ${name} aberto.`,5000);if(DESK)setTimeout(pushThumb,1500);return true;}
 if(DESK&&DESK.onOpenFile)DESK.onOpenFile(f=>{openProjectText(f.name,f.text).catch(e=>msg('Erro ao abrir: '+e.message,8000));});
 function loadProject(o){
   if(!o||!Array.isArray(o.pieces))throw new Error('o arquivo não é um projeto do EcoCAD 3D.');
   const ex={...o};['app','formato','salvoEm'].forEach(k=>delete ex[k]);
-  S={...ex,mats:Array.isArray(o.mats)&&o.mats.length?o.mats:DEF_MATS.slice(),pieces:o.pieces,mat:o.mat||'viga',nid:o.nid||(Math.max(0,...o.pieces.map(p=>p.id||0))+1),name:o.name||'',refs:o.refs,groups:o.groups&&typeof o.groups==='object'?o.groups:{},cuts:Array.isArray(o.cuts)?o.cuts:[]};
+  S={...ex,mats:(()=>{const pm=Array.isArray(o.mats)&&o.mats.length?o.mats:DEF_MATS.slice();return pm.concat(libStored().filter(m=>!pm.some(q=>q.id===m.id)));})(),pieces:o.pieces,mat:o.mat||'viga',nid:o.nid||(Math.max(0,...o.pieces.map(p=>p.id||0))+1),name:o.name||'',refs:o.refs,groups:o.groups&&typeof o.groups==='object'?o.groups:{},cuts:Array.isArray(o.cuts)?o.cuts:[]};
   if(LAYOUT)closeLayout();ensureRefs();S.pieces.forEach(p=>{if(!p.view)p.view='top';});hist.length=0;sel.clear();selR.clear();cmd=null;typed='';refSig='';
   {const lo=S.layOff||{},b=$('tiles');if(b)b.classList.toggle('on',!(lo.tel||lo.cum));const lb=$('layers');if(lb)lb.classList.toggle('on',Object.keys(lo).length>0);if(!$('layer-menu').hidden)renderLayers();}
   $('pname').value=S.name;activeCut=null;['front','side'].forEach(v=>VIEWS[v].mx=1);renderCutTabs();renderLTabs();renderMats();VIEWS3.forEach(v=>VIEWS[v].init=false);VIEWS[VIEW].init=true;changed();fit2d();fit3d();
@@ -3299,12 +3382,13 @@ async function importIFC(txt,name){
 // ---- PDF: prancha A3 ----
 // ================= PRANCHAS DE PRODUÇÃO (A4, sem escala, uma por tesoura matriz) =================
 const SHEET_NOTES_DEF='MADEIRA: PINUS / EUCALIPTO - TRATADO\nCLASSE DE RESISTÊNCIA: C25 OU SUPERIOR\nCLASSE DE UMIDADE: CLASSE 2 - ATÉ 18%';
-async function askSheetInfo(kind,btn){
-  const sh=S.sheet||{},today=new Date().toLocaleDateString('pt-BR');
-  const f=await ask(kind==='dist'?'Prancha 01 · Distribuição de estruturas':'Pranchas de produção',`<p>${kind==='dist'?'Folha A3 em pé com a planta de distribuição, o corte da 1ª linha de corte (CORTE) e os quantitativos.':`Uma folha A4 por tesoura matriz (${Object.keys(S.groups||{}).length}).`} Estes dados vão no carimbo e ficam salvos no projeto.</p>${kind==='dist'?`<label class="drow"><span>Folha</span><input name="folha" value="${esc(sh.folha||'01')}"></label>`:''}
+async function askSheetInfo(kind,btn,opt){opt=opt||{};
+  const sh0=S.sheet||{},today=new Date().toLocaleDateString('pt-BR'),sh=opt.fresh?{emp:sh0.emp,proj:sh0.proj,notes:sh0.notes,logo:sh0.logo}:sh0;
+  const f=await ask(opt.title||(kind==='dist'?'Prancha 01 · Distribuição de estruturas':'Pranchas de produção'),`<p>${opt.intro||(kind==='dist'?'Folha A3 em pé com a planta de distribuição, o corte da 1ª linha de corte (CORTE) e os quantitativos.':`Uma folha A4 por tesoura matriz (${Object.keys(S.groups||{}).length}).`)} Estes dados vão no carimbo e ficam salvos no projeto.</p>${kind==='dist'?`<label class="drow"><span>Folha</span><input name="folha" value="${esc(sh.folha||'01')}"></label>`:''}
+    ${opt.nome?`<label class="drow"><span>Nome do projeto (arquivo)</span><input name="nome" value="${esc(opt.fresh?'':S.name||'')}" placeholder="igual à obra"></label>`:''}
     <label class="drow"><span>Empresa</span><input name="emp" value="${esc(sh.emp??'ECO-TETO MADEIRAS E ESTRUTURAS')}"></label>
     <label class="drow"><span>Cliente</span><input name="cli" value="${esc(sh.cli||'')}"></label>
-    <label class="drow"><span>Obra</span><input name="obra" value="${esc(sh.obra||S.name||'')}"></label>
+    <label class="drow"><span>Obra</span><input name="obra" value="${esc(sh.obra||(opt.fresh?'':S.name)||'')}"></label>
     <label class="drow"><span>Projetista</span><input name="proj" value="${esc(sh.proj||'')}"></label>
     <label class="drow"><span>Data</span><input name="data" value="${esc(sh.data||today)}"></label>
     <label class="drow"><span>Revisão</span><input name="rev" value="${esc(sh.rev||'REV.0')}"></label>
@@ -3315,8 +3399,10 @@ async function askSheetInfo(kind,btn){
   if(!f)return null;
   const nsh={emp:f.emp,cli:f.cli,obra:f.obra,proj:f.proj,data:f.data,rev:f.rev,revo:f.revo,notes:f.notes,logo:f.nologo?null:sh.logo||null,folha:f.folha||sh.folha};
   if(f.logo&&f.logo.size){nsh.logo=await new Promise(res=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>res(null);r.readAsDataURL(f.logo);});}
-  S.sheet=nsh;save();return nsh;
+  S.sheet=nsh;if(opt.nome){S.name=String(f.nome||'').trim()||String(f.obra||'').trim()||S.name||'';$('pname').value=S.name;}save();return nsh;
 }
+// dados do projeto (carimbo) a qualquer hora: comando DADOS
+async function editProjectInfo(){const r=await askSheetInfo('proj','Salvar',{title:'Dados do projeto',intro:'Cliente, obra, projetista e revisão do projeto aberto.',nome:true});if(r){if(LAYOUT){layoutBuild(true);layoutDraw();}msg('Dados do projeto salvos.');}}
 const mmTxt=v=>Math.round(v*10).toLocaleString('pt-BR');
 // cota alinhada em mm de papel: A,B pontos; off = deslocamento (+ = lado esquerdo de A→B)
 // estilo de cota (DIMSTYLE): vale para a prancha (L.style) ou para o modelo (S.mdimStyle); vazio = padrão
@@ -4916,6 +5002,62 @@ function bindLayout(){
   sp.onpointerup=sp.onpointercancel=()=>{if(!drag)return;drag=null;sp.classList.remove('drag');applyLayout();};
   sp.ondblclick=()=>{LAY.r=.5;applyLayout();};
   applyLayout();}
+
+// ---- janelas e barras de ferramentas: mostrar/ocultar, largura dos painéis, barras em cima / à esquerda / à direita ----
+const TB_NAMES=['Arquivo','Desfazer / novo','Desenho','Transformar','Editar peças','Exibição e precisão','Cota base'];
+const WIN_DEF=()=>({l:true,r:true,lw:230,rw:260,pos:{},hid:[],ord:null});
+let WIN=WIN_DEF();try{const o=JSON.parse(localStorage.getItem('ecocad-win')||'null');if(o)WIN={...WIN_DEF(),...o,pos:o.pos||{},hid:Array.isArray(o.hid)?o.hid:[]};}catch(e){}
+const tbItems=()=>[...document.querySelectorAll('[data-gid]')];
+function tbInit(){[...document.querySelectorAll('#topbar>.grp,#topbar>.field')].forEach((g,i)=>{g.dataset.gid='g'+i;});}
+const wide=()=>innerWidth>1100;
+function saveWin(){try{localStorage.setItem('ecocad-win',JSON.stringify(WIN));}catch(e){}}
+function tbApply(){const tops=$('topbar'),C={top:tops,l:$('dock-l'),r:$('dock-r')},items=tbItems(),byId=Object.fromEntries(items.map(g=>[g.dataset.gid,g]));
+  const ord=(WIN.ord&&WIN.ord.length?WIN.ord.filter(id=>byId[id]):[]).concat(items.map(g=>g.dataset.gid).filter(id=>!(WIN.ord||[]).includes(id))).sort((a,b)=>WIN.ord?0:(+a.slice(1))-(+b.slice(1)));
+  ord.forEach(id=>{const g=byId[id],w=wide()?(WIN.pos[id]||'top'):'top';(C[w]||tops).appendChild(g);g.hidden=WIN.hid.includes(id);});}
+function winApply(){const m=document.querySelector('main');if(!m)return;const W=wide();
+  m.classList.toggle('noL',W&&!WIN.l);m.classList.toggle('noR',W&&!WIN.r);
+  if(W)m.style.gridTemplateColumns=['auto',WIN.l?WIN.lw+'px':null,'var(--mid)',WIN.r?WIN.rw+'px':null,'auto'].filter(Boolean).join(' ');else m.style.gridTemplateColumns='';
+  tbApply();requestAnimationFrame(()=>{presPlace();resize();});}
+function presPlace(){const m=document.querySelector('main'),mr=m.getBoundingClientRect(),pl=$('pres-l'),pr=$('pres-r'),al=document.querySelector('aside.l'),ar=document.querySelector('aside.r');
+  pl.hidden=!(wide()&&WIN.l);pr.hidden=!(wide()&&WIN.r);
+  if(!pl.hidden)pl.style.left=(al.getBoundingClientRect().right-mr.left)+'px';if(!pr.hidden)pr.style.left=(ar.getBoundingClientRect().left-mr.left)+'px';}
+function bindPres(){[['pres-l','lw',1,230],['pres-r','rw',-1,260]].forEach(([id,k,sg,def])=>{const h=$(id);let d=null;
+  h.onpointerdown=e=>{e.preventDefault();h.setPointerCapture(e.pointerId);h.classList.add('drag');d={x0:e.clientX,w0:WIN[k]};};
+  h.onpointermove=e=>{if(!d)return;WIN[k]=Math.round(Math.min(560,Math.max(160,d.w0+sg*(e.clientX-d.x0))));winApply();};
+  h.onpointerup=h.onpointercancel=()=>{if(!d)return;d=null;h.classList.remove('drag');saveWin();};
+  h.ondblclick=()=>{WIN[k]=def;winApply();saveWin();};});}
+function tbRecord(){const ord=[];WIN.pos={};[['top',$('topbar')],['l',$('dock-l')],['r',$('dock-r')]].forEach(([k,c])=>[...c.children].filter(g=>g.dataset.gid).forEach(g=>{ord.push(g.dataset.gid);if(k!=='top')WIN.pos[g.dataset.gid]=k;}));WIN.ord=ord;saveWin();}
+// modo arrumar: arrasta cada barra para outro lugar da barra de cima ou para as laterais
+let tbDrag=null;
+function tbArrange(on){document.body.classList.toggle('tb-arr',on);tbItems().forEach(g=>{g.draggable=on;});if(on)msg('Arraste as barras (contorno tracejado) para a ordem ou o lado que quiser. Clique em "Terminar" no menu Janelas (ou Esc) quando acabar.',9000);renderWinMenu();}
+function tbBindDnD(){tbItems().forEach(g=>{g.addEventListener('dragstart',e=>{if(!document.body.classList.contains('tb-arr')){e.preventDefault();return;}tbDrag=g;e.dataTransfer.effectAllowed='move';try{e.dataTransfer.setData('text/plain',g.dataset.gid);}catch(er){}});g.addEventListener('dragend',()=>{tbDrag=null;document.querySelectorAll('.tb-drop').forEach(x=>x.classList.remove('tb-drop'));});});
+  [$('topbar'),$('dock-l'),$('dock-r')].forEach(c=>{c.addEventListener('dragover',e=>{if(!tbDrag)return;e.preventDefault();c.classList.add('tb-drop');
+      const vert=c!==$('topbar'),sib=[...c.children].filter(x=>x.dataset.gid&&x!==tbDrag&&!x.hidden);let before=null;
+      for(const x of sib){const r=x.getBoundingClientRect();if(vert?e.clientY<r.top+r.height/2:(e.clientY<r.bottom&&e.clientX<r.left+r.width/2)||e.clientY<r.top){before=x;break;}}
+      if(before)c.insertBefore(tbDrag,before);else c.appendChild(tbDrag);});
+    c.addEventListener('dragleave',()=>c.classList.remove('tb-drop'));
+    c.addEventListener('drop',e=>{e.preventDefault();c.classList.remove('tb-drop');tbRecord();requestAnimationFrame(()=>{presPlace();resize();});});});}
+function renderWinMenu(){const m=$('win-menu');if(!m)return;const arr=document.body.classList.contains('tb-arr');
+  m.innerHTML=`<h4>Janelas</h4>
+   <div class="wrow"><label><input type="checkbox" data-w="l" ${WIN.l?'checked':''}>Biblioteca (esquerda)</label><span class="hint">${WIN.lw}px</span></div>
+   <div class="wrow"><label><input type="checkbox" data-w="r" ${WIN.r?'checked':''}>Propriedades e lista (direita)</label><span class="hint">${WIN.rw}px</span></div>
+   <div class="wrow"><span>Vistas do desenho</span><select id="win-v"><option value="both" ${LAY.mode==='both'?'selected':''}>2D e 3D</option><option value="2d" ${LAY.mode==='2d'?'selected':''}>Só 2D</option><option value="3d" ${LAY.mode==='3d'?'selected':''}>Só 3D</option></select></div>
+   <p class="hint" style="padding:0 8px;margin:2px 0">A largura dos painéis e a divisão 2D | 3D mudam arrastando a borda deles.</p>
+   <h4>Barras de ferramentas</h4>
+   ${tbItems().sort((a,b)=>(+a.dataset.gid.slice(1))-(+b.dataset.gid.slice(1))).map(g=>{const id=g.dataset.gid,ps=WIN.pos[id]||'top';return`<div class="wrow"><label><input type="checkbox" data-tb="${id}" ${WIN.hid.includes(id)?'':'checked'}>${esc(TB_NAMES[+id.slice(1)]||id)}</label><select data-tbp="${id}"><option value="top" ${ps==='top'?'selected':''}>Em cima</option><option value="l" ${ps==='l'?'selected':''}>À esquerda</option><option value="r" ${ps==='r'?'selected':''}>À direita</option></select></div>`;}).join('')}
+   <div class="row2"><button id="win-arr">${arr?'Terminar':'Arrumar arrastando'}</button><button id="win-def">Voltar ao padrão</button></div>`;
+  m.querySelectorAll('[data-w]').forEach(i=>i.onchange=()=>{WIN[i.dataset.w]=i.checked;saveWin();winApply();});
+  $('win-v').onchange=e=>{LAY.mode=e.target.value;applyLayout();};
+  m.querySelectorAll('[data-tb]').forEach(i=>i.onchange=()=>{const id=i.dataset.tb;WIN.hid=WIN.hid.filter(x=>x!==id);if(!i.checked)WIN.hid.push(id);saveWin();tbApply();requestAnimationFrame(resize);});
+  m.querySelectorAll('[data-tbp]').forEach(sl=>sl.onchange=()=>{const id=sl.dataset.tbp;if(sl.value==='top')delete WIN.pos[id];else WIN.pos[id]=sl.value;
+    const g=document.querySelector(`[data-gid="${id}"]`);if(g&&wide()){({top:$('topbar'),l:$('dock-l'),r:$('dock-r')})[sl.value].appendChild(g);tbRecord();}saveWin();requestAnimationFrame(()=>{presPlace();resize();});});
+  $('win-arr').onclick=()=>tbArrange(!arr);
+  $('win-def').onclick=()=>{WIN=WIN_DEF();saveWin();tbArrange(false);LAY.mode='both';LAY.r=.5;applyLayout();winApply();renderWinMenu();msg('Janelas e barras na arrumação padrão.');};}
+function toggleWinMenu(on){const m=$('win-menu');if(on==null)on=m.hidden;m.hidden=!on;if(on)renderWinMenu();}
+function bindWin(){tbInit();tbBindDnD();bindPres();$('win-btn').onclick=e=>{e.stopPropagation();toggleWinMenu();};
+  document.addEventListener('pointerdown',e=>{if(!$('win-menu').hidden&&!(e.target.closest&&e.target.closest('#win-wrap')))toggleWinMenu(false);});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('tb-arr'))tbArrange(false);});
+  addEventListener('resize',()=>{winApply();});winApply();}
 function toggleExp(on){const m=$('exp-menu');m.hidden=!on;if(on)setTimeout(()=>m.querySelector('button').focus(),0);}
 $('f-exp').onclick=e=>{e.stopPropagation();toggleExp($('exp-menu').hidden);};
 document.addEventListener('pointerdown',e=>{if(!$('exp-menu').hidden&&!e.target.closest('.menu'))toggleExp(false);});
@@ -4980,11 +5122,12 @@ const IC={
   undo:'<path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>',
   new:'<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="M12 12v6M9 15h6"/>'
 };
+IC.win=IC.win||'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 9v11"/>';
 document.querySelectorAll('[data-ic]').forEach(b=>{b.setAttribute('aria-label',b.dataset.tip.split(' · ')[0]);
   b.innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true">${IC[b.dataset.ic]||''}</svg>`+(b.classList.contains('wide')?'<svg class="car" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5 5 6.5 8 3.5"/></svg>':'');});
 
 // ================= início =================
-bindPlaneBar();syncTrackBtns();renderCutTabs();bindLayout();
+bindPlaneBar();syncTrackBtns();renderCutTabs();bindLayout();bindLib();bindWin();
 $('pname').value=S.name||'';
 addEventListener('resize',resize);
 renderMats();resize();VIEWS.top.init=true;fit2d();changed();fit3d();clearTimeout(recT);dirty=false;
@@ -5016,7 +5159,7 @@ async function showStart(){if(!(DESK&&DESK.recentList)){msg('A tela de início �
 function bindStart(){const st=$('start');if(!st||st.dataset.b)return;st.dataset.b=1;
   $('st-x').onclick=hideStart;st.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('dlg').hidden){e.stopPropagation();hideStart();}});
   $('st-open').onclick=async()=>{if(!(await guardDirty('abrir outro projeto')))return;try{const f=await DESK.openProject();if(f){hideStart();await openProjectText(f.name,f.text,true);}}catch(e){msg('Erro ao abrir: '+e.message,8000);}};
-  $('st-new').onclick=async()=>{const had=S.pieces.length;if(had){await newProject();if(S.pieces.length)return;}hideStart();};
+  $('st-new').onclick=async()=>{if(!(await guardDirty('começar um desenho novo')))return;hideStart();dirty=false;await newProject();};
   $('st-vg').onclick=()=>{ST.view='grid';try{localStorage.setItem('ecocad-stv','grid');}catch(e){}stRender();};
   $('st-vl').onclick=()=>{ST.view='rows';try{localStorage.setItem('ecocad-stv','rows');}catch(e){}stRender();};
   $('st-sort').onchange=e=>{ST.sort=e.target.value;try{localStorage.setItem('ecocad-sts',ST.sort);}catch(er){}stRender();};
