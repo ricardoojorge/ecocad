@@ -391,6 +391,7 @@ td.n{text-align:right;font-family:var(--font-num)}
       <code>NOVO</code><span>Desenho novo: pergunta se quer salvar o atual e pede os dados do projeto</span>
       <code>DADOS</code><span>Dados do projeto (cliente, obra, projetista, revisão)</span>
       <code>INICIO</code><span>Tela de início com os projetos recentes (programa do Windows)</span>
+      <code>USUARIO</code><span>Nome do projetista deste computador (entra sozinho nos projetos)</span>
       <code>JANELAS</code><span>Mostrar/ocultar painéis e barras; barras em cima, à esquerda ou à direita</span>
       <code>RM / RC</code><span>Mover / Calibrar referência</span>
     </div>
@@ -450,7 +451,7 @@ td.n{text-align:right;font-family:var(--font-num)}
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script>
 // versão do EcoCAD (muda a cada atualização publicada)
-const APP_VER='2026.12.09-3';
+const APP_VER='2026.12.09-4';
 // ================= dados =================
 // Cada peça pertence a uma vista: top (planta), front (frontal, plano XZ) ou side (lateral, plano YZ).
 // Coordenadas da peça (x1,y1,x2,y2) são as do desenho 2D da sua vista (y da tela para baixo).
@@ -711,7 +712,7 @@ const ALIAS={lay:'layers',layer:'layers',layers:'layers',camadas:'layers',cal:'g
   ar:'array',array:'array',o:'offset',offset:'offset',tr:'trim',trim:'trim',ex:'extend',extend:'extend',
   f:'fillet',fillet:'fillet',ma:'matchprop',matchprop:'matchprop',di:'dist',dist:'dist',
   en:'fit',encaixe:'fit',e:'erase',erase:'erase',u:'undo',undo:'undo',z:'zoom',zoom:'zoom',
-  matrizes:'groups',tm:'groups',matriz:'groups',religar:'relink',vincular:'relink',rel:'relink',pd:'distsheet',distribuicao:'distsheet',prancha1:'distsheet',novo:'newp',new:'newp',inicio:'start',start:'start',recentes:'start',dados:'pinfo',projeto:'pinfo',janelas:'janelas',janela:'janelas',imp:'import',import:'import',exp:'export',export:'export',save:'save',qsave:'save',open:'open',
+  matrizes:'groups',tm:'groups',matriz:'groups',religar:'relink',vincular:'relink',rel:'relink',pd:'distsheet',distribuicao:'distsheet',prancha1:'distsheet',novo:'newp',new:'newp',inicio:'start',start:'start',recentes:'start',dados:'pinfo',projeto:'pinfo',janelas:'janelas',janela:'janelas',usuario:'usuario',login:'usuario',projetista:'usuario',imp:'import',import:'import',exp:'export',export:'export',save:'save',qsave:'save',open:'open',
   iso:'isolate',isolar:'isolate',oc:'hide',ocultar:'hide',hide:'hide',mt:'showall',mostrar:'showall',unhide:'showall',unisolate:'showall',pp:'prodsheet',prancha:'prodsheet',em:'splice',emenda:'splice',br:'splice',ea:'autosplice',emendas:'autosplice',j:'weld',join:'weld',sd:'weld',soldar:'weld',rec:'rect',rectang:'rect',rect:'rect',cn:'plate',conector:'plate',g:'group',group:'group',xl:'grid',xline:'grid',grade:'grid',sc:'scale',scale:'scale',rm:'refmove',refmove:'refmove',rc:'refcal',refcal:'refcal',
   pla:'v-top',planta:'v-top',fr:'v-front',frontal:'v-front',la:'v-side',lateral:'v-side'};
 // comandos de cota do AutoCAD também no modelo (mesmos da prancha)
@@ -821,6 +822,7 @@ function run(name){
   if(name==='start'){cmd=null;showStart();return;}
   if(name==='pinfo'){cmd=null;editProjectInfo();return;}
   if(name==='janelas'){cmd=null;toggleWinMenu(true);return;}
+  if(name==='usuario'){cmd=null;askUser(false);return;}
   if(name==='open'){cmd=null;(async()=>{if(!DESK){openPicker('.json,.ecocad');return;}if(!(await guardDirty('abrir outro projeto')))return;const f=await DESK.openProject();if(f)await openProjectText(f.name,f.text,true);})().catch(e=>msg('Erro ao abrir: '+((e&&e.message)||e),8000));return;}
   if(name==='showall'){finish(false);const had=hiddenIds.size||isoIds;hiddenIds.clear();isoIds=null;planeSig='';refresh();msg(had?'Tudo visível de novo.':'Nada estava oculto.');return;}
   finish(false);
@@ -3086,7 +3088,21 @@ function makeZip(files){
 }
 
 // ---- projeto ----
-function projectJSON(){return JSON.stringify({app:'EcoCAD 3D',formato:1,salvoEm:new Date().toISOString(),...S,name:S.name||'',groups:S.groups||{},cuts:S.cuts||[]});}
+// usuário deste computador (projetista): fica guardado no computador e vai sozinho para os projetos
+let USER=null;try{USER=JSON.parse(localStorage.getItem('ecocad-user')||'null');}catch(e){}
+const userName=()=>USER&&USER.nome?USER.nome:'';
+const userProj=()=>USER&&USER.nome?(USER.nome+(USER.reg?' · '+USER.reg:'')):'';
+async function askUser(first){const u=USER||{};
+  const f=await ask(first?'Quem é o projetista deste computador?':'Usuário deste computador',`<p>${first?'Informe uma vez só: o nome entra sozinho como <b>projetista</b> nos projetos novos e fica registrado em cada projeto que você salvar.':'Nome que entra como projetista nos projetos novos e fica registrado nos projetos salvos neste computador.'}</p>
+    <label class="drow"><span>Nome</span><input name="nome" value="${esc(u.nome||'')}" placeholder="Ex.: Ricardo Jorge Farias" required></label>
+    <label class="drow"><span>Registro (CREA / CAU, opcional)</span><input name="reg" value="${esc(u.reg||'')}" placeholder="Ex.: CREA-PR 000000/D"></label>
+    <label class="dopt"><input type="checkbox" name="reg2" value="1" ${u.regCar?'checked':''}><span>Mostrar o registro junto do nome no carimbo</span></label>`,'Salvar');
+  if(!f||!String(f.nome||'').trim())return null;USER={nome:String(f.nome).trim(),reg:String(f.reg||'').trim(),regCar:!!f.reg2};try{localStorage.setItem('ecocad-user',JSON.stringify(USER));}catch(e){}
+  if(S.sheet&&!S.sheet.proj&&!S.pieces.length){S.sheet.proj=userCar();}msg('Usuário: '+USER.nome+'.',5000);return USER;}
+const userCar=()=>USER&&USER.nome?(USER.regCar&&USER.reg?USER.nome+' · '+USER.reg:USER.nome):'';
+async function ensureUser(){if(USER&&USER.nome)return;await askUser(true);}
+function projectJSON(){if(USER&&USER.nome){const now=new Date().toISOString();if(!S.autor)S.autor={nome:USER.nome,reg:USER.reg||'',em:now};S.editado={nome:USER.nome,reg:USER.reg||'',em:now};S.sheet=S.sheet||{};if(!S.sheet.proj)S.sheet.proj=userCar();}
+  return JSON.stringify({app:'EcoCAD 3D',formato:1,salvoEm:new Date().toISOString(),...S,name:S.name||'',groups:S.groups||{},cuts:S.cuts||[]});}
 async function saveProject(saveAs){const ok=await offer(fileBase()+(DESK?'.ecocad':'.ecocad.json'),projectJSON(),{project:true,saveAs:!!saveAs});if(ok&&!DESK)clearRecovery();if(ok&&DESK)pushThumb();return ok;}
 // Salvar / Não salvar / Cancelar
 function askSave(title,body){return new Promise(res=>{const act=document.querySelector('#dlg .dlg-act'),b=document.createElement('button');b.type='button';b.className='pbtn';b.textContent='Não salvar';act.insertBefore(b,$('dlg-ok'));
@@ -3095,9 +3111,9 @@ function askSave(title,body){return new Promise(res=>{const act=document.querySe
 async function guardDirty(acao){if(!dirty||!S.pieces.length)return true;const r=await askSave('Salvar alterações?',`<p>O desenho <b>${esc(S.name||'sem nome')}</b> tem alterações que não foram salvas. Salvar antes de ${acao}?</p>`);
   if(r==='cancelar')return false;if(r==='salvar')return !!(await saveProject());return true;}
 async function newProject(){if(!(await guardDirty('começar um desenho novo')))return;const mats=S.mats,keep=Object.fromEntries(LIB_KEYS.map(k=>[k,S[k]]));
-  loadProject({mats,pieces:[],mat:S.mat,nid:1,name:'',...keep});clearRecovery();if(DESK&&DESK.newProject)DESK.newProject().catch(()=>{});
+  loadProject({mats,pieces:[],mat:S.mat,nid:1,name:'',...keep,autor:null,editado:null});clearRecovery();if(DESK&&DESK.newProject)DESK.newProject().catch(()=>{});
   const r=await askSheetInfo('proj','Começar',{title:'Novo projeto',intro:'Preencha os dados do projeto novo.',fresh:true,nome:true});
-  if(!r){S.sheet={emp:(keep.sheet||{}).emp,proj:(keep.sheet||{}).proj,notes:(keep.sheet||{}).notes,logo:(keep.sheet||{}).logo};}
+  if(!r){S.sheet={emp:(keep.sheet||{}).emp,proj:userCar()||(keep.sheet||{}).proj,notes:(keep.sheet||{}).notes,logo:(keep.sheet||{}).logo};}
   clearTimeout(recT);dirty=false;msg(r?`Projeto novo: ${S.name||'sem nome'}. Os dados vão para o carimbo das pranchas (comando DADOS muda depois).`:'Desenho novo. Os dados do projeto podem ser preenchidos depois com o comando DADOS.',7000);}
 async function openProjectText(name,text,ok){const o=JSON.parse(text);if(!ok&&!(await guardDirty('abrir '+name)))return false;openedFile=true;loadProject(o);clearRecovery();if(typeof hideStart==='function')hideStart();msg(`Projeto ${name} aberto.`,5000);if(DESK)setTimeout(pushThumb,1500);return true;}
 if(DESK&&DESK.onOpenFile)DESK.onOpenFile(f=>{openProjectText(f.name,f.text).catch(e=>msg('Erro ao abrir: '+e.message,8000));});
@@ -3383,8 +3399,10 @@ async function importIFC(txt,name){
 // ================= PRANCHAS DE PRODUÇÃO (A4, sem escala, uma por tesoura matriz) =================
 const SHEET_NOTES_DEF='MADEIRA: PINUS / EUCALIPTO - TRATADO\nCLASSE DE RESISTÊNCIA: C25 OU SUPERIOR\nCLASSE DE UMIDADE: CLASSE 2 - ATÉ 18%';
 async function askSheetInfo(kind,btn,opt){opt=opt||{};
-  const sh0=S.sheet||{},today=new Date().toLocaleDateString('pt-BR'),sh=opt.fresh?{emp:sh0.emp,proj:sh0.proj,notes:sh0.notes,logo:sh0.logo}:sh0;
-  const f=await ask(opt.title||(kind==='dist'?'Prancha 01 · Distribuição de estruturas':'Pranchas de produção'),`<p>${opt.intro||(kind==='dist'?'Folha A3 em pé com a planta de distribuição, o corte da 1ª linha de corte (CORTE) e os quantitativos.':`Uma folha A4 por tesoura matriz (${Object.keys(S.groups||{}).length}).`)} Estes dados vão no carimbo e ficam salvos no projeto.</p>${kind==='dist'?`<label class="drow"><span>Folha</span><input name="folha" value="${esc(sh.folha||'01')}"></label>`:''}
+  const sh0=S.sheet||{},today=new Date().toLocaleDateString('pt-BR'),sh=opt.fresh?{emp:sh0.emp,proj:userCar()||sh0.proj,notes:sh0.notes,logo:sh0.logo}:{...sh0,proj:sh0.proj||userCar()};
+  const fd=t=>{try{return new Date(t).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'});}catch(e){return'';}};
+  const who=!opt.fresh&&(S.autor||S.editado)?`<p class="hint">${S.autor?`Criado por <b>${esc(S.autor.nome)}</b>${S.autor.em?' em '+fd(S.autor.em):''}`:''}${S.autor&&S.editado?' · ':''}${S.editado?`última alteração salva por <b>${esc(S.editado.nome)}</b>${S.editado.em?' em '+fd(S.editado.em):''}`:''}</p>`:'';
+  const f=await ask(opt.title||(kind==='dist'?'Prancha 01 · Distribuição de estruturas':'Pranchas de produção'),`<p>${opt.intro||(kind==='dist'?'Folha A3 em pé com a planta de distribuição, o corte da 1ª linha de corte (CORTE) e os quantitativos.':`Uma folha A4 por tesoura matriz (${Object.keys(S.groups||{}).length}).`)} Estes dados vão no carimbo e ficam salvos no projeto.</p>${who}${kind==='dist'?`<label class="drow"><span>Folha</span><input name="folha" value="${esc(sh.folha||'01')}"></label>`:''}
     ${opt.nome?`<label class="drow"><span>Nome do projeto (arquivo)</span><input name="nome" value="${esc(opt.fresh?'':S.name||'')}" placeholder="igual à obra"></label>`:''}
     <label class="drow"><span>Empresa</span><input name="emp" value="${esc(sh.emp??'ECO-TETO MADEIRAS E ESTRUTURAS')}"></label>
     <label class="drow"><span>Cliente</span><input name="cli" value="${esc(sh.cli||'')}"></label>
@@ -4966,11 +4984,13 @@ async function openSettings(){
   const body=`<div class="refbox">
     <div class="drow"><span>Versão do EcoCAD</span><b style="font-family:var(--font-num)">${APP_VER}</b></div>
     <div class="drow"><span>Rodando em</span><span>${esc(where)}</span></div>
+    <div class="drow"><span>Usuário (projetista)</span><span>${esc(userName()||'não informado')} <button type="button" class="pbtn" id="cfg-user" style="padding:1px 8px;margin-left:4px">Alterar</button></span></div>
     ${info&&info.url?`<div class="drow"><span>Atualizações de</span><span style="font-family:var(--font-num);font-size:11.5px;word-break:break-all">${esc(info.url)}</span></div>`:''}
     ${shellUpd==='pronto'?`<p><b>Há uma versão nova do programa instalado</b> (${esc(info.shellNext||'')}). Ela é instalada ao fechar o EcoCAD, ou agora pelo botão abaixo.</p>`:''}
     <div class="refact"><button type="button" class="pbtn" id="cfg-upd">Buscar atualização agora</button>${shellUpd==='pronto'?'<button type="button" class="pbtn" id="cfg-shell">Reiniciar e instalar programa</button>':''}</div>
     <p class="hint" id="cfg-st">O desenho atual fica guardado; a página recarrega com a versão nova.</p></div>`;
   const p=ask('Configurações',body,'Fechar');
+  setTimeout(()=>{const cu=$('cfg-user');if(cu)cu.onclick=()=>{$('dlg-no').click();setTimeout(()=>askUser(false),60);};},0);
   setTimeout(()=>{const st=$('cfg-st'),b=$('cfg-upd');if(!b)return;
     b.onclick=async()=>{save();b.disabled=true;st.textContent='Buscando…';
       try{
@@ -5172,7 +5192,7 @@ function projThumb(){try{if(!S.pieces.length)return null;renderer.render(scene,c
 function pushThumb(){if(!(DESK&&DESK.recentThumb))return;const u=projThumb();if(u)DESK.recentThumb(u).catch(()=>{});}
 // ao abrir o programa em branco: tela de início
 async function showRecents(){if(!(DESK&&DESK.recentList)||openedFile||S.pieces.length)return;await showStart();}
-setTimeout(()=>checkRecovery().catch(()=>{}).then(()=>showRecents()).catch(()=>{}),700);renderLTabs();
+setTimeout(()=>checkRecovery().catch(()=>{}).then(()=>ensureUser()).catch(()=>{}).then(()=>showRecents()).catch(()=>{}),700);renderLTabs();
 // fechar: grava a recuperação na hora; no navegador o próprio navegador pergunta se quer sair
 addEventListener('beforeunload',e=>{if(!dirty||!S.pieces.length)return;if(!(DESK&&DESK.tempSave))writeRecovery();if(!DESK){e.preventDefault();e.returnValue='';}});
 // programa do computador: o X da janela pergunta se quer salvar
