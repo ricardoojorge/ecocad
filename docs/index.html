@@ -244,9 +244,11 @@ td.n{text-align:right;font-family:var(--font-num)}
     <input id="pname" class="pname" placeholder="Nome do projeto" aria-label="Nome do projeto">
     <button class="btn ib" id="f-open" data-ic="open" data-tip="Abrir projeto · Ctrl+O"></button>
     <button class="btn ib" id="f-save" data-ic="save" data-tip="Salvar projeto · Ctrl+S"></button>
+    <button class="btn ib" id="f-saveas" data-ic="saveas" data-tip="Salvar como… (outro nome ou pasta) · Ctrl+Shift+S"></button>
     <button class="btn ib" id="f-imp" data-ic="import" data-tip="Importar DXF, IFC, PDF ou imagem · IMP"></button>
     <div class="menu"><button class="btn ib wide" id="f-exp" data-ic="export" data-tip="Exportar · EXP" aria-haspopup="true"></button>
       <div class="menu-list" id="exp-menu" hidden>
+        <button data-exp="saveas"><b>Salvar como…</b><small>Salva o projeto com outro nome ou em outra pasta · Ctrl+Shift+S</small></button>
         <button data-exp="json"><b>Projeto EcoCAD (.json)</b><small>Arquivo para abrir e continuar aqui</small></button>
         <hr>
         <button data-exp="dxf3d"><b>DXF 3D · AutoCAD</b><small>Modelo 3D, um layer por peça (.zip com .dxf)</small></button>
@@ -388,6 +390,7 @@ td.n{text-align:right;font-family:var(--font-num)}
       <code>PLA / FR / LA</code><span>Vista Planta / Frontal / Lateral</span>
       <code>IMP / EXP</code><span>Importar / Exportar</span>
       <code>Ctrl+S / Ctrl+Shift+S / Ctrl+O</code><span>Salvar / Salvar como / Abrir projeto</span>
+      <code>SALVARCOMO</code><span>Salvar como… com outro nome ou em outra pasta (Ctrl+Shift+S)</span>
       <code>NOVO</code><span>Desenho novo: pergunta se quer salvar o atual e pede os dados do projeto</span>
       <code>DADOS</code><span>Dados do projeto (cliente, obra, responsável técnico, desenhista, revisão)</span>
       <code>INICIO</code><span>Tela de início com os projetos recentes (programa do Windows)</span>
@@ -451,7 +454,7 @@ td.n{text-align:right;font-family:var(--font-num)}
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script>
 // versão do EcoCAD (muda a cada atualização publicada)
-const APP_VER='2026.12.09-5';
+const APP_VER='2026.12.10-1';
 // ================= dados =================
 // Cada peça pertence a uma vista: top (planta), front (frontal, plano XZ) ou side (lateral, plano YZ).
 // Coordenadas da peça (x1,y1,x2,y2) são as do desenho 2D da sua vista (y da tela para baixo).
@@ -712,7 +715,7 @@ const ALIAS={lay:'layers',layer:'layers',layers:'layers',camadas:'layers',cal:'g
   ar:'array',array:'array',o:'offset',offset:'offset',tr:'trim',trim:'trim',ex:'extend',extend:'extend',
   f:'fillet',fillet:'fillet',ma:'matchprop',matchprop:'matchprop',di:'dist',dist:'dist',
   en:'fit',encaixe:'fit',e:'erase',erase:'erase',u:'undo',undo:'undo',z:'zoom',zoom:'zoom',
-  matrizes:'groups',tm:'groups',matriz:'groups',religar:'relink',vincular:'relink',rel:'relink',pd:'distsheet',distribuicao:'distsheet',prancha1:'distsheet',novo:'newp',new:'newp',inicio:'start',start:'start',recentes:'start',dados:'pinfo',projeto:'pinfo',janelas:'janelas',janela:'janelas',usuario:'usuario',login:'usuario',desenhista:'usuario',imp:'import',import:'import',exp:'export',export:'export',save:'save',qsave:'save',open:'open',
+  matrizes:'groups',tm:'groups',matriz:'groups',religar:'relink',vincular:'relink',rel:'relink',pd:'distsheet',distribuicao:'distsheet',prancha1:'distsheet',novo:'newp',new:'newp',inicio:'start',start:'start',recentes:'start',dados:'pinfo',projeto:'pinfo',janelas:'janelas',janela:'janelas',usuario:'usuario',login:'usuario',desenhista:'usuario',imp:'import',import:'import',exp:'export',export:'export',save:'save',qsave:'save',saveas:'saveas',salvarcomo:'saveas',open:'open',
   iso:'isolate',isolar:'isolate',oc:'hide',ocultar:'hide',hide:'hide',mt:'showall',mostrar:'showall',unhide:'showall',unisolate:'showall',pp:'prodsheet',prancha:'prodsheet',em:'splice',emenda:'splice',br:'splice',ea:'autosplice',emendas:'autosplice',j:'weld',join:'weld',sd:'weld',soldar:'weld',rec:'rect',rectang:'rect',rect:'rect',cn:'plate',conector:'plate',g:'group',group:'group',xl:'grid',xline:'grid',grade:'grid',sc:'scale',scale:'scale',rm:'refmove',refmove:'refmove',rc:'refcal',refcal:'refcal',
   pla:'v-top',planta:'v-top',fr:'v-front',frontal:'v-front',la:'v-side',lateral:'v-side'};
 // comandos de cota do AutoCAD também no modelo (mesmos da prancha)
@@ -818,6 +821,7 @@ function run(name){
   if(name==='groups'){finish(false);manageGroups();return;}
   if(name==='export'){toggleExp(true);return;}
   if(name==='save'){saveProject();return;}
+  if(name==='saveas'){cmd=null;saveProject(true);return;}
   if(name==='newp'){cmd=null;newProject();return;}
   if(name==='start'){cmd=null;showStart();return;}
   if(name==='pinfo'){cmd=null;editProjectInfo();return;}
@@ -5082,7 +5086,7 @@ function toggleExp(on){const m=$('exp-menu');m.hidden=!on;if(on)setTimeout(()=>m
 $('f-exp').onclick=e=>{e.stopPropagation();toggleExp($('exp-menu').hidden);};
 document.addEventListener('pointerdown',e=>{if(!$('exp-menu').hidden&&!e.target.closest('.menu'))toggleExp(false);});
 $('f-open').onclick=()=>run('open');
-$('f-save').onclick=()=>saveProject();
+$('f-save').onclick=()=>saveProject();$('f-saveas').onclick=()=>saveProject(true);
 $('f-cfg').onclick=()=>openSettings();
 $('f-imp').onclick=()=>openPicker(IMPORT_ACCEPT);
 $('pname').oninput=e=>{S.name=e.target.value;save();};
@@ -5091,6 +5095,7 @@ async function doExport(kind){
   toggleExp(false);const b=fileBase();
   if(kind!=='json'&&!S.pieces.length){msg('Não há peças para exportar.');return;}
   try{
+    if(kind==='saveas')return await saveProject(true);
     if(kind==='json')return await saveProject();
     if(kind==='dxf3d')return await(DESK?offer(b+'-3d.dxf',exportDXF3D()):offer(b+'-dxf-3d.zip',makeZip([{name:b+'-3d.dxf',data:exportDXF3D()}])));
     if(kind==='dxf2d')return await(DESK?offer(b+'-vistas.dxf',exportDXF2D()):offer(b+'-dxf-vistas.zip',makeZip([{name:b+'-vistas.dxf',data:exportDXF2D()}])));
@@ -5108,6 +5113,7 @@ async function doExport(kind){
 const IC={
   open:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
   save:'<path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M8 3v5h7V3"/><path d="M7 21v-7h10v7"/>',
+  saveas:'<path d="M12 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l3 3v4"/><path d="M8 3v5h7V3"/><path d="M7 21v-6h6"/><path d="m20.5 13.5-6 6L12 20l.5-2.5 6-6z"/>',
   import:'<path d="M12 3v11"/><path d="M7.5 9.5 12 14l4.5-4.5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>',
   export:'<path d="M12 14V3"/><path d="M7.5 7.5 12 3l4.5 4.5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>',
   line:'<path d="M3.5 16.5 16.5 3.5l4 4-13 13z"/><path d="M8 13.5l5-5"/>',
