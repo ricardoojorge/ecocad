@@ -455,7 +455,7 @@ td.n{text-align:right;font-family:var(--font-num)}
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script>
 // versão do EcoCAD (muda a cada atualização publicada)
-const APP_VER='2026.12.10-2';
+const APP_VER='2026.12.10-3';
 // ================= dados =================
 // Cada peça pertence a uma vista: top (planta), front (frontal, plano XZ) ou side (lateral, plano YZ).
 // Coordenadas da peça (x1,y1,x2,y2) são as do desenho 2D da sua vista (y da tela para baixo).
@@ -4189,7 +4189,7 @@ function blockXf(L,id,box){const t=(L.blocks||{})[id]||{},cx=(box.x0+box.x1)/2,c
     Pi:(X,Y)=>{const a=X-cx-dx,b=Y-cy-dy;return[cx+(a*c-b*sn)/s,cy+(a*sn+b*c)/s];}};}
 // reproduz o desenho gravado num alvo (jsPDF ou tela) com os ajustes de cada bloco
 function replaySheet(rec,L,tg,boxes,skipHidden=true){let lw=.2,fs=16;const X={};
-  rec.ops.forEach(o=>{const box=boxes[o.b];if(!X[o.b])X[o.b]=box?blockXf(L,o.b,box):{s:1,rot:0,hide:false,P:(x,y)=>[x,y]};const T=X[o.b];if(tg.cur)tg.cur(o);
+  rec.ops.forEach(o=>{const box=boxes[o.b];if(!X[o.b])X[o.b]=box?blockXf(L,o.b,box):{s:1,rot:0,hide:false,P:(x,y)=>[x,y]};const T=X[o.b];if(typeof tg.opMeta==='function')tg.opMeta(o);
     if(o.m==='setLineWidth'){lw=o.a[0];tg.setLineWidth(lw);return;}if(o.m==='setFontSize'){fs=o.a[0];tg.setFontSize(fs);return;}
     if(typeof tg[o.m]==='function'&&o.m.startsWith('set')){tg[o.m](...o.a);return;}
     if(skipHidden&&T.hide)return;
@@ -4286,7 +4286,7 @@ const ACI_T=(()=>{const t=[null,[255,0,0],[255,255,0],[0,255,0],[0,255,255],[0,0
 function aciOf(c){if(!c)return 7;const[r,g,b]=c;if(r<70&&g<70&&b<70)return 7;let best=7,bd=1e9;for(let n=1;n<256;n++){if(n===7)continue;const q=ACI_T[n];const d=(q[0]-r)**2*.3+(q[1]-g)**2*.59+(q[2]-b)**2*.11;if(d<bd){bd=d;best=n;}}return best;}
 const dxfTxt=t=>String(t).replace(/[^\x20-\x7e]/g,ch=>'\\U+'+ch.codePointAt(0).toString(16).toUpperCase().padStart(4,'0'));
 class SheetDXF{constructor(W,H){this.W=W;this.H=H;this.E=[];this.dc=[0,0,0];this.fc=[255,255,255];this.tc=[0,0,0];this.dash=[];this.fs=16;this.font='normal';this.o=null;this.lts=new Map();this.lays=new Set(['0']);this.imgs=0;}
-  cur(o){this.o=o;}
+  opMeta(o){this.o=o;}
   col(a){if(a.length===1&&typeof a[0]==='string'){const h=a[0].replace('#','');return[0,2,4].map(i=>parseInt(h.slice(i,i+2),16)||0);}return a.length===1?[a[0],a[0],a[0]]:[a[0],a[1],a[2]];}
   setDrawColor(...a){this.dc=this.col(a);}setFillColor(...a){this.fc=this.col(a);}setTextColor(...a){this.tc=this.col(a);}setLineWidth(){}setLineDashPattern(d){this.dash=(d||[]).filter(v=>v>0);}setLineJoin(){return this;}
   setFont(f,st){this.font=st||'normal';}setFontSize(n){this.fs=n;}getTextWidth(t){return String(t).length*this.fs*.3528*.5;}
