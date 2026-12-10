@@ -259,7 +259,8 @@ td.n{text-align:right;font-family:var(--font-num)}
         <button data-exp="dist"><b>Pranchas A3 · jogo de folhas (PDF)</b><small>Todas as folhas ligadas do layout (galvanizados, estruturas, terças, telhas…) num PDF só</small></button>
         <button data-exp="prod"><b>Pranchas de produção · A4</b><small>Uma folha por tesoura matriz, com cotas, conectores e lista de peças</small></button>
         <hr>
-        <button data-exp="all"><b>Tudo em um .zip</b><small>Projeto, DXF 3D, DXF 2D, IFC e PDF</small></button>
+        <button data-exp="dxfsh"><b>Pranchas em DXF</b><small>Cada folha (jogo A3 e/ou produção A4) num .dxf em mm, para abrir no AutoCAD</small></button>
+        <button data-exp="all"><b>Tudo em um .zip</b><small>Escolha: projeto, DXF, IFC, PDFs e as pranchas em PDF e DXF</small></button>
       </div>
     </div>
     <button class="btn ib" id="f-cfg" data-ic="gear" data-tip="Configurações e atualização"></button>
@@ -454,7 +455,7 @@ td.n{text-align:right;font-family:var(--font-num)}
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script>
 // versão do EcoCAD (muda a cada atualização publicada)
-const APP_VER='2026.12.10-1';
+const APP_VER='2026.12.10-2';
 // ================= dados =================
 // Cada peça pertence a uma vista: top (planta), front (frontal, plano XZ) ou side (lateral, plano YZ).
 // Coordenadas da peça (x1,y1,x2,y2) são as do desenho 2D da sua vista (y da tela para baixo).
@@ -4188,7 +4189,7 @@ function blockXf(L,id,box){const t=(L.blocks||{})[id]||{},cx=(box.x0+box.x1)/2,c
     Pi:(X,Y)=>{const a=X-cx-dx,b=Y-cy-dy;return[cx+(a*c-b*sn)/s,cy+(a*sn+b*c)/s];}};}
 // reproduz o desenho gravado num alvo (jsPDF ou tela) com os ajustes de cada bloco
 function replaySheet(rec,L,tg,boxes,skipHidden=true){let lw=.2,fs=16;const X={};
-  rec.ops.forEach(o=>{const box=boxes[o.b];if(!X[o.b])X[o.b]=box?blockXf(L,o.b,box):{s:1,rot:0,hide:false,P:(x,y)=>[x,y]};const T=X[o.b];
+  rec.ops.forEach(o=>{const box=boxes[o.b];if(!X[o.b])X[o.b]=box?blockXf(L,o.b,box):{s:1,rot:0,hide:false,P:(x,y)=>[x,y]};const T=X[o.b];if(tg.cur)tg.cur(o);
     if(o.m==='setLineWidth'){lw=o.a[0];tg.setLineWidth(lw);return;}if(o.m==='setFontSize'){fs=o.a[0];tg.setFontSize(fs);return;}
     if(typeof tg[o.m]==='function'&&o.m.startsWith('set')){tg[o.m](...o.a);return;}
     if(skipHidden&&T.hide)return;
@@ -4275,6 +4276,86 @@ function bindSheetPanel(){const L=LAYOUT.L,f=curSheet(L),re=()=>{save();try{layo
   q('[data-sdel]').forEach(b=>b.onclick=e=>{e.preventDefault();if(L.sheets.length<2){msg('O jogo precisa de pelo menos uma folha.');return;}L.sheets=L.sheets.filter(y=>y.id!==b.dataset.sdel);L.udims=L.udims.filter(u=>u.sh!==b.dataset.sdel);if(!L.sheets.some(y=>y.id===L.cur))L.cur=L.sheets[0].id;re();});
   $('sh-add').onclick=()=>{const nf=newSheet($('sh-new').value);L.sheets.push(nf);L.cur=nf.id;re();lprompt();};}
 // PDF do jogo inteiro: uma página por folha ligada
+
+// ================= PRANCHA EM DXF: a folha gravada (igual ao PDF) vira um .dxf em milímetros, 1:1 com o papel =================
+const ACI_T=(()=>{const t=[null,[255,0,0],[255,255,0],[0,255,0],[0,255,255],[0,0,255],[255,0,255],[0,0,0],[128,128,128],[192,192,192]];
+  const hsv=(h,s,v)=>{const f=(n,k=(n+h/60)%6)=>v-v*s*Math.max(Math.min(k,4-k,1),0);return[f(5),f(3),f(1)].map(x=>Math.round(x*255));};
+  const SV=[[1,1],[1,.5],[.8,1],[.8,.5],[.6,1],[.6,.5],[.5,1],[.5,.5],[.3,1],[.3,.5]];
+  for(let n=10;n<250;n++){const h=(Math.floor(n/10)-1)*15,[v,sv]=SV[n%10];t[n]=hsv(h,sv,v);}
+  [51,91,132,173,214,255].forEach((g,i)=>t[250+i]=[g,g,g]);return t;})();
+function aciOf(c){if(!c)return 7;const[r,g,b]=c;if(r<70&&g<70&&b<70)return 7;let best=7,bd=1e9;for(let n=1;n<256;n++){if(n===7)continue;const q=ACI_T[n];const d=(q[0]-r)**2*.3+(q[1]-g)**2*.59+(q[2]-b)**2*.11;if(d<bd){bd=d;best=n;}}return best;}
+const dxfTxt=t=>String(t).replace(/[^\x20-\x7e]/g,ch=>'\\U+'+ch.codePointAt(0).toString(16).toUpperCase().padStart(4,'0'));
+class SheetDXF{constructor(W,H){this.W=W;this.H=H;this.E=[];this.dc=[0,0,0];this.fc=[255,255,255];this.tc=[0,0,0];this.dash=[];this.fs=16;this.font='normal';this.o=null;this.lts=new Map();this.lays=new Set(['0']);this.imgs=0;}
+  cur(o){this.o=o;}
+  col(a){if(a.length===1&&typeof a[0]==='string'){const h=a[0].replace('#','');return[0,2,4].map(i=>parseInt(h.slice(i,i+2),16)||0);}return a.length===1?[a[0],a[0],a[0]]:[a[0],a[1],a[2]];}
+  setDrawColor(...a){this.dc=this.col(a);}setFillColor(...a){this.fc=this.col(a);}setTextColor(...a){this.tc=this.col(a);}setLineWidth(){}setLineDashPattern(d){this.dash=(d||[]).filter(v=>v>0);}setLineJoin(){return this;}
+  setFont(f,st){this.font=st||'normal';}setFontSize(n){this.fs=n;}getTextWidth(t){return String(t).length*this.fs*.3528*.5;}
+  lay(kind){const o=this.o||{};let n;if(o.d)n='COTAS';else{const b=String(o.b||'prancha');n=/^pr:/.test(b)?'TESOURA':/^prn:/.test(b)?'TESOURA_NOME':/^vp:/.test(b)?'JANELA':b.replace(/^tab:/,'TABELA_').replace(/^tit:/,'TITULO_');if(kind==='fill')n+='_PREENCH';else if(kind==='text')n+='_TEXTO';}
+    n=n.normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9_\-]+/g,'_').toUpperCase().slice(0,31)||'PRANCHA';this.lays.add(n);return n;}
+  ltype(){if(!this.dash.length)return null;const k=this.dash.map(v=>+v.toFixed(2)).join(',');if(!this.lts.has(k))this.lts.set(k,'TRACO'+(this.lts.size+1));return this.lts.get(k);}
+  P(x,y){return[+x.toFixed(4),+(this.H-y).toFixed(4)];}
+  line(x1,y1,x2,y2){this.lines([[x2-x1,y2-y1]],x1,y1,[1,1],'D',false);}
+  rect(x,y,w,h,st){this.lines([[w,0],[0,h],[-w,0]],x,y,[1,1],st||'D',true);}
+  lines(d,x,y,sc,st,cl){const pts=[[x,y]];let cx=x,cy=y;d.forEach(([dx,dy])=>{cx+=dx;cy+=dy;pts.push([cx,cy]);});const E=this.E;
+    if(/F/.test(st||'')&&pts.length>=3&&!(this.fc[0]>244&&this.fc[1]>244&&this.fc[2]>244)){const Q=pts.slice();if(Math.hypot(Q[0][0]-Q[Q.length-1][0],Q[0][1]-Q[Q.length-1][1])<1e-6)Q.pop();
+      let tri=[];try{tri=Q.length===3?[[0,1,2]]:earClip(Q);}catch(e){tri=[];}const ly=this.lay('fill'),c=aciOf(this.fc);
+      tri.forEach(t=>{const a=this.P(...Q[t[0]]),b=this.P(...Q[t[1]]),q=this.P(...Q[t[2]]);E.push(0,'SOLID',8,ly,62,c,10,a[0],20,a[1],11,b[0],21,b[1],12,q[0],22,q[1],13,q[0],23,q[1]);});}
+    if(/D/.test(st||'')||!st){const ly=this.lay('line'),c=aciOf(this.dc),lt=this.ltype();
+      if(pts.length===2&&!cl){const a=this.P(...pts[0]),b=this.P(...pts[1]);E.push(0,'LINE',8,ly,62,c);if(lt)E.push(6,lt);E.push(10,a[0],20,a[1],11,b[0],21,b[1]);return;}
+      E.push(0,'POLYLINE',8,ly,62,c);if(lt)E.push(6,lt);E.push(66,1,70,cl?1:0);pts.forEach(q=>{const v=this.P(...q);E.push(0,'VERTEX',8,ly,10,v[0],20,v[1]);});E.push(0,'SEQEND',8,ly);}}
+  text(t,x,y,o={}){if(!String(t).trim())return;const v=this.P(x,y),h=+(this.fs*.3528*.716).toFixed(3);
+    this.E.push(0,'TEXT',8,this.lay('text'),62,aciOf(this.tc),10,v[0],20,v[1],40,h,1,dxfTxt(t));if(o.angle)this.E.push(50,+(+o.angle).toFixed(3));this.E.push(7,this.font==='bold'?'ARIAL_B':'ARIAL');}
+  addImage(){this.imgs++;}
+  out(){const L=[],w=(c,v)=>{L.push(String(c),String(v));};
+    w(0,'SECTION');w(2,'HEADER');w(9,'$ACADVER');w(1,'AC1009');w(9,'$INSBASE');w(10,0);w(20,0);w(30,0);w(9,'$EXTMIN');w(10,0);w(20,0);w(30,0);w(9,'$EXTMAX');w(10,this.W);w(20,this.H);w(30,0);w(9,'$LIMMIN');w(10,0);w(20,0);w(9,'$LIMMAX');w(10,this.W);w(20,this.H);w(9,'$DWGCODEPAGE');w(3,'ANSI_1252');w(0,'ENDSEC');
+    w(0,'SECTION');w(2,'TABLES');
+    w(0,'TABLE');w(2,'LTYPE');w(70,1+this.lts.size);w(0,'LTYPE');w(2,'CONTINUOUS');w(70,0);w(3,'Solid line');w(72,65);w(73,0);w(40,0);
+    this.lts.forEach((nm,k)=>{const d=k.split(',').map(Number),pat=d.length%2?d.concat(d):d,tot=pat.reduce((a,b)=>a+b,0);w(0,'LTYPE');w(2,nm);w(70,0);w(3,'Tracejado');w(72,65);w(73,pat.length);w(40,+tot.toFixed(4));pat.forEach((v,i)=>w(49,i%2?-v:v));});w(0,'ENDTAB');
+    w(0,'TABLE');w(2,'LAYER');w(70,this.lays.size);this.lays.forEach(n=>{w(0,'LAYER');w(2,n);w(70,0);w(62,7);w(6,'CONTINUOUS');});w(0,'ENDTAB');
+    w(0,'TABLE');w(2,'STYLE');w(70,3);[['STANDARD','arial.ttf'],['ARIAL','arial.ttf'],['ARIAL_B','arialbd.ttf']].forEach(([n,f])=>{w(0,'STYLE');w(2,n);w(70,0);w(40,0);w(41,1);w(50,0);w(71,0);w(42,2.5);w(3,f);w(4,'');});w(0,'ENDTAB');
+    w(0,'ENDSEC');w(0,'SECTION');w(2,'ENTITIES');for(let i=0;i<this.E.length;i+=2)w(this.E[i],this.E[i+1]);w(0,'ENDSEC');w(0,'EOF');return L.join('\r\n')+'\r\n';}}
+// folhas do jogo (todas as ligadas, só as A3 ou só as de produção), prontas para PDF/DXF; abre o layout se precisar
+async function sheetsFor(which){let opened=false;
+  if(!LAYOUT){if(!S.sheet)S.sheet={};openLayout('dist',S.sheet);opened=true;if(LAYOUT&&LAYOUT.sh&&LAYOUT.sh.logo)await new Promise(r=>setTimeout(r,300));}
+  if(!LAYOUT)return{L:null,fs:[],opened};const L=LAYOUT.L;
+  const fs=L.sheets.filter(f=>f.on&&(!isProdSheet(f)||(S.groups||{})[f.gid])&&(which==='all'||(which==='prod')===isProdSheet(f)));return{L,fs,opened};}
+function sheetRecOf(L,f){const rec=new SheetRec();rec._ip=LAYOUT.ip;sheetRender(rec,L,f,LAYOUT.sh);return rec;}
+function sheetDXF(L,f){const rec=sheetRecOf(L,f),pg=sheetPage(L,f),t=new SheetDXF(pg.W,pg.H);replaySheet(rec,L,t,recBoxes(rec));return{text:t.out(),imgs:t.imgs};}
+async function sheetsPDF(L,fs){const p0=sheetPage(L,fs[0]),jsPDF=await getJsPDF(),doc=new jsPDF({orientation:p0.o,unit:'mm',format:p0.fmt});doc.setLineJoin&&doc.setLineJoin('round');
+  fs.forEach((f,i)=>{const rec=sheetRecOf(L,f),pg=sheetPage(L,f);if(i)doc.addPage(pg.fmt,pg.o);replaySheet(rec,L,doc,recBoxes(rec));});return doc.output('blob');}
+const sheetFileName=(L,f)=>{const no=String(L.sheets.filter(x=>x.on).indexOf(f)+1).padStart(2,'0');return(no+'-'+(isProdSheet(f)?'producao-':'')+String(f.nome||'folha')).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9_\-]+/g,'-').replace(/-+/g,'-').replace(/^-|-$/g,'').slice(0,60);};
+function sheetsDXFFiles(L,fs,dir){let imgs=0;const out=fs.map(f=>{const r=sheetDXF(L,f);imgs+=r.imgs;return{name:(dir?dir+'/':'')+sheetFileName(L,f)+'.dxf',data:r.text};});return{files:out,imgs};}
+async function exportSheetsDXF(){
+  const f=await ask('Pranchas em DXF',`<p>Cada folha vira um arquivo .dxf em milímetros, no tamanho do papel (1:1), com layers por parte da folha (COTAS, CARIMBO, TABELA…).</p>
+    <label class="dopt"><input type="radio" name="w" value="all" checked><span><b>Todas as folhas ligadas</b> (jogo A3 e produção A4)</span></label>
+    <label class="dopt"><input type="radio" name="w" value="prod"><span><b>Só as pranchas de produção</b> (uma por tesoura)</span></label>
+    <label class="dopt"><input type="radio" name="w" value="dist"><span><b>Só o jogo A3</b> (galvanizados, estruturas, terças, telhas…)</span></label>`,'Exportar');
+  if(!f)return;msg('Gerando os DXF…',15000);const{L,fs,opened}=await sheetsFor(f.w);
+  try{if(!fs.length){msg('Nenhuma folha ligada desse tipo.',7000);return;}const{files,imgs}=sheetsDXFFiles(L,fs,'');
+    await offer(fileBase()+'-pranchas-dxf.zip',makeZip(files));msg(`${files.length} prancha(s) em DXF.${imgs?' Imagens (logo, vista 3D) não vão no DXF.':''}`,8000);}
+  finally{if(opened)closeLayout();}}
+async function exportAllZip(){const b=fileBase(),hasTr=prodGroups().length>0;let PRE=null;try{PRE=JSON.parse(localStorage.getItem('ecocad-allzip')||'null');}catch(e){}
+  const opt=(k,lb,sm,on=true)=>`<label class="dopt"><input type="checkbox" name="${k}" value="1" ${on&&(!PRE||PRE.includes(k))?'checked':''}><span><b>${lb}</b>${sm?` <small class="hint">${sm}</small>`:''}</span></label>`;
+  const f=await ask('Tudo em um .zip',`<p>Escolha o que vai no pacote:</p>
+    ${opt('json','Projeto EcoCAD')}${opt('dxf3d','DXF 3D','modelo')}${opt('dxf2d','DXF 2D','planta, frontal e lateral')}${opt('ifc','IFC','BIM')}${opt('pdf','PDF das vistas','prancha A3 com perspectiva e lista de corte')}
+    <h4 style="margin:8px 0 2px">Pranchas</h4>
+    ${opt('shpdf','PDF do jogo de pranchas A3')}${opt('prpdf','PDF das pranchas de produção',hasTr?'':'não há tesoura matriz',hasTr)}
+    ${opt('shdxf','DXF do jogo de pranchas A3','um .dxf por folha')}${opt('prdxf','DXF das pranchas de produção',hasTr?'um .dxf por tesoura':'não há tesoura matriz',hasTr)}`,'Gerar .zip');
+  if(!f)return;try{localStorage.setItem('ecocad-allzip',JSON.stringify(Object.keys(f).filter(k=>f[k])));}catch(e){}msg('Gerando arquivos…',20000);const files=[],skip=[];
+  if(f.json)files.push({name:b+'.ecocad.json',data:projectJSON()});
+  if(f.dxf3d)files.push({name:b+'-3d.dxf',data:exportDXF3D()});
+  if(f.dxf2d)files.push({name:b+'-vistas.dxf',data:exportDXF2D()});
+  if(f.ifc)files.push({name:b+'.ifc',data:exportIFC()});
+  if(f.pdf){try{files.push({name:b+'.pdf',data:new Uint8Array(await (await buildPDF()).arrayBuffer())});}catch(e){skip.push('PDF das vistas');}}
+  if(f.shpdf||f.prpdf||f.shdxf||f.prdxf){const{L,fs,opened}=await sheetsFor('all');
+    try{const A=fs.filter(x=>!isProdSheet(x)),P=fs.filter(isProdSheet);
+      if(f.shpdf){if(A.length)files.push({name:b+'-pranchas.pdf',data:new Uint8Array(await (await sheetsPDF(L,A)).arrayBuffer())});else skip.push('jogo A3 (nenhuma folha ligada)');}
+      if(f.prpdf){if(P.length)files.push({name:b+'-producao.pdf',data:new Uint8Array(await (await sheetsPDF(L,P)).arrayBuffer())});else skip.push('produção (nenhuma tesoura matriz)');}
+      if(f.shdxf&&A.length)files.push(...sheetsDXFFiles(L,A,'pranchas-dxf').files);
+      if(f.prdxf&&P.length)files.push(...sheetsDXFFiles(L,P,'producao-dxf').files);}
+    catch(e){console.error(e);skip.push('pranchas ('+e.message+')');}finally{if(opened)closeLayout();}}
+  if(!files.length){msg('Nada para exportar.');return;}
+  const ok=await offer(b+'-pacote.zip',makeZip(files));if(ok!==false)msg(`${files.length} arquivo(s) no .zip.${skip.length?' Ficou de fora: '+skip.join(', ')+'.':''}`,9000);}
 async function exportSheetSet(){const L=LAYOUT.L,on=L.sheets.filter(f=>f.on);if(!on.length){msg('Nenhuma folha ligada no jogo.');return;}
   const p0=sheetPage(L,on[0]),jsPDF=await getJsPDF(),doc=new jsPDF({orientation:p0.o,unit:'mm',format:p0.fmt});doc.setLineJoin&&doc.setLineJoin('round');
   on.forEach((f,i)=>{const rec=new SheetRec();rec._ip=LAYOUT.ip;sheetRender(rec,L,f,LAYOUT.sh);const pg=sheetPage(L,f);if(i)doc.addPage(pg.fmt,pg.o);replaySheet(rec,L,doc,recBoxes(rec));});
@@ -5103,9 +5184,8 @@ async function doExport(kind){
     if(kind==='pdf'){msg('Gerando PDF…',15000);return await offer(b+'.pdf',await buildPDF());}
     if(kind==='dist'){await buildDistPDF(true);return;}
     if(kind==='prod'){const blob=await buildProductionPDF();if(blob)return await pdfPreview(blob,b+'-producao.pdf','Pranchas de produção');return;}
-    if(kind==='all'){msg('Gerando arquivos…',15000);const files=[{name:b+'.ecocad.json',data:projectJSON()},{name:b+'-3d.dxf',data:exportDXF3D()},{name:b+'-vistas.dxf',data:exportDXF2D()},{name:b+'.ifc',data:exportIFC()}];
-      try{files.push({name:b+'.pdf',data:new Uint8Array(await (await buildPDF()).arrayBuffer())});}catch(e){msg('PDF ficou de fora: '+e.message,8000);}
-      return await offer(b+'-pacote.zip',makeZip(files));}
+    if(kind==='dxfsh')return await exportSheetsDXF();
+    if(kind==='all')return await exportAllZip();
   }catch(e){console.error(e);msg('Erro ao exportar: '+((e&&e.message)||e),9000);}
 }
 
