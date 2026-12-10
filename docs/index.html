@@ -455,7 +455,7 @@ td.n{text-align:right;font-family:var(--font-num)}
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script>
 // versão do EcoCAD (muda a cada atualização publicada)
-const APP_VER='2026.12.10-4';
+const APP_VER='2026.12.10-5';
 // ================= dados =================
 // Cada peça pertence a uma vista: top (planta), front (frontal, plano XZ) ou side (lateral, plano YZ).
 // Coordenadas da peça (x1,y1,x2,y2) são as do desenho 2D da sua vista (y da tela para baixo).
@@ -4330,7 +4330,11 @@ class SheetDXF{constructor(W,H,opt={}){this.W=W;this.H=H;this.F=opt.F||1;this.re
     w(0,'TABLE');w(2,'LAYER');w(70,this.lays.size);this.lays.forEach(n=>{w(0,'LAYER');w(2,n);w(70,0);w(62,n==='COTAS'?1:7);w(6,'CONTINUOUS');});w(0,'ENDTAB');
     w(0,'TABLE');w(2,'STYLE');w(70,3);[['STANDARD','arial.ttf'],['ARIAL','arial.ttf'],['ARIAL_B','arialbd.ttf']].forEach(([n,f])=>{w(0,'STYLE');w(2,n);w(70,0);w(40,0);w(41,1);w(50,0);w(71,0);w(42,2.5);w(3,f);w(4,'');});w(0,'ENDTAB');
     w(0,'TABLE');w(2,'APPID');w(70,1);w(0,'APPID');w(2,'ACAD');w(70,0);w(0,'ENDTAB');
-    w(0,'TABLE');w(2,'DIMSTYLE');w(70,1);w(0,'DIMSTYLE');w(2,'STANDARD');w(70,0);[3,4,5,6,7].forEach(c=>w(c,''));Object.values(DV).forEach(([c,v])=>w(c,v));w(0,'ENDTAB');
+    w(0,'TABLE');w(2,'DIMSTYLE');w(70,1);w(0,'DIMSTYLE');w(2,'STANDARD');w(70,0);[3,4,5,6,7].forEach(c=>w(c,''));
+    // o AutoCAD (DXF R12) exige o estilo de cota completo, em todos os grupos e nesta ordem
+    {const V={};Object.values(DV).forEach(([c,v])=>V[c]=v);const D={40:F,41:2,42:.8,43:7,44:1.2,45:0,46:0,47:0,48:0,140:TXT,141:0,142:.8,143:25.4,144:1,145:0,146:1,147:1.1,71:0,72:0,73:0,74:0,75:0,76:0,77:1,78:0,170:0,171:2,172:0,173:0,174:0,175:0,176:1,177:8,178:1};
+      [40,41,42,43,44,45,46,47,48,140,141,142,143,144,145,146,147,71,72,73,74,75,76,77,78,170,171,172,173,174,175,176,177,178].forEach(c=>w(c,V[c]!=null?V[c]:D[c]));}
+    w(0,'ENDTAB');
     w(0,'ENDSEC');
     w(0,'SECTION');w(2,'BLOCKS');this.blocks.forEach(bk=>{w(0,'BLOCK');w(8,'0');w(2,bk.name);w(70,1);w(10,0);w(20,0);w(30,0);w(3,bk.name);w(1,'');for(let i=0;i<bk.E.length;i+=2)w(bk.E[i],bk.E[i+1]);w(0,'ENDBLK');w(8,'0');});w(0,'ENDSEC');
     w(0,'SECTION');w(2,'ENTITIES');for(let i=0;i<this.out_.length;i+=2)w(this.out_[i],this.out_[i+1]);w(0,'ENDSEC');w(0,'EOF');return L.join('\r\n')+'\r\n';}}
